@@ -393,19 +393,22 @@ public static class ComplianceSuite
         yield return new TestCase
         {
             Id = "COMP-ASTERISK-WITH-GET",
-            Description = "Asterisk-form (*) request-target with GET must be rejected",
+            Description = "Asterisk-form (*) request-target with GET — asterisk-form is defined only for OPTIONS",
             Category = TestCategory.Compliance,
+            RfcLevel = RfcLevel.NotApplicable,
             RfcReference = "RFC 9112 §3.2.4",
             PayloadFactory = ctx => MakeRequest($"GET * HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                Description = "400, close, or timeout = warn",
+                Description = "400/404/405/501 (pass); close or timeout (warn); 2xx (fail)",
                 CustomValidator = (response, state) =>
                 {
                     if (response is null)
                         return state is ConnectionState.ClosedByServer or ConnectionState.TimedOut
                             ? TestVerdict.Warn : TestVerdict.Fail;
-                    if (response.StatusCode == 400)
+                    // No RFC rule names a status code for GET *; any refusal is fine. Serving it as a
+                    // resource (2xx) is what the test guards against.
+                    if (response.StatusCode is 400 or 404 or 405 or 501)
                         return TestVerdict.Pass;
                     return TestVerdict.Fail;
                 }
@@ -415,20 +418,25 @@ public static class ComplianceSuite
         yield return new TestCase
         {
             Id = "COMP-OPTIONS-STAR",
-            Description = "OPTIONS * is the only valid asterisk-form request",
+            Description = "OPTIONS * is the only valid asterisk-form request; supporting OPTIONS is optional",
             Category = TestCategory.Compliance,
+            RfcLevel = RfcLevel.May,
             RfcReference = "RFC 9112 §3.2.4",
             PayloadFactory = ctx => MakeRequest($"OPTIONS * HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                Description = "2xx or 405; close/timeout = warn",
+                Description = "2xx, 405 or 501 (pass); 400/404, close or timeout (warn)",
                 CustomValidator = (response, state) =>
                 {
                     if (response is null)
                         return state is ConnectionState.ClosedByServer or ConnectionState.TimedOut
                             ? TestVerdict.Warn : TestVerdict.Fail;
                     if (response.StatusCode is >= 200 and < 300) return TestVerdict.Pass;
-                    if (response.StatusCode == 405) return TestVerdict.Pass;
+                    // RFC 9110 §9.1: methods other than GET and HEAD are OPTIONAL. Not supporting OPTIONS
+                    // is answered with 405 or 501; refusing the asterisk-form with 400 or 404 is a refusal
+                    // with a less fitting code.
+                    if (response.StatusCode is 405 or 501) return TestVerdict.Pass;
+                    if (response.StatusCode is 400 or 404) return TestVerdict.Warn;
                     return TestVerdict.Fail;
                 }
             }

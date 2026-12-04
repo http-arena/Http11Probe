@@ -24,6 +24,7 @@ internal static class DocsUrlMap
         // content-length
         ["RFC9112-6.1-CL-NON-NUMERIC"] = "content-length/cl-non-numeric",
         ["RFC9112-6.1-CL-PLUS-SIGN"] = "content-length/cl-plus-sign",
+        ["COMP-HEAD-CL-MATCHES-GET"] = "content-length/head-cl-matches-get",
         ["COMP-NO-CL-IN-204"] = "content-length/no-cl-in-204",
 
         // headers
@@ -42,6 +43,13 @@ internal static class DocsUrlMap
         ["RFC9112-5.1-OBS-FOLD"] = "headers/obs-fold",
         ["RFC9110-5.6.2-SP-BEFORE-COLON"] = "headers/sp-before-colon",
         ["COMP-WHITESPACE-BEFORE-HEADERS"] = "headers/whitespace-before-headers",
+        ["COMP-WHITESPACE-BEFORE-HEADERS-ECHO"] = "headers/whitespace-before-headers-echo",
+        ["COMP-OBS-FOLD-ECHO"] = "headers/obs-fold-echo",
+        ["COMP-NUL-IN-VALUE-ECHO"] = "headers/nul-in-value-echo",
+        ["COMP-BARE-CR-IN-VALUE-ECHO"] = "headers/bare-cr-in-value-echo",
+        ["COMP-HTTP10-NO-CHUNKED-RESPONSE"] = "headers/http10-no-chunked-response",
+        ["COMP-CONNECTION-CLOSE-PIPELINED"] = "headers/connection-close-pipelined",
+        ["COMP-EXPECT-100-NO-WAIT"] = "headers/expect-100-no-wait",
 
         // host-header
         ["RFC9110-5.4-DUPLICATE-HOST"] = "host-header/duplicate-host",

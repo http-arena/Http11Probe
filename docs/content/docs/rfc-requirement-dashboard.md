@@ -1,6 +1,6 @@
 ---
 title: "RFC Requirement Dashboard"
-description: "Complete RFC 2119 requirement-level analysis for all 215 Http11Probe tests"
+description: "Complete RFC 2119 requirement-level analysis for all 223 Http11Probe tests"
 weight: 2
 breadcrumbs: false
 ---
@@ -11,18 +11,18 @@ This dashboard classifies every Http11Probe test by its [RFC 2119](https://www.r
 
 | Requirement Level | Count | Meaning (RFC 2119) |
 |---|---|---|
-| **MUST** | 113 | Absolute requirement — no compliant implementation may deviate |
+| **MUST** | 121 | Absolute requirement — no compliant implementation may deviate |
 | **SHOULD** | 29 | Recommended — valid exceptions exist but must be understood |
 | **MAY** | 10 | Truly optional — either behavior is fully compliant |
 | **"ought to"** | 1 | Weaker than SHOULD — recommended but not normative |
 | **Unscored** | 51 | Informational — no pass/fail judgement |
 | **N/A** | 11 | Best-practice / no single RFC verb applies |
 
-**Total: 215 tests**
+**Total: 223 tests**
 
 ---
 
-## MUST-Level Requirements (113 tests)
+## MUST-Level Requirements (121 tests)
 
 These tests enforce absolute RFC requirements. A compliant server has no discretion — it **MUST** behave as specified.
 
@@ -152,6 +152,14 @@ The RFC requires rejection, but the mechanism (400 status or connection close) h
 | 97 | `SMUG-TE-DUPLICATE-HEADERS-SMUGGLED-GET` | Smuggling | [RFC 9112 §6.1](https://www.rfc-editor.org/rfc/rfc9112#section-6.1) | Sequence confirmation variant using duplicate `Transfer-Encoding` header fields (`chunked` + `identity`) plus `Content-Length`, embedding a full `GET /` in the body. "Regardless, the server **MUST** close the connection after responding to such a request." |
 | 98 | `SMUG-TECL-SMUGGLED-GET` | Smuggling | [RFC 9112 §6.1](https://www.rfc-editor.org/rfc/rfc9112#section-6.1) | TE.CL confirmation using a chunk-size prefix trick: `Content-Length` covers only the chunk-size line, leaving chunk-data that begins with a `GET /` request. "Regardless, the server **MUST** close the connection after responding to such a request." |
 | 99 | `SMUG-DUPLICATE-CL-SMUGGLED-GET` | Smuggling | [RFC 9110 §8.6](https://www.rfc-editor.org/rfc/rfc9110#section-8.6) | Sequence confirmation variant of duplicate `Content-Length` using an embedded `GET /` immediately after the shorter body's boundary. "If a message is received without Transfer-Encoding and with an invalid Content-Length header field... the recipient **MUST** treat it as an unrecoverable error." |
+| 100 | `COMP-OBS-FOLD-ECHO` | Compliance | [RFC 9112 §5.2](https://www.rfc-editor.org/rfc/rfc9112#section-5.2) | "A server that receives an obs-fold in a request message that is not within a "message/http" container **MUST** either reject the message by sending a 400 (Bad Request)... or replace each received obs-fold with one or more SP octets prior to interpreting the field value." Sent to `/echo`: 400 = pass, unfolded to SP = warn, anything else = fail. |
+| 101 | `COMP-WHITESPACE-BEFORE-HEADERS-ECHO` | Compliance | [RFC 9112 §2.2](https://www.rfc-editor.org/rfc/rfc9112#section-2.2) | "A recipient that receives whitespace between the start-line and the first header field **MUST** either reject the message as invalid or consume each whitespace-preceded line without further processing of it." Sent to `/echo`: the injected field must never reach the application. |
+| 102 | `COMP-NUL-IN-VALUE-ECHO` | Compliance | [RFC 9110 §5.5](https://www.rfc-editor.org/rfc/rfc9110#section-5.5) | "A recipient of CR, LF, or NUL within a field value **MUST** either reject the message or replace each of those characters with SP before further processing or forwarding of that message." Sent to `/echo`. |
+| 103 | `COMP-BARE-CR-IN-VALUE-ECHO` | Compliance | [RFC 9112 §2.2](https://www.rfc-editor.org/rfc/rfc9112#section-2.2) | "A recipient of such a bare CR **MUST** consider that element to be invalid or replace each bare CR with SP before processing the element or forwarding the message." Sent to `/echo`. |
+| 104 | `COMP-HTTP10-NO-CHUNKED-RESPONSE` | Compliance | [RFC 9112 §6.1](https://www.rfc-editor.org/rfc/rfc9112#section-6.1) | "A server **MUST NOT** send a response containing Transfer-Encoding unless the corresponding request indicates HTTP/1.1 (or later minor revisions)." |
+| 105 | `COMP-CONNECTION-CLOSE-PIPELINED` | Compliance | [RFC 9112 §9.6](https://www.rfc-editor.org/rfc/rfc9112#section-9.6) | "The server **MUST NOT** process any further requests received on that connection." A request pipelined behind `Connection: close` must not get a response. |
+| 106 | `COMP-EXPECT-100-NO-WAIT` | Compliance | [RFC 9110 §10.1.1](https://www.rfc-editor.org/rfc/rfc9110#section-10.1.1) | "The origin server **MUST NOT** wait for the content before sending the 100 (Continue) response." The body is withheld; a 100 or a final status must arrive anyway. |
+| 107 | `COMP-HEAD-CL-MATCHES-GET` | Compliance | [RFC 9110 §8.6](https://www.rfc-editor.org/rfc/rfc9110#section-8.6) | "A server **MUST NOT** send Content-Length in such a response [to HEAD] unless its field value equals the decimal number of octets that would have been sent in the content of a response if the same request had used the GET method." Sequence test. |
 
 ---
 
@@ -304,11 +312,11 @@ These tests don't map to a single RFC 2119 keyword but enforce defensive best pr
 
 ## Requirement Level by Suite
 
-### Compliance Suite (76 tests)
+### Compliance Suite (84 tests)
 
 | Level | Tests |
 |-------|-------|
-| MUST | 47 |
+| MUST | 55 |
 | SHOULD | 15 |
 | MAY | 6 |
 | Unscored | 7 |
@@ -360,28 +368,28 @@ These tests don't map to a single RFC 2119 keyword but enforce defensive best pr
 
 | RFC Section | Tests | Topic |
 |-------------|-------|-------|
-| RFC 9112 §2.2 | 14 | Line endings, bare CR/LF, message parsing |
+| RFC 9112 §2.2 | 16 | Line endings, bare CR/LF, message parsing |
 | RFC 9112 §2.3 | 6 | HTTP version |
 | RFC 9112 §3 | 9 | Request line, method, request-target |
 | RFC 9112 §3.2 | 11 | Host header, request-target forms |
 | RFC 9112 §5 | 7 | Header field syntax, sp-before-colon |
-| RFC 9112 §5.2 | 4 | Obsolete line folding |
-| RFC 9112 §6.1 | 29 | Transfer-Encoding, CL+TE ambiguity |
+| RFC 9112 §5.2 | 5 | Obsolete line folding |
+| RFC 9112 §6.1 | 30 | Transfer-Encoding, CL+TE ambiguity |
 | RFC 9112 §6.2 | 5 | Content-Length body framing |
 | RFC 9112 §6.3 | 5 | Message body length determination |
 | RFC 9112 §7.1 | 18 | Chunked transfer coding format |
 | RFC 9112 §7.1.1 | 5 | Chunk extensions |
 | RFC 9112 §7.1.2 | 1 | Chunked trailer section |
-| RFC 9112 §9.3-9.6 | 3 | Connection management |
+| RFC 9112 §9.3-9.6 | 4 | Connection management |
 | RFC 9110 §5.3 | 1 | Header field duplication |
-| RFC 9110 §5.4-5.6 | 8 | Field limits, values, lists, tokens |
+| RFC 9110 §5.4-5.6 | 9 | Field limits, values, lists, tokens |
 | RFC 9110 §6.6.1 | 1 | Date header |
 | RFC 9110 §7.2 | 1 | Host header semantics |
 | RFC 9110 §7.8 | 5 | Upgrade |
 | RFC 9110 §8.3 | 1 | Content-Type |
-| RFC 9110 §8.6 | 15 | Content-Length semantics |
+| RFC 9110 §8.6 | 16 | Content-Length semantics |
 | RFC 9110 §9.1-9.3 | 13 | Methods (GET, HEAD, CONNECT, OPTIONS, TRACE) |
-| RFC 9110 §10.1.1 | 3 | Expect header |
+| RFC 9110 §10.1.1 | 4 | Expect header |
 | RFC 9110 §6.5 | 5 | Trailer field restrictions |
 | RFC 9110 §12.5.1 | 1 | Content negotiation (Accept) |
 | RFC 9110 §13.1 | 4 | Conditional requests (ETag, If-None-Match, If-Modified-Since) |

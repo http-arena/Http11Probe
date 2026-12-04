@@ -63,7 +63,7 @@ The ABNF for the Expect header field defines only a single valid expectation val
 
 **RFC 9110 Section 10.1.1** mandates server behavior for the known expectation:
 
-> "A server that receives an Expect header field with a value of 100-continue MUST either respond with a 100 (Continue) status or respond with a final status code." -- RFC 9110 Section 10.1.1
+> "The origin server MUST NOT wait for the content before sending the 100 (Continue) response." -- RFC 9110 Section 10.1.1
 
 ### Chain of Reasoning
 

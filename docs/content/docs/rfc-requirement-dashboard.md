@@ -11,18 +11,18 @@ This dashboard classifies every Http11Probe test by its [RFC 2119](https://www.r
 
 | Requirement Level | Count | Meaning (RFC 2119) |
 |---|---|---|
-| **MUST** | 92 | Absolute requirement — no compliant implementation may deviate |
+| **MUST** | 93 | Absolute requirement — no compliant implementation may deviate |
 | **SHOULD** | 44 | Recommended — valid exceptions exist but must be understood |
 | **MAY** | 11 | Truly optional — either behavior is fully compliant |
 | **"ought to"** | 1 | Weaker than SHOULD — recommended but not normative |
-| **Unscored** | 51 | Informational — no pass/fail judgement |
+| **Unscored** | 50 | Informational — no pass/fail judgement |
 | **N/A** | 23 | Best-practice / no single RFC verb applies |
 
 **Total: 222 tests**
 
 ---
 
-## MUST-Level Requirements (92 tests)
+## MUST-Level Requirements (93 tests)
 
 These tests enforce absolute RFC requirements. A compliant server has no discretion — it **MUST** behave as specified.
 
@@ -131,6 +131,7 @@ The RFC requires rejection, but the mechanism (400 status or connection close) h
 | 105 | `COMP-CONNECTION-CLOSE-PIPELINED` | Compliance | [RFC 9112 §9.6](https://www.rfc-editor.org/rfc/rfc9112#section-9.6) | "The server **MUST NOT** process any further requests received on that connection." A request pipelined behind `Connection: close` must not get a response. |
 | 106 | `COMP-EXPECT-100-NO-WAIT` | Compliance | [RFC 9110 §10.1.1](https://www.rfc-editor.org/rfc/rfc9110#section-10.1.1) | "The origin server **MUST NOT** wait for the content before sending the 100 (Continue) response." The body is withheld; a 100 or a final status must arrive anyway. |
 | 107 | `COMP-HEAD-CL-MATCHES-GET` | Compliance | [RFC 9110 §8.6](https://www.rfc-editor.org/rfc/rfc9110#section-8.6) | "A server **MUST NOT** send Content-Length in such a response [to HEAD] unless its field value equals the decimal number of octets that would have been sent in the content of a response if the same request had used the GET method." Sequence test. |
+| 108 | `COMP-ABSOLUTE-FORM` | Compliance | [RFC 9112 §3.2.2](https://www.rfc-editor.org/rfc/rfc9112#section-3.2.2) | "A server **MUST** accept the absolute-form in requests even though most HTTP/1.1 clients will only send the absolute-form to a proxy." Aimed at `/echo`: a `2xx` from the echo passes, a static `2xx` warns, a `404` or refusal fails. |
 
 ---
 
@@ -217,7 +218,7 @@ Weaker than SHOULD — recommends but does not normatively require.
 
 ---
 
-## Unscored Tests (51 tests)
+## Unscored Tests (50 tests)
 
 These tests are informational — they produce warnings but never fail.
 
@@ -237,7 +238,6 @@ These tests are informational — they produce warnings but never fail.
 | 12 | `SMUG-OPTIONS-CL-BODY` | Smuggling | [RFC 9110 §9.3.7](https://www.rfc-editor.org/rfc/rfc9110#section-9.3.7) | OPTIONS with body — server should consume or reject body. |
 | 13 | `SMUG-TE-TAB-BEFORE-VALUE` | Smuggling | [RFC 9110 §5.5](https://www.rfc-editor.org/rfc/rfc9110#section-5.5) | Tab as OWS before TE value — valid per `OWS = *( SP / HTAB )`. |
 | 14 | `SMUG-ABSOLUTE-URI-HOST-MISMATCH` | Smuggling | [RFC 9112 §3.2.2](https://www.rfc-editor.org/rfc/rfc9112#section-3.2.2) | Absolute-form URI host differs from Host header — routing confusion vector. |
-| 15 | `COMP-ABSOLUTE-FORM` | Compliance | [RFC 9112 §3.2.2](https://www.rfc-editor.org/rfc/rfc9112#section-3.2.2) | Absolute-form request-target — server **MUST** accept per RFC but many reject. |
 | 16 | `COMP-METHOD-CASE` | Compliance | [RFC 9110 §9.1](https://www.rfc-editor.org/rfc/rfc9110#section-9.1) | Methods are case-sensitive. Lowercase "get" is an unknown method. Server **SHOULD** respond 501. |
 | 17 | `MAL-RANGE-OVERLAPPING` | Malformed | [RFC 9110 §14.2](https://www.rfc-editor.org/rfc/rfc9110#section-14.2) | "A server that supports range requests **MAY** ignore or reject a Range header field that contains... a ranges-specifier with more than two overlapping ranges." |
 | 18 | `MAL-URL-BACKSLASH` | Malformed | N/A | Backslash is not a valid URI character. Some servers normalize to `/`. |
@@ -315,10 +315,10 @@ These tests don't map to a single RFC 2119 keyword but enforce defensive best pr
 
 | Level | Tests |
 |-------|-------|
-| MUST | 42 |
+| MUST | 43 |
 | SHOULD | 25 |
 | MAY | 7 |
-| Unscored | 7 |
+| Unscored | 6 |
 | N/A | 2 |
 
 ### Smuggling Suite (87 tests)

@@ -6,6 +6,8 @@ namespace Http11Probe.TestCases.Suites;
 
 public static class ComplianceSuite
 {
+    private const string AbsoluteFormMarker = "absform-6b2c";
+
     public static IEnumerable<TestCase> GetTestCases()
     {
         yield return new TestCase
@@ -533,24 +535,31 @@ public static class ComplianceSuite
         yield return new TestCase
         {
             Id = "COMP-ABSOLUTE-FORM",
-            Description = "Absolute-form request-target — server should accept per RFC",
+            Description = "Absolute-form request-target must be accepted",
             Category = TestCategory.Compliance,
-            RfcLevel = RfcLevel.Should,
-            Scored = false,
             RfcReference = "RFC 9112 §3.2.2",
-            PayloadFactory = ctx => MakeRequest($"GET http://{ctx.HostHeader}/ HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n\r\n"),
+            // Aimed at /echo with a marker: a server that routes the raw absolute URI as an opaque path, instead of
+            // parsing it (RFC 9112 §3.3), would still answer "/" through a catch-all route.
+            PayloadFactory = ctx => MakeRequest(
+                $"GET http://{ctx.HostHeader}/echo HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nX-Probe-Marker: {AbsoluteFormMarker}\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                Description = "2xx preferred; 400/close/timeout = warn",
+                Description = "2xx from /echo (pass); static 2xx or 3xx (warn); 404 or any refusal (fail)",
                 CustomValidator = (response, state) =>
                 {
+                    // RFC 9112 §3.2.2: "A server MUST accept the absolute-form in requests even though most
+                    // HTTP/1.1 clients will only send the absolute-form to a proxy."
                     if (response is null)
-                        return state is ConnectionState.ClosedByServer or ConnectionState.TimedOut
-                            ? TestVerdict.Warn : TestVerdict.Fail;
+                        return TestVerdict.Fail;
+                    // The marker in the body shows the request reached /echo, so the absolute URI was parsed into
+                    // its path. A 2xx without it is a static or catch-all answer: accepted, but unverifiable.
                     if (response.StatusCode is >= 200 and < 300)
-                        return TestVerdict.Pass;
-                    if (response.StatusCode == 400)
+                        return GetEffectiveBody(response).Contains(AbsoluteFormMarker, StringComparison.Ordinal)
+                            ? TestVerdict.Pass
+                            : TestVerdict.Warn;
+                    if (response.StatusCode is >= 300 and < 400)
                         return TestVerdict.Warn;
+                    // 404: the server has /echo, so the absolute URI was routed as an opaque path.
                     return TestVerdict.Fail;
                 }
             }

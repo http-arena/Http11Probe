@@ -52,7 +52,7 @@ Like HEAD with a body, if the server responds to OPTIONS without reading the dec
 
 The RFC explicitly permits bodies in OPTIONS requests (unlike HEAD responses, which are forbidden). However, the client-side MUST for Content-Type is important: this test omits Content-Type, meaning the sender is already in violation.
 
-> "Regardless of the method, if a server receives a request with a message body and a Content-Length field, it MUST either read and discard the body bytes or close the connection." -- RFC 9112 Section 6.3 (paraphrased from body length determination rules)
+> "A server MUST read the entire request message body or close the connection after sending its response; otherwise, the remaining data on a persistent connection would be misinterpreted as the next request." -- RFC 9112 Section 9.3
 
 ### Chain of Reasoning
 

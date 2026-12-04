@@ -9,7 +9,8 @@ weight: 8
 | **Test ID** | `MAL-CONTROL-CHARS-HEADER` |
 | **Category** | Malformed Input |
 | **RFC** | [RFC 9110 Section 5.5](https://www.rfc-editor.org/rfc/rfc9110#section-5.5) |
-| **Expected** | `400` or close |
+| **Requirement** | SHOULD reject (RFC 9112 §2.2); no MUST applies |
+| **Expected** | `400` or close = Pass, `2xx` = Warn |
 
 ## What it sends
 
@@ -86,6 +87,14 @@ The RFC makes a distinction: CR/LF/NUL are "invalid and dangerous" with a MUST r
 4. The `field-content` production cannot match `\x07`. The grammar match fails.
 5. The RFC says these CTL characters are "also invalid." While the MAY-retain clause allows leniency in safe contexts, a generic header name like `X-Test` does not provide such a context.
 6. The server SHOULD reject with 400 per RFC 9112 Section 2.2's general grammar-mismatch guidance.
+
+### Scoring
+
+**Scored (SHOULD).** Unlike CR, LF and NUL, these control characters carry no reject-or-replace MUST, and RFC 9110 §2.4 lets a recipient recover from an invalid construct unless the RFC says otherwise. Rejecting is the recommended behavior.
+
+- **Pass:** `400` or connection close.
+- **Warn:** `2xx`. The server accepted the value, which is leniency rather than a MUST violation.
+- **Fail:** any other status, or a timeout.
 
 ### Security implications
 

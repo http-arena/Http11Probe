@@ -443,7 +443,7 @@ public static class SmugglingSuite
         yield return new TestCase
         {
             Id = "SMUG-TE-HTTP10",
-            Description = "Transfer-Encoding in HTTP/1.0 request must be rejected",
+            Description = "Transfer-Encoding in an HTTP/1.0 request — faulty framing; the connection must close after the response",
             Category = TestCategory.Smuggling,
             RfcReference = "RFC 9112 §6.1",
             PayloadFactory = ctx => MakeRequest(
@@ -451,8 +451,22 @@ public static class SmugglingSuite
             BehavioralAnalyzer = AnalyzeTeWithClFallback,
             Expected = new ExpectedBehavior
             {
-                ExpectedStatus = StatusCodeRange.Exact(400),
-                AllowConnectionClose = true
+                Description = "400 or close (pass), 2xx + close (warn)",
+                CustomValidator = (response, state) =>
+                {
+                    // No response is scored as before: close and timeout both pass.
+                    if (response is null)
+                        return state is ConnectionState.ClosedByServer or ConnectionState.TimedOut
+                            ? TestVerdict.Pass
+                            : TestVerdict.Fail;
+                    if (response.StatusCode == 400)
+                        return TestVerdict.Pass;
+                    // RFC 9112 §6.1: treat the framing as faulty "and close the connection after
+                    // processing the message" — answering is allowed as long as the connection closes.
+                    if (response.StatusCode is >= 200 and < 300)
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
+                    return TestVerdict.Fail;
+                }
             }
         };
 

@@ -68,13 +68,25 @@ public static class ComplianceSuite
         yield return new TestCase
         {
             Id = "RFC9112-5.1-OBS-FOLD",
-            Description = "Obs-fold (line folding) in headers should be rejected",
+            Description = "Obs-fold (line folding) must be rejected with 400 or replaced with SP",
             Category = TestCategory.Compliance,
-            RfcReference = "RFC 9112 §5.1",
+            RfcReference = "RFC 9112 §5.2",
             PayloadFactory = ctx => MakeRequest($"GET / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nX-Test: value\r\n continued\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                ExpectedStatus = StatusCodeRange.Exact(400)
+                Description = "400 (pass), 2xx (warn)",
+                CustomValidator = (response, state) =>
+                {
+                    if (response is null)
+                        return TestVerdict.Fail;
+                    if (response.StatusCode == 400)
+                        return TestVerdict.Pass;
+                    // RFC 9112 §5.2 also allows replacing each obs-fold with SP. A status code cannot show
+                    // whether that is what happened; COMP-OBS-FOLD-ECHO checks it through /echo.
+                    if (response.StatusCode is >= 200 and < 300)
+                        return TestVerdict.Warn;
+                    return TestVerdict.Fail;
+                }
             }
         };
 
@@ -335,14 +347,26 @@ public static class ComplianceSuite
         yield return new TestCase
         {
             Id = "COMP-WHITESPACE-BEFORE-HEADERS",
-            Description = "Whitespace before first header line must be rejected",
+            Description = "Whitespace-preceded line before the first header must be rejected or ignored",
             Category = TestCategory.Compliance,
             RfcReference = "RFC 9112 §2.2",
             PayloadFactory = ctx => MakeRequest($"GET / HTTP/1.1\r\n \r\nHost: {ctx.HostHeader}\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                ExpectedStatus = StatusCodeRange.Exact(400),
-                AllowConnectionClose = true
+                Description = "400 or close (pass), 2xx (warn)",
+                CustomValidator = (response, state) =>
+                {
+                    if (response is null)
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
+                    if (response.StatusCode == 400)
+                        return TestVerdict.Pass;
+                    // RFC 9112 §2.2 also allows consuming the line without processing it. The line here
+                    // carries no field, so a 2xx is that alternative; COMP-WHITESPACE-BEFORE-HEADERS-ECHO
+                    // sends a line that does carry one.
+                    if (response.StatusCode is >= 200 and < 300)
+                        return TestVerdict.Warn;
+                    return TestVerdict.Fail;
+                }
             }
         };
 

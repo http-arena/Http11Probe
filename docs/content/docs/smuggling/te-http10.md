@@ -9,8 +9,8 @@ weight: 17
 | **Test ID** | `SMUG-TE-HTTP10` |
 | **Category** | Smuggling |
 | **RFC** | [RFC 9112 Section 6.1](https://www.rfc-editor.org/rfc/rfc9112#section-6.1) |
-| **Requirement** | MUST reject |
-| **Expected** | `400` or close |
+| **Requirement** | MUST treat the framing as faulty and close the connection |
+| **Expected** | `400` or close = Pass, `2xx` + close = Warn |
 
 ## What it sends
 
@@ -70,10 +70,11 @@ The Transfer-Encoding mechanism is defined exclusively for HTTP/1.1 and later. H
 
 ### Scored / Unscored Justification
 
-This test is **scored** (MUST reject). RFC 9112 section 6.1 contains explicit MUST-level language requiring the server to treat an HTTP/1.0 message with Transfer-Encoding as having faulty framing. There is no room for lenient interpretation -- the server must close the connection.
+This test is **scored** (MUST). RFC 9112 Section 6.1 requires the server to "treat the message as if the framing is faulty, even if a Content-Length is present, and close the connection after processing the message." The rule ends with closing the connection *after processing*, so answering the request is allowed; keeping the connection open is not.
 
-- **Pass (400 or close):** The server correctly treats the framing as faulty and closes the connection.
-- **Fail (2xx):** The server processed Transfer-Encoding on an HTTP/1.0 request, violating a MUST-level requirement.
+- **Pass (`400` or close):** The server rejected the faulty framing.
+- **Warn (`2xx` + close):** The server answered, then closed the connection as the RFC requires. No leftover bytes can be read as a second request.
+- **Fail (`2xx` with the connection kept open, or anything else):** Bytes after the declared length stay on a live connection, where they can be parsed as the next request.
 
 ### Smuggling Attack Scenarios
 

@@ -81,6 +81,10 @@ The `HTTP-version` production accepts any single digit for both major and minor 
 
 **Scored (SHOULD).** Processing as HTTP/1.1 is the RFC's recommendation, so a `2xx` answered as HTTP/1.1 is Pass. `400`, `505` and a bare close refuse a request the server could have processed: Warn. A reply whose status line says `HTTP/1.2` breaks the MUST NOT on response versions: Fail.
 
+### The response version
+
+RFC 9110 §6.2 also constrains the answer: "A server SHOULD send a response version equal to the highest version to which the server is conformant that has a major version less than or equal to the one received in the request. A server MUST NOT send a version to which it is not conformant." HTTP/1.2 does not exist, so a reply whose status line says `HTTP/1.2` breaks that MUST NOT and scores **Fail**. A `400` is an overly strict refusal, not a violation, and scores Warn like `505`.
+
 ### Edge Cases
 
 - **HTTP/1.0:** A server implementing HTTP/1.1 that receives `HTTP/1.0` should process it under HTTP/1.0 semantics. This is a downgrade, not an upgrade, and is well-defined behavior.

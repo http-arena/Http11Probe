@@ -8,7 +8,7 @@ weight: 4
 |---|---|
 | **Test ID** | `MAL-LONG-HEADER-VALUE` |
 | **Category** | Malformed Input |
-| **Expected** | `400`, `431`, or close |
+| **Expected** | `400`, `431`, or close; `2xx` = Warn |
 
 ## What it sends
 

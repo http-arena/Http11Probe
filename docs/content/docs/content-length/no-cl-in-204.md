@@ -12,6 +12,10 @@ weight: 3
 | **Requirement** | MUST NOT |
 | **Expected** | `204` without `Content-Length` |
 
+{{< callout type="warning" >}}
+**Retired.** This test was removed in [#143](https://github.com/MDA2AV/Http11Probe/pull/143): the probe's endpoints never produce a `204` response, so the test could only ever score Warn. The page is kept for reference.
+{{< /callout >}}
+
 ## What it sends
 
 An OPTIONS request to the root path. Some servers respond with `204 No Content`, which triggers the validation.

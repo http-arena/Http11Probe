@@ -10,7 +10,7 @@ weight: 1
 | **Category** | Smuggling |
 | **RFC** | [RFC 9112 §6.1](https://www.rfc-editor.org/rfc/rfc9112#section-6.1) |
 | **Requirement** | "ought to" handle as error |
-| **Expected** | `400` or `2xx` |
+| **Expected** | `400` or close = Pass; `2xx` framed by Transfer-Encoding = Warn; `2xx` framed by Content-Length, or with the body left unread = Fail |
 
 ## What it sends
 
@@ -85,6 +85,10 @@ This test is scored as **"ought to" handle as error** (Pass for 400, Warn for 2x
 ### Real-World Smuggling Scenario
 
 This is the classic CL.TE / TE.CL smuggling setup described by Watchfire (2005) and popularized by PortSwigger (2019). If different components disagree on whether to use `Content-Length` or `Transfer-Encoding`, they can disagree on request body boundaries or request body content. In real-world smuggling exploits, the attacker typically chooses a conflicting `Content-Length` such that one parser stops early and the remaining bytes are interpreted as the start of the next request on a persistent connection. This test uses a non-empty chunked body (`hello-bananas`) to make it obvious whether an echo-capable server decoded chunked framing (TE) or treated the raw chunked bytes as the body (CL).
+
+### Which framing the server used
+
+The body `D\r\nhello-bananas\r\n0\r\n\r\n` is 23 octets, so it is complete under both framings, and the echo shows which one the server used. RFC 9112 §6.3 settles which one is right: "If a message is received with both a Transfer-Encoding and a Content-Length header field, the Transfer-Encoding overrides the Content-Length." A server that echoes the raw chunked bytes framed the body by Content-Length, and one that echoes nothing read no body at all. In both cases a parser that follows the RFC sees a different message boundary, so those score **Fail** ([#80](https://github.com/MDA2AV/Http11Probe/issues/80)). Whether the connection closes afterwards is checked by [`CLTE-CONN-CLOSE`](/docs/smuggling/clte-conn-close.html).
 
 ## Sources
 

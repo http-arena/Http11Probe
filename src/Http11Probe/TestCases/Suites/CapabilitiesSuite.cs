@@ -355,12 +355,12 @@ public static class CapabilitiesSuite
         yield return new SequenceTestCase
         {
             Id = "CAP-IMS-FUTURE",
-            Description = "If-Modified-Since with future date ignored",
+            Description = "If-Modified-Since with a future date — the representation is not modified since then",
             Category = TestCategory.Capabilities,
             Scored = false,
             RfcLevel = RfcLevel.Should,
             RfcReference = "RFC 9110 §13.1.3",
-            Expected = new ExpectedBehavior { Description = "200" },
+            Expected = new ExpectedBehavior { Description = "304 (pass), 200 (warn)" },
             Steps =
             [
                 new SequenceStep
@@ -390,11 +390,14 @@ public static class CapabilitiesSuite
                 if (!step2.Executed || step2.Response is null)
                     return TestVerdict.Warn;
 
-                if (step2.Response.StatusCode is >= 200 and < 300)
-                    return TestVerdict.Pass; // Server correctly ignores future IMS
-
+                // RFC 9110 §13.1.3: if the last modification date is earlier than or equal to the field
+                // value, the server SHOULD answer 304. RFC 2616 treated a future date as invalid; RFC 9110
+                // does not.
                 if (step2.Response.StatusCode == 304)
-                    return TestVerdict.Warn; // Server didn't validate date
+                    return TestVerdict.Pass;
+
+                if (step2.Response.StatusCode is >= 200 and < 300)
+                    return TestVerdict.Warn; // condition not evaluated (or no Last-Modified to compare)
 
                 return TestVerdict.Fail;
             },
@@ -405,8 +408,8 @@ public static class CapabilitiesSuite
                 if (step1.Response.StatusCode is < 200 or >= 300) return $"Step 1: {step1.Response.StatusCode}";
                 var step2 = steps[1];
                 if (!step2.Executed || step2.Response is null) return "Connection closed before conditional request";
-                if (step2.Response.StatusCode is >= 200 and < 300) return "Correctly ignored future If-Modified-Since";
-                if (step2.Response.StatusCode == 304) return "Server returned 304 for future date (didn't validate)";
+                if (step2.Response.StatusCode is >= 200 and < 300) return "Answered 200 — did not evaluate If-Modified-Since (or has no Last-Modified to compare)";
+                if (step2.Response.StatusCode == 304) return "Answered 304 — not modified since the given date";
                 return $"Unexpected: {step2.Response.StatusCode}";
             }
         };

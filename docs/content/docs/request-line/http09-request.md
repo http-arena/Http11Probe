@@ -10,7 +10,7 @@ weight: 5
 | **Category** | Compliance |
 | **RFC** | [RFC 9112 Section 2.3](https://www.rfc-editor.org/rfc/rfc9112#section-2.3) |
 | **Requirement** | SHOULD |
-| **Expected** | `400`, close, or timeout |
+| **Expected** | `400`, close, or timeout; `505` = Pass |
 
 ## What it sends
 
@@ -82,6 +82,10 @@ The `request-line` grammar requires three components separated by spaces: `metho
 - **No CRLF terminator:** A raw `GET /` with no line terminator may cause the server to wait indefinitely for the rest of the request-line, resulting in a timeout. This is acceptable behavior.
 - **HTTP/0.9 POST:** `POST /\r\n` is even more dangerous than `GET /` because HTTP/0.9 had no concept of request bodies. A server that processes this may read subsequent data as a new request.
 - **Pipeline after HTTP/0.9:** If an attacker sends `GET /\r\nGET /secret HTTP/1.1\r\n...`, a server that processes the first line as HTTP/0.9 and then reads the second as a new HTTP/1.1 request could be tricked into request smuggling.
+
+### 505 is also a correct answer
+
+An HTTP/0.9 request is a request in major version 0. RFC 9110 defines a status code for exactly this refusal: "The 505 (HTTP Version Not Supported) status code indicates that the server does not support, or refuses to support, the major version of HTTP that was used in the request message." A `505` scores **Pass**, like `400`.
 
 ## Sources
 

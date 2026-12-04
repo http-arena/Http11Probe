@@ -10,7 +10,7 @@ weight: 29
 | **Category** | Smuggling |
 | **RFC** | [RFC 9112 §7.1](https://www.rfc-editor.org/rfc/rfc9112#section-7.1) |
 | **Requirement** | MAY accept bare LF |
-| **Expected** | `400` or `2xx` |
+| **Expected** | `400` or close = Pass, `2xx` = Warn; no response = Fail (the message is complete under every reading) |
 
 ## What it sends
 
@@ -25,9 +25,11 @@ Transfer-Encoding: chunked\r\n
 hello\r\n
 0\r\n
 \n
+\r\n
+\r\n
 ```
 
-The final trailer terminator uses bare LF (`\n`) instead of CRLF (`\r\n`).
+The trailer section ends with a bare LF (`\n`). The `\r\n\r\n` after it completes the message under every reading: a parser that accepts bare LF ends the trailer section at the `\n`, and a CRLF-only parser sees one invalid trailer line (`\n`) followed by the empty line. Without them, a CRLF-only parser was left waiting for a message that never completed, and scored Fail for waiting.
 
 
 ## What the RFC says

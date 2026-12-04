@@ -42,7 +42,7 @@ Replays the `ETag` value captured from step 1 in an `If-None-Match` header. If t
 
 ## What the RFC says
 
-> "An origin server MUST use the strong comparison function when comparing entity-tags for If-None-Match, because the client intends to use the cached representation." — RFC 9110 §13.1.2
+> "A recipient MUST use the weak comparison function when comparing entity tags for If-None-Match (Section 8.8.3.2), since weak entity tags can be used for cache validation even if there have been changes to the representation data." — RFC 9110 §13.1.2
 
 > "If the field value is '*', the condition is false if the origin server has a current representation for the target resource." — RFC 9110 §13.1.2
 

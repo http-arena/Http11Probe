@@ -50,8 +50,8 @@ A server that blindly compares dates without checking whether the date is in the
 
 ## Verdicts
 
-- **Pass** — Step 2 returns `200` (correctly ignores future date)
-- **Warn** — Server returns `304` (didn't validate the date against current time)
+- **Pass** — Step 2 returns `304`: the representation has not been modified since the given date (RFC 9110 §13.1.3)
+- **Warn** — Server returns `200`: it did not evaluate the condition, or has no `Last-Modified` to compare
 - **Fail** — Unexpected error (non-2xx/304 response)
 
 ## Sources

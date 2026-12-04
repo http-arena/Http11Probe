@@ -9,8 +9,8 @@ weight: 10
 | **Test ID** | `SMUG-CL-TRAILING-SPACE` |
 | **Category** | Smuggling |
 | **RFC** | [RFC 9112 §5](https://www.rfc-editor.org/rfc/rfc9112#section-5) |
-| **Requirement** | SHOULD |
-| **Expected** | `400` or `2xx` |
+| **Requirement** | MUST parse the value (it is valid) |
+| **Expected** | `2xx` = Pass, `400` or close = Warn |
 
 ## What it sends
 
@@ -82,13 +82,13 @@ Since the extracted value `5` is valid, no MUST-reject obligation arises.
 
 A server that correctly strips trailing OWS and processes the request normally (2xx) is following RFC 9112 §5 precisely. A server that rejects with 400 is being stricter than required but not violating any rule.
 
-### Scored / SHOULD Justification
+### Scoring
 
-This test is scored as **SHOULD** reject. Trailing OWS is explicitly allowed by RFC 9112 §5. Both `400` (strict rejection) and `2xx` (standard OWS trimming) are compliant behaviors, but rejection is the safer choice in proxy chains where OWS handling inconsistencies may arise.
+The value is valid. `field-line = field-name ":" OWS field-value OWS`, and RFC 9110 §5.5 is explicit: "A field value does not include leading or trailing whitespace. When a specific version of HTTP allows such whitespace to appear in a message, a field parsing implementation MUST exclude such whitespace prior to evaluating the field value."
 
-### Real-World Smuggling Scenario
-
-If a front-end proxy includes the trailing space in the field value and passes `5 ` (with space) to its integer parser, the behavior depends on the parser: some return 5 (ignoring trailing non-digits), some return 0 (parse failure), and some throw an error. Meanwhile the back-end correctly strips OWS and reads 5 bytes of body. A parser that returns 0 reads no body, causing the 5 body bytes to be interpreted as the next request. A parser that throws an error might close the connection or forward unpredictably. The trailing space is a subtle probe for parser differential behavior.
+- **Pass:** `2xx`. The server excluded the whitespace and read `Content-Length: 5`.
+- **Warn:** `400` or connection close. Rejecting a valid value is stricter than the RFC asks, but it cannot cause a framing disagreement.
+- **Fail:** any other status, or a timeout.
 
 ## Sources
 

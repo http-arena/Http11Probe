@@ -993,17 +993,22 @@ public static class ComplianceSuite
             Category = TestCategory.Compliance,
             RfcLevel = RfcLevel.May,
             Scored = false,
-            RfcReference = "RFC 9112 §2.3",
+            RfcReference = "RFC 9110 §6.2",
             PayloadFactory = ctx => MakeRequest(
                 $"GET / HTTP/1.2\r\nHost: {ctx.HostHeader}\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                Description = "200 or 505",
+                Description = "2xx, 400 or 505 (warn); a reply that claims HTTP/1.2 (fail)",
                 CustomValidator = (response, state) =>
                 {
                     if (response is null)
                         return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
-                    if (response.StatusCode is >= 200 and < 300 or 505)
+                    // RFC 9110 §6.2: "A server MUST NOT send a version to which it is not conformant."
+                    if (response.HttpVersion == "HTTP/1.2")
+                        return TestVerdict.Fail;
+                    // Processing as HTTP/1.1 is the RFC's SHOULD; 505 and a 400 are refusals of a request
+                    // the server could have served, not violations.
+                    if (response.StatusCode is >= 200 and < 300 or 400 or 505)
                         return TestVerdict.Warn;
                     return TestVerdict.Fail;
                 }

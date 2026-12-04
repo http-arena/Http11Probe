@@ -50,6 +50,23 @@ public static class SmugglingSuite
         return $"Body: {Truncate(body)}";
     }
 
+    /// <summary>
+    /// Status of the first final (non-1xx) response in the read buffer: a "100 Continue" is interim and is
+    /// followed by the real answer. Falls back to the parsed status when no final response was read.
+    /// </summary>
+    private static int? FinalStatus(HttpResponse? r)
+    {
+        if (r is null) return null;
+        if (r.StatusCode >= 200) return r.StatusCode;
+        foreach (System.Text.RegularExpressions.Match m in
+                 System.Text.RegularExpressions.Regex.Matches(r.RawResponse ?? "", @"HTTP/\d\.\d (\d{3})"))
+        {
+            var code = int.Parse(m.Groups[1].Value);
+            if (code >= 200) return code;
+        }
+        return r.StatusCode;
+    }
+
     private static string Truncate(string s) => s.Length > 40 ? s[..40] + "..." : s;
 
     private static bool IsDigit(char c) => c is >= '0' and <= '9';
@@ -150,16 +167,14 @@ public static class SmugglingSuite
                 $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 005\r\n\r\nhello"),
             Expected = new ExpectedBehavior
             {
-                Description = "2xx (pass), 400 or close (warn)",
+                Description = "400 or 2xx",
                 CustomValidator = (response, state) =>
                 {
-                    // Content-Length = 1*DIGIT, so leading zeros are valid and mean a decimal number (RFC 9110 §8.6).
-                    // Accepting is correct; rejecting is strict but harmless.
                     if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
-                    if (response.StatusCode is >= 200 and < 300)
-                        return TestVerdict.Pass;
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
                     if (response.StatusCode == 400)
+                        return TestVerdict.Pass;
+                    if (response.StatusCode is >= 200 and < 300)
                         return TestVerdict.Warn;
                     return TestVerdict.Fail;
                 }
@@ -1298,16 +1313,14 @@ public static class SmugglingSuite
                 $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 00\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                Description = "2xx (pass), 400 or close (warn)",
+                Description = "400 or 2xx",
                 CustomValidator = (response, state) =>
                 {
-                    // Content-Length = 1*DIGIT, so leading zeros are valid and mean a decimal number (RFC 9110 §8.6).
-                    // Accepting is correct; rejecting is strict but harmless.
                     if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
-                    if (response.StatusCode is >= 200 and < 300)
-                        return TestVerdict.Pass;
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
                     if (response.StatusCode == 400)
+                        return TestVerdict.Pass;
+                    if (response.StatusCode is >= 200 and < 300)
                         return TestVerdict.Warn;
                     return TestVerdict.Fail;
                 }
@@ -1330,19 +1343,17 @@ public static class SmugglingSuite
             },
             Expected = new ExpectedBehavior
             {
-                Description = "2xx (pass), 400 or close (warn)",
+                Description = "400 or 2xx",
                 CustomValidator = (response, state) =>
                 {
-                    // Content-Length = 1*DIGIT, so leading zeros are valid and mean a decimal number (RFC 9110 §8.6).
-                    // Accepting is correct; rejecting is strict but harmless.
                     if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
+                    if (response.StatusCode == 400)
+                        return TestVerdict.Pass;
                     // Reading "0200" as octal 128 leaves 72 body bytes to be parsed as a second request.
                     if (CountHttpStatusLines(response.RawResponse ?? "") >= 2)
                         return TestVerdict.Fail;
                     if (response.StatusCode is >= 200 and < 300)
-                        return TestVerdict.Pass;
-                    if (response.StatusCode == 400)
                         return TestVerdict.Warn;
                     return TestVerdict.Fail;
                 }
@@ -2808,12 +2819,14 @@ public static class SmugglingSuite
             {
                 var step1 = steps[0];
                 var step2 = steps[1];
+                // A 100 (Continue) is interim; judge the final response that follows it.
+                var final1 = FinalStatus(step1.Response);
 
-                if (step1.Response?.StatusCode is 400 or 417)
+                if (final1 is 400 or 417)
                     return TestVerdict.Pass;
                 if (!step1.Executed || step1.ConnectionState == ConnectionState.ClosedByServer)
                     return TestVerdict.Pass;
-                if (step1.Response?.StatusCode is >= 200 and < 300)
+                if (final1 is >= 200 and < 300)
                 {
                     if (!step2.Executed)
                         return TestVerdict.Pass;
@@ -2829,9 +2842,11 @@ public static class SmugglingSuite
             {
                 var step1 = steps[0];
                 var step2 = steps[1];
+                // A 100 (Continue) is interim; judge the final response that follows it.
+                var final1 = FinalStatus(step1.Response);
 
-                if (step1.Response?.StatusCode is 400 or 417)
-                    return $"Rejected Expect workflow with {step1.Response.StatusCode}";
+                if (final1 is 400 or 417)
+                    return $"Rejected Expect workflow with {final1}";
                 if (!step1.Executed || step1.ConnectionState == ConnectionState.ClosedByServer)
                     return "Connection closed after Expect request";
                 if (!step2.Executed)

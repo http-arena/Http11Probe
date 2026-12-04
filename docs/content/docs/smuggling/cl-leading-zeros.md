@@ -9,8 +9,8 @@ weight: 3
 | **Test ID** | `SMUG-CL-LEADING-ZEROS` |
 | **Category** | Smuggling |
 | **RFC** | [RFC 9110 §8.6](https://www.rfc-editor.org/rfc/rfc9110#section-8.6) |
-| **Requirement** | MUST parse the value (it is valid) |
-| **Expected** | `2xx` = Pass, `400` or close = Warn |
+| **Requirement** | SHOULD |
+| **Expected** | `400` or `2xx` |
 
 ## What it sends
 
@@ -80,13 +80,13 @@ Since `005` is valid per `1*DIGIT`, the MUST-reject rule does not trigger.
 
 Since `005` matches the ABNF, intermediaries are not prohibited from forwarding it.
 
-### Scoring
+### Scored / SHOULD Justification
 
-The value is valid. `Content-Length = 1*DIGIT` allows leading zeros, and the value is a decimal number of octets (RFC 9110 §8.6).
+This test is scored as **SHOULD** reject (Pass for 400, Warn for 2xx). While `005` is grammatically valid and a server accepting it does not violate any MUST-level requirement, rejecting leading zeros is the safer behavior. The test cannot be scored as MUST because the ABNF explicitly permits it, but the security implications justify a SHOULD-level expectation.
 
-- **Pass:** `2xx`. The server read the value as decimal.
-- **Warn:** `400` or connection close. Rejecting a valid value is stricter than the RFC asks, but it cannot cause a framing disagreement.
-- **Fail:** any other status, or a timeout.
+### Real-World Smuggling Scenario
+
+The value `005` happens to be unambiguous (decimal 5, octal 5) because all digits are below 8. However, accepting `005` reveals that the server's parser tolerates leading zeros, which means it likely also accepts `010`. In a proxy chain, if the front-end interprets `010` as decimal 10 and the back-end interprets it as octal 8, they disagree on the body length by 2 bytes. The front-end forwards 10 bytes, but the back-end only consumes 8 -- the remaining 2 bytes are treated as the start of the next request. An attacker uses `005` as a harmless probe to confirm leading-zero tolerance before escalating to `010` or `0200` for the actual attack.
 
 ## Sources
 

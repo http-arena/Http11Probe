@@ -121,6 +121,7 @@ public static class MalformedInputSuite
             Id = "MAL-NUL-IN-URL",
             Description = "NUL byte in URL should be rejected",
             Category = TestCategory.MalformedInput,
+            RfcLevel = RfcLevel.Should,
             PayloadFactory = ctx => MakeRequest($"GET /\0test HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
@@ -288,6 +289,7 @@ public static class MalformedInputSuite
             Id = "MAL-NON-ASCII-URL",
             Description = "Non-ASCII bytes (UTF-8 é) in URL must be rejected",
             Category = TestCategory.MalformedInput,
+            RfcLevel = RfcLevel.Should,
             PayloadFactory = ctx =>
             {
                 // Build raw bytes: can't use Encoding.ASCII for non-ASCII

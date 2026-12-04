@@ -203,6 +203,7 @@ public static class ComplianceSuite
             Id = "RFC9112-3-MISSING-TARGET",
             Description = "Request line with no target (space but no path) must be rejected",
             Category = TestCategory.Compliance,
+            RfcLevel = RfcLevel.Should,
             RfcReference = "RFC 9112 §3",
             PayloadFactory = ctx => MakeRequest($"GET HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n\r\n"),
             Expected = new ExpectedBehavior
@@ -886,6 +887,7 @@ public static class ComplianceSuite
             Id = "COMP-VERSION-MISSING-MINOR",
             Description = "HTTP/1 with no minor version digit is invalid",
             Category = TestCategory.Compliance,
+            RfcLevel = RfcLevel.Should,
             RfcReference = "RFC 9112 §2.3",
             PayloadFactory = ctx => MakeRequest($"GET / HTTP/1\r\nHost: {ctx.HostHeader}\r\n\r\n"),
             Expected = new ExpectedBehavior
@@ -911,6 +913,7 @@ public static class ComplianceSuite
             Id = "COMP-VERSION-LEADING-ZEROS",
             Description = "HTTP/01.01 — leading zeros in version digits are invalid",
             Category = TestCategory.Compliance,
+            RfcLevel = RfcLevel.Should,
             RfcReference = "RFC 9112 §2.3",
             PayloadFactory = ctx => MakeRequest($"GET / HTTP/01.01\r\nHost: {ctx.HostHeader}\r\n\r\n"),
             Expected = new ExpectedBehavior
@@ -936,6 +939,7 @@ public static class ComplianceSuite
             Id = "COMP-VERSION-WHITESPACE",
             Description = "HTTP/ 1.1 — whitespace inside version token is invalid",
             Category = TestCategory.Compliance,
+            RfcLevel = RfcLevel.Should,
             RfcReference = "RFC 9112 §2.3",
             PayloadFactory = ctx => MakeRequest($"GET / HTTP/ 1.1\r\nHost: {ctx.HostHeader}\r\n\r\n"),
             Expected = new ExpectedBehavior
@@ -1332,6 +1336,7 @@ public static class ComplianceSuite
             Id = "COMP-VERSION-CASE",
             Description = "HTTP version is case-sensitive — lowercase 'http' must be rejected",
             Category = TestCategory.Compliance,
+            RfcLevel = RfcLevel.Should,
             RfcReference = "RFC 9112 §2.3",
             PayloadFactory = ctx => MakeRequest(
                 $"GET / http/1.1\r\nHost: {ctx.HostHeader}\r\n\r\n"),
@@ -1387,6 +1392,7 @@ public static class ComplianceSuite
             Id = "COMP-SPACE-IN-TARGET",
             Description = "Whitespace inside request-target is invalid",
             Category = TestCategory.Compliance,
+            RfcLevel = RfcLevel.Should,
             RfcReference = "RFC 9112 §3.2",
             PayloadFactory = ctx => MakeRequest(
                 $"GET /pa th HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n\r\n"),

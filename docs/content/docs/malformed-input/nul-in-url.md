@@ -8,6 +8,7 @@ weight: 7
 |---|---|
 | **Test ID** | `MAL-NUL-IN-URL` |
 | **Category** | Malformed Input |
+| **Requirement** | SHOULD reject (RFC 9112 §3.2); no MUST applies |
 | **Expected** | `400` or close; `505` = Warn |
 
 ## What it sends
@@ -81,6 +82,10 @@ sub-delims     = "!" / "$" / "&" / "'" / "(" / ")"
 ### Other rejection codes
 
 A server that answers `505 (HTTP Version Not Supported)` has rejected the request too, just with a different code from the `400` that RFC 9112 asks for: "Recipients of an invalid request-line SHOULD respond with either a 400 (Bad Request) error or a 301 (Moved Permanently) redirect with the request-target properly encoded." A `505` scores **Warn**, not Fail.
+
+### Requirement level
+
+The request-line here does not match the RFC 9112 grammar, which makes it an invalid request-line. RFC 9112 §3.2 asks for a 400 at SHOULD level: "Recipients of an invalid request-line SHOULD respond with either a 400 (Bad Request) error or a 301 (Moved Permanently) redirect with the request-target properly encoded." No rule raises that to a MUST, and RFC 9110 §2.4 lets a recipient recover from an invalid construct unless noted otherwise. The test is labelled SHOULD; its verdicts are unchanged.
 
 ## Sources
 

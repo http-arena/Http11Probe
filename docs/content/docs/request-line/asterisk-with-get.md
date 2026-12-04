@@ -9,8 +9,8 @@ weight: 6
 | **Test ID** | `COMP-ASTERISK-WITH-GET` |
 | **Category** | Compliance |
 | **RFC** | [RFC 9112 Section 3.2.4](https://www.rfc-editor.org/rfc/rfc9112#section-3.2.4) |
-| **Requirement** | MUST only be used with OPTIONS |
-| **Expected** | `400` or close |
+| **Requirement** | No RFC keyword for the server; asterisk-form is defined only for OPTIONS |
+| **Expected** | `400`/`404`/`405`/`501` = Pass; close or timeout = Warn; `2xx` = Fail |
 
 ## What it sends
 
@@ -71,13 +71,11 @@ The `asterisk-form` production is the literal character `*` (%x2A). The grammar 
 
 ### Scoring Justification
 
-**Scored (MUST).** The asterisk-form is definitionally restricted to OPTIONS. Sending `GET *` produces a request-target that has no valid interpretation under any method other than OPTIONS. A server that accepts this is processing a syntactically invalid request, which could lead to unpredictable behavior. The test expects `400` or connection close.
+**Scored (no RFC keyword).** "The "asterisk-form" of request-target is only used for a server-wide OPTIONS request" (RFC 9112 §3.2.4) is a rule for clients; nothing tells a server which status code to send for `GET *`. Any refusal is fine; serving the request as a resource is what the test guards against.
 
-### Edge Cases
-
-- **HEAD * HTTP/1.1:** HEAD is semantically identical to GET without a body. `HEAD *` is equally invalid since asterisk-form is restricted to OPTIONS.
-- **POST * HTTP/1.1:** Even more problematic since POST with an asterisk target has no defined resource to act upon.
-- **OPTIONS * HTTP/1.1:** This is the valid case -- the server should respond with `200` and applicable Allow/capability headers.
+- **Pass:** `400`, `404`, `405` or `501`.
+- **Warn:** connection close or timeout.
+- **Fail:** `2xx`, or any other status.
 
 ## Sources
 

@@ -10,7 +10,7 @@ weight: 51
 | **Category** | Smuggling |
 | **RFC** | [RFC 9110 §5.6.1](https://www.rfc-editor.org/rfc/rfc9110#section-5.6.1) |
 | **Requirement** | SHOULD |
-| **Expected** | `400` or `2xx` |
+| **Expected** | `400` or close = Pass; `501` = Warn; chunked framing + close = Warn; Content-Length framing, or a `2xx` that keeps the connection open = Fail |
 
 ## What it sends
 
@@ -20,9 +20,12 @@ Transfer-Encoding with a trailing comma after `chunked`, alongside Content-Lengt
 POST / HTTP/1.1\r\n
 Host: localhost:8080\r\n
 Transfer-Encoding: chunked,\r\n
-Content-Length: 5\r\n
+Content-Length: 23\r\n
 \r\n
-hello
+D\r\n
+hello-bananas\r\n
+0\r\n
+\r\n
 ```
 
 The `Transfer-Encoding` value is `chunked,` — a trailing comma produces an empty list element after `chunked`.
@@ -67,7 +70,7 @@ The `#` list rule allows comma-separated elements. The value `chunked,` consists
 
 ### Chain of Reasoning
 
-1. The test sends `Transfer-Encoding: chunked,` alongside `Content-Length: 5`.
+1. The test sends `Transfer-Encoding: chunked,` alongside `Content-Length: 23`.
 2. The trailing comma after `chunked` produces an empty list element. Per RFC 9110 section 5.6.1, recipients MUST parse and ignore a reasonable number of empty list elements.
 3. After stripping the empty element, the effective value is `Transfer-Encoding: chunked` -- a valid transfer coding that the server MUST be able to parse per RFC 9112 section 6.1.
 4. However, some parsers treat the trailing comma differently. A parser that does not strip empty elements may see `chunked,` as a single token that does not match any registered transfer coding. It would then fall back to Content-Length.
@@ -81,6 +84,22 @@ This test is scored as **SHOULD** reject because, while RFC 9110 section 5.6.1 r
 
 - **Pass (400):** Strict rejection -- the server refuses to process the syntactically unusual trailing comma.
 - **Warn (2xx):** RFC-compliant per section 5.6.1 -- the server correctly stripped the empty list element and processed `chunked`.
+
+### 501 Not Implemented
+
+A recipient "MUST parse and ignore a reasonable number of empty list elements" (RFC 9110 §5.6.1.2), which leaves `chunked`. A server that answers `501` read the empty element as an unknown coding. That is not what the RFC asks for, but it still rejects the request, so it scores **Warn**, not Fail.
+
+### Which framing the server used
+
+The body is `D\r\nhello-bananas\r\n0\r\n\r\n`, 23 octets, which is a complete message under both framings. Decoded as chunked it is `hello-bananas`; read as 23 octets by Content-Length it is the raw chunked bytes. The echo shows which framing the server used, and no server is left waiting for more data.
+
+> "If a message is received with both a Transfer-Encoding and a Content-Length header field, the Transfer-Encoding overrides the Content-Length." -- RFC 9112 Section 6.3
+
+> "A server MAY reject a request that contains both Content-Length and Transfer-Encoding or process such a request in accordance with the Transfer-Encoding alone. Regardless, the server MUST close the connection after responding to such a request to avoid the potential attacks." -- RFC 9112 Section 6.1
+
+- **Pass:** `400`, or the connection closed without a response. The server rejected the ambiguous request.
+- **Warn:** `2xx` with the body framed as chunked (or a static body) and the connection closed afterwards. That is the processing RFC 9112 §6.1 allows.
+- **Fail:** `2xx` echoing the raw chunked bytes (Content-Length framing: Transfer-Encoding was ignored), or any `2xx` that leaves the connection open.
 
 ### Smuggling Attack Scenarios
 

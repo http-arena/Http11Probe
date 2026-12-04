@@ -9,7 +9,8 @@ weight: 8
 | **Test ID** | `MAL-CONTROL-CHARS-HEADER` |
 | **Category** | Malformed Input |
 | **RFC** | [RFC 9110 Section 5.5](https://www.rfc-editor.org/rfc/rfc9110#section-5.5) |
-| **Expected** | `400` or close |
+| **Requirement** | SHOULD reject (RFC 9112 §2.2); no MUST applies |
+| **Expected** | `400` or close = Pass, `2xx` = Warn |
 
 ## What it sends
 
@@ -70,7 +71,7 @@ Control characters BEL (`0x07`), BS (`0x08`), and VT (`0x0B`) fall in the range 
 
 > "field-vchar = VCHAR / obs-text" -- RFC 9110 Section 5.5
 
-> "Field values containing CR, LF, or NUL characters are invalid and dangerous, due to the varying ways that implementations might parse and interpret those characters; a recipient of field content containing those characters is typically unable to handle them properly and MUST either reject the message or replace each of those characters with SP before further processing or forwarding of that message." -- RFC 9110 Section 5.5
+> "Field values containing CR, LF, or NUL characters are invalid and dangerous, due to the varying ways that implementations might parse and interpret those characters; a recipient of CR, LF, or NUL within a field value MUST either reject the message or replace each of those characters with SP before further processing or forwarding of that message." -- RFC 9110 Section 5.5
 
 > "Field values containing other CTL characters are also invalid; however, recipients MAY retain such characters for the sake of robustness when they appear within a safe context (e.g., an application-specific quoted string that will not be processed by any downstream HTTP parser)." -- RFC 9110 Section 5.5
 
@@ -86,6 +87,14 @@ The RFC makes a distinction: CR/LF/NUL are "invalid and dangerous" with a MUST r
 4. The `field-content` production cannot match `\x07`. The grammar match fails.
 5. The RFC says these CTL characters are "also invalid." While the MAY-retain clause allows leniency in safe contexts, a generic header name like `X-Test` does not provide such a context.
 6. The server SHOULD reject with 400 per RFC 9112 Section 2.2's general grammar-mismatch guidance.
+
+### Scoring
+
+**Scored (SHOULD).** Unlike CR, LF and NUL, these control characters carry no reject-or-replace MUST, and RFC 9110 §2.4 lets a recipient recover from an invalid construct unless the RFC says otherwise. Rejecting is the recommended behavior.
+
+- **Pass:** `400` or connection close.
+- **Warn:** `2xx`. The server accepted the value, which is leniency rather than a MUST violation.
+- **Fail:** any other status, or a timeout.
 
 ### Security implications
 

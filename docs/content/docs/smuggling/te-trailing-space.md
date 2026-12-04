@@ -10,7 +10,7 @@ weight: 6
 | **Category** | Smuggling |
 | **RFC** | [RFC 9110 §5.5](https://www.rfc-editor.org/rfc/rfc9110#section-5.5), [RFC 9112 §6.1](https://www.rfc-editor.org/rfc/rfc9112#section-6.1) |
 | **Requirement** | MAY reject or process with TE; MUST close connection if CL+TE is processed |
-| **Expected** | `400`/`501`, or `2xx` with connection close |
+| **Expected** | `400` or close = Pass; `501` = Warn; chunked framing + close = Warn; Content-Length framing, or a `2xx` that keeps the connection open = Fail |
 
 ## What it sends
 
@@ -20,9 +20,12 @@ weight: 6
 POST / HTTP/1.1\r\n
 Host: localhost:8080\r\n
 Transfer-Encoding: chunked \r\n
-Content-Length: 5\r\n
+Content-Length: 23\r\n
 \r\n
-hello
+D\r\n
+hello-bananas\r\n
+0\r\n
+\r\n
 ```
 
 Note the trailing space after `chunked`.
@@ -68,7 +71,7 @@ The `field-line` rule includes trailing `OWS` after `field-value`. Per RFC 9112 
 
 ### Chain of Reasoning
 
-1. The test sends `Transfer-Encoding: chunked ` (trailing space) alongside `Content-Length: 5`.
+1. The test sends `Transfer-Encoding: chunked ` (trailing space) alongside `Content-Length: 23`.
 2. RFC 9110 section 5.5 states: "A field value does not include leading or trailing whitespace." The field parsing implementation "MUST exclude such whitespace prior to evaluating the field value."
 3. RFC 9112 section 5.1 reinforces this: the trailing OWS in `field-line = field-name ":" OWS field-value OWS` is not part of the field value.
 4. After stripping trailing OWS, the field value should be `chunked` -- a valid, recognized transfer coding.
@@ -82,6 +85,18 @@ This test is **scored**. RFC 9110 §5.5 requires trimming trailing OWS before fi
 - **Pass:** `400`/`501` (strict rejection path).
 - **Warn:** `2xx` with connection close (lenient parse path, still RFC-safe on connection handling).
 - **Fail:** `2xx` without connection close.
+
+### Which framing the server used
+
+The body is `D\r\nhello-bananas\r\n0\r\n\r\n`, 23 octets, which is a complete message under both framings. Decoded as chunked it is `hello-bananas`; read as 23 octets by Content-Length it is the raw chunked bytes. The echo shows which framing the server used, and no server is left waiting for more data.
+
+> "If a message is received with both a Transfer-Encoding and a Content-Length header field, the Transfer-Encoding overrides the Content-Length." -- RFC 9112 Section 6.3
+
+> "A server MAY reject a request that contains both Content-Length and Transfer-Encoding or process such a request in accordance with the Transfer-Encoding alone. Regardless, the server MUST close the connection after responding to such a request to avoid the potential attacks." -- RFC 9112 Section 6.1
+
+- **Pass:** `400`, or the connection closed without a response. The server rejected the ambiguous request.
+- **Warn:** `2xx` with the body framed as chunked (or a static body) and the connection closed afterwards. That is the processing RFC 9112 §6.1 allows.
+- **Fail:** `2xx` echoing the raw chunked bytes (Content-Length framing: Transfer-Encoding was ignored), or any `2xx` that leaves the connection open.
 
 ### Smuggling Attack Scenarios
 

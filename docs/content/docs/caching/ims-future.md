@@ -38,11 +38,17 @@ If-Modified-Since: Thu, 01 Jan 2099 00:00:00 GMT\r\n
 \r\n
 ```
 
-Sends a future date. A compliant server must ignore an `If-Modified-Since` value that is later than the server's current time and return the resource normally.
+Sends a future date. RFC 2616 made a date later than the server's clock invalid, so the server ignored the condition and returned the resource. RFC 9110 dropped that rule (see below).
 
 ## What the RFC says
 
-> "A recipient MUST ignore If-Modified-Since if the field value is not a valid HTTP-date, or if the field value is a date in the future (compared to the server's current time)." — RFC 9110 §13.1.3
+> "A recipient MUST ignore the If-Modified-Since header field if the received field value is not a valid HTTP-date, the field value has more than one member, or if the request method is neither GET nor HEAD." — RFC 9110 §13.1.3
+
+RFC 9110 does not treat a date in the future as invalid. That rule comes from RFC 2616, which RFC 9110 obsoletes:
+
+> "A date which is later than the server's current time is invalid." — RFC 2616 §14.25
+
+Under RFC 9110, a last-modification date earlier than the field value means the condition is false, so `304 Not Modified` is also a compliant answer to a future date.
 
 ## Why it matters
 

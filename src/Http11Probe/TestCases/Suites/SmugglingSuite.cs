@@ -2850,10 +2850,10 @@ public static class SmugglingSuite
                 if (!step1.Executed || step1.ConnectionState == ConnectionState.ClosedByServer)
                     return "Connection closed after Expect request";
                 if (!step2.Executed)
-                    return $"Step 1 returned {step1.Response?.StatusCode}; connection then closed";
+                    return $"Step 1 returned {final1}; connection then closed";
                 if (step2.Response?.StatusCode == 400)
-                    return $"Possible desync: follow-up GET returned 400 after Expect acceptance ({step1.Response?.StatusCode})";
-                return $"Step 1: {step1.Response?.StatusCode}, step 2: {step2.Response?.StatusCode}";
+                    return $"Possible desync: follow-up GET returned 400 after Expect acceptance ({final1})";
+                return $"Step 1: {final1}, step 2: {step2.Response?.StatusCode}";
             }
         };
 

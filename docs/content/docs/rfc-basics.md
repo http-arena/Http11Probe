@@ -39,6 +39,8 @@ RFCs use specific keywords defined in [RFC 2119](https://www.rfc-editor.org/rfc/
 - **MAY accept** → Rejection (`400`/close) passes. Acceptance is RFC-compliant but noted.
 - **"ought to" handle as error** → `400` or connection close passes.
 
+**A crash is not a close.** If the server stops accepting connections right after a request, that test fails, whatever a close would otherwise have scored. The probe then waits up to 20 seconds for the server to come back (CI restarts a crashed server) before it goes on.
+
 ## Reading Test IDs
 
 Every test has an ID that encodes its source:

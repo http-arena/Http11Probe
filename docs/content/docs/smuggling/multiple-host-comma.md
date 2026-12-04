@@ -53,7 +53,7 @@ Unlike most HTTP headers, Host is a singleton field -- it is not defined as a co
 
 > "A client MUST send a Host header field in an HTTP/1.1 request even if the request-target is in absolute-form." -- RFC 9112 Section 3.2.2
 
-> "If the target URI's authority component is empty, the client MUST send a Host header field with an empty field-value." -- RFC 9110 Section 7.2
+> "If the authority component is missing or undefined for the target URI, then a client MUST send a Host header field with an empty field value." -- RFC 9112 Section 3.2
 
 ### Chain of Reasoning
 

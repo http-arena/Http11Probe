@@ -2,7 +2,7 @@ namespace Http11Probe.Cli.Reporting;
 
 internal static class DocsUrlMap
 {
-    private const string BaseUrl = "https://mda2av.github.io/Http11Probe/docs/";
+    private const string BaseUrl = "https://www.http-probe.com/docs/";
 
     private static readonly Dictionary<string, string> ComplianceSlugs = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -24,7 +24,6 @@ internal static class DocsUrlMap
         // content-length
         ["RFC9112-6.1-CL-NON-NUMERIC"] = "content-length/cl-non-numeric",
         ["RFC9112-6.1-CL-PLUS-SIGN"] = "content-length/cl-plus-sign",
-        ["COMP-NO-CL-IN-204"] = "content-length/no-cl-in-204",
 
         // headers
         ["COMP-ACCEPT-NONSENSE"] = "headers/accept-nonsense",
@@ -60,7 +59,6 @@ internal static class DocsUrlMap
         ["COMP-LEADING-CRLF"] = "line-endings/leading-crlf",
 
         // request-line
-        ["COMP-405-ALLOW"] = "request-line/405-allow",
         ["COMP-ABSOLUTE-FORM"] = "request-line/absolute-form",
         ["COMP-ASTERISK-WITH-GET"] = "request-line/asterisk-with-get",
         ["RFC9112-3.2-FRAGMENT-IN-TARGET"] = "request-line/fragment-in-target",
@@ -97,6 +95,7 @@ internal static class DocsUrlMap
     private static readonly Dictionary<string, string> SpecialSlugs = new(StringComparer.OrdinalIgnoreCase)
     {
         ["COMP-BASELINE"] = "baseline",
+        ["COOK-NUL"] = "cookies/null",
         ["MAL-CHUNK-EXT-64K"] = "malformed-input/chunk-extension-long",
         ["SMUG-TRANSFER_ENCODING"] = "smuggling/transfer-encoding-underscore",
     };

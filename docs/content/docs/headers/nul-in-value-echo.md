@@ -19,6 +19,7 @@ A `GET` to `/echo` with a `0x00` octet between `a` and `b` in a header value.
 ```http
 GET /echo HTTP/1.1\r\n
 Host: localhost:8080\r\n
+X-Probe-Marker: echo-marker-5f1c\r\n
 X-Nul: a\0b\r\n
 \r\n
 ```

@@ -1546,7 +1546,7 @@ public static class ComplianceSuite
             Category = TestCategory.Compliance,
             RfcReference = "RFC 9112 §5.2",
             PayloadFactory = ctx => MakeRequest(
-                $"GET /echo HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nX-Folded: first\r\n second\r\n\r\n"),
+                $"GET /echo HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nX-Probe-Marker: {EchoMarker}\r\nX-Folded: first\r\n second\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
                 Description = "400 (pass), unfolded to \"first second\" (warn)",
@@ -1588,7 +1588,7 @@ public static class ComplianceSuite
             Category = TestCategory.Compliance,
             RfcReference = "RFC 9112 §2.2",
             PayloadFactory = ctx => MakeRequest(
-                $"GET /echo HTTP/1.1\r\n X-Injected: yes\r\nHost: {ctx.HostHeader}\r\n\r\n"),
+                $"GET /echo HTTP/1.1\r\n X-Injected: yes\r\nHost: {ctx.HostHeader}\r\nX-Probe-Marker: {EchoMarker}\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
                 Description = "400 or close (pass), line ignored (warn), line processed (fail)",
@@ -1625,7 +1625,7 @@ public static class ComplianceSuite
             Category = TestCategory.Compliance,
             RfcReference = "RFC 9110 §5.5",
             PayloadFactory = ctx => MakeRequest(
-                $"GET /echo HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nX-Nul: a\0b\r\n\r\n"),
+                $"GET /echo HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nX-Probe-Marker: {EchoMarker}\r\nX-Nul: a\0b\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
                 Description = "400 or close (pass), replaced with SP (warn), NUL passed through (fail)",
@@ -1641,7 +1641,7 @@ public static class ComplianceSuite
             Category = TestCategory.Compliance,
             RfcReference = "RFC 9112 §2.2",
             PayloadFactory = ctx => MakeRequest(
-                $"GET /echo HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nX-Cr: a\rb\r\n\r\n"),
+                $"GET /echo HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nX-Probe-Marker: {EchoMarker}\r\nX-Cr: a\rb\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
                 Description = "400 or close (pass), replaced with SP (warn), CR passed through (fail)",
@@ -1808,14 +1808,14 @@ public static class ComplianceSuite
 
     private enum EchoOutcome { Sanitized, Unverifiable, Dropped, Violation }
 
+    // Sent as a header with every -ECHO request; only the echo handler copies it into the body.
+    private const string EchoMarker = "echo-marker-5f1c";
+
     /// <summary>
-    /// True when the body looks like /echo output — at least one "Name: Value" line — rather than a
-    /// static reply such as "OK". Host is not required: Go's net/http, for one, moves it out of the
-    /// header map, so its echo never lists it.
+    /// True when the body is /echo output: it contains the marker header. Matching any "Name: Value" line instead
+    /// would also accept a static fallback that prints request details (Glyph11's "Method: GET" / "Path: /echo").
     /// </summary>
-    private static bool IsEchoBody(string body) =>
-        !IsStaticResponse(body.Trim())
-        && System.Text.RegularExpressions.Regex.IsMatch(body, @"(?m)^[!#$%&'*+.^_`|~0-9A-Za-z-]+:");
+    private static bool IsEchoBody(string body) => body.Contains(EchoMarker, StringComparison.Ordinal);
 
     /// <summary>
     /// Values the /echo endpoint reported for <paramref name="name"/>. Values keep embedded

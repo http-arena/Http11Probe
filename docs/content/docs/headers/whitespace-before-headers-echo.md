@@ -20,6 +20,7 @@ A `GET` to `/echo` whose first line after the request-line starts with a space a
 GET /echo HTTP/1.1\r\n
  X-Injected: yes\r\n
 Host: localhost:8080\r\n
+X-Probe-Marker: echo-marker-5f1c\r\n
 \r\n
 ```
 

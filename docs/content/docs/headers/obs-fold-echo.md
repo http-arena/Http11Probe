@@ -19,6 +19,7 @@ A `GET` to `/echo` with a header value folded onto a second line, the obsolete `
 ```http
 GET /echo HTTP/1.1\r\n
 Host: localhost:8080\r\n
+X-Probe-Marker: echo-marker-5f1c\r\n
 X-Folded: first\r\n
  second\r\n
 \r\n

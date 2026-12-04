@@ -9,8 +9,8 @@ weight: 17
 | **Test ID** | `COMP-VERSION-WHITESPACE` |
 | **Category** | Compliance |
 | **RFC** | [RFC 9112 §2.3](https://www.rfc-editor.org/rfc/rfc9112#section-2.3) |
-| **Requirement** | MUST |
-| **Expected** | `400` or close |
+| **Requirement** | SHOULD reject (RFC 9112 §3.2); no MUST applies |
+| **Expected** | `400` or close; `505` = Warn; `301` = Pass; `2xx` = Warn |
 
 ## What it sends
 
@@ -70,7 +70,15 @@ The lenient whitespace parsing clause in Section 3 applies to the separators bet
 
 ### Scoring Justification
 
-This test is **scored**. The `HTTP-version` ABNF is a normative MUST-level grammar rule that requires a contiguous token with no internal whitespace. The lenient parsing clause in Section 3 does not extend to whitespace within individual request-line components. `400` or close = **Pass**, `2xx` = **Fail**.
+This test is **scored** (SHOULD). The `HTTP-version` ABNF requires a contiguous token with no internal whitespace, so the request-line is invalid (RFC 9112 §3.2 asks for a 400 at SHOULD level). The lenient parsing clause in Section 3 does not extend to whitespace within individual request-line components. `400`, `301` or close = **Pass**; `2xx` = **Warn**: RFC 9112 §3.2 asks recipients to reject an invalid request-line at SHOULD level ("A recipient SHOULD NOT attempt to autocorrect and then process the request without a redirect"), so accepting it is a deviation rather than a violation.
+
+### Other rejection codes
+
+A server that answers `505 (HTTP Version Not Supported)` has rejected the request too, just with a different code from the `400` that RFC 9112 asks for: "Recipients of an invalid request-line SHOULD respond with either a 400 (Bad Request) error or a 301 (Moved Permanently) redirect with the request-target properly encoded." A `505` scores **Warn**, not Fail.
+
+### Requirement level
+
+The request-line here does not match the RFC 9112 grammar, which makes it an invalid request-line. RFC 9112 §3.2 asks for a 400 at SHOULD level: "Recipients of an invalid request-line SHOULD respond with either a 400 (Bad Request) error or a 301 (Moved Permanently) redirect with the request-target properly encoded." No rule raises that to a MUST, and RFC 9110 §2.4 lets a recipient recover from an invalid construct unless noted otherwise. The test is labelled SHOULD; its verdicts are unchanged.
 
 ## Sources
 

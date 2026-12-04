@@ -42,7 +42,7 @@ Sends a value that is not a valid HTTP-date. A compliant server must ignore the 
 
 ## What the RFC says
 
-> "A recipient MUST ignore If-Modified-Since if the field value is not a valid HTTP-date." — RFC 9110 §13.1.3
+> "A recipient MUST ignore the If-Modified-Since header field if the received field value is not a valid HTTP-date, the field value has more than one member, or if the request method is neither GET nor HEAD." — RFC 9110 §13.1.3
 
 ## Why it matters
 

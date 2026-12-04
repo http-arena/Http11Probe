@@ -97,6 +97,16 @@ The value is valid. `Content-Length = 1*DIGIT` allows leading zeros, and the val
 - **Warn:** `400` or connection close. Rejecting a valid value is stricter than the RFC asks, but it cannot cause a framing disagreement.
 - **Fail:** a second response in the buffer — the server read `0200` as octal 128 and parsed the remaining 72 octets as another request — or any other status, or a timeout.
 
+### Real-World Smuggling Scenario
+
+This is a textbook CL-based smuggling attack. The request carries 200 bytes of body. A front-end proxy that interprets `0200` as decimal 200 forwards all 200 bytes. A back-end that interprets `0200` as octal 128 consumes only 128 bytes, leaving 72 bytes unconsumed on the connection. Those 72 bytes spill into the TCP stream and are parsed as the beginning of the next HTTP request. An attacker crafts those 72 bytes as:
+
+```
+GET /admin HTTP/1.1\r\nHost: internal\r\n\r\n
+```
+
+The back-end processes this as a legitimate request from the front-end's trusted connection, bypassing authentication and access controls. This is why the test fails a server that reads `0200` as octal, while a server that reads it as decimal 200 passes.
+
 ## Sources
 
 - [RFC 9110 §8.6](https://www.rfc-editor.org/rfc/rfc9110#section-8.6)

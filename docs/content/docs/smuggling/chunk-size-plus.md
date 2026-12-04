@@ -9,7 +9,7 @@ weight: 1
 | **Test ID** | `SMUG-CHUNK-SIZE-PLUS` |
 | **Category** | Smuggling |
 | **RFC** | [RFC 9112 §7.1](https://www.rfc-editor.org/rfc/rfc9112#section-7.1) |
-| **Requirement** | Implicit MUST (grammar violation) |
+| **Requirement** | No RFC keyword; rejecting is the defensive choice |
 | **Expected** | `400` or close |
 
 ## What it sends
@@ -36,6 +36,10 @@ The plus sign is not a hexadecimal digit. The chunk-size token is invalid.
 ## Why it matters
 
 Lenient numeric parsing (`+5`) in one component and strict parsing in another creates parser disagreement and desync opportunities.
+
+### Requirement level
+
+RFC 9112 §7.1 defines the chunked grammar, but no rule says what a recipient must do with a chunk that breaks it, and RFC 9110 §2.4 lets a recipient recover from an invalid construct unless noted otherwise. Rejecting is still the defensive choice: a parser that recovers can disagree with another parser about where the chunk ends, which is how chunked request smuggling works. The test is labelled N/A (no RFC keyword), like the other defensive tests; its verdicts are unchanged.
 
 ## Sources
 

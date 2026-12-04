@@ -9,7 +9,7 @@ weight: 28
 | **Test ID** | `SMUG-CHUNK-LEADING-SP` |
 | **Category** | Smuggling |
 | **RFC** | [RFC 9112 §7.1](https://www.rfc-editor.org/rfc/rfc9112#section-7.1) |
-| **Requirement** | MUST reject |
+| **Requirement** | No RFC keyword; rejecting is the defensive choice |
 | **Expected** | `400` or close |
 
 ## What it sends
@@ -88,7 +88,7 @@ This is a deliberate design: BWS is permitted around the semicolons and equals s
 3. The first byte is SP (0x20, space). SP is not a HEXDIG.
 4. The `1*HEXDIG` production requires at least one HEXDIG as the first character. The space character fails this requirement immediately.
 5. No ABNF production at this position in the grammar permits whitespace. The parse fails.
-6. A conforming parser must reject the message because the chunked body cannot be decoded.
+6. A strict parser rejects the message because the chunk-size line cannot be decoded as written.
 
 ### Real-World Smuggling Scenario
 
@@ -97,6 +97,10 @@ This is a deliberate design: BWS is permitted around the semicolons and equals s
 This is exploitable in proxy chains: if the front-end strips the space and forwards the request with chunked body intact, but the back-end applies different whitespace handling (or rejects the message), the two parsers disagree on message boundaries.
 
 Leading whitespace tolerance in chunk-size parsing was identified as a real-world issue in HTTP server implementations. For example, Node.js's llhttp parser had multiple CVEs related to lenient whitespace handling in HTTP parsing (CVE-2022-32213, CVE-2022-32214), where extra whitespace in framing-critical positions caused parser disagreements.
+
+### Requirement level
+
+RFC 9112 §7.1 defines the chunked grammar, but no rule says what a recipient must do with a chunk that breaks it, and RFC 9110 §2.4 lets a recipient recover from an invalid construct unless noted otherwise. Rejecting is still the defensive choice: a parser that recovers can disagree with another parser about where the chunk ends, which is how chunked request smuggling works. The test is labelled N/A (no RFC keyword), like the other defensive tests; its verdicts are unchanged.
 
 ## Sources
 

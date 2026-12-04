@@ -71,8 +71,12 @@ public static class NormalizationSuite
         {
             if (response is null)
                 return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
-            if (response.StatusCode >= 400)
+            // Only a 400 rejects the malformed field. Other errors (404, 405, 500 ...) are about something
+            // else, and say nothing about how the field was handled (#88).
+            if (response.StatusCode == 400)
                 return TestVerdict.Pass;
+            if (response.StatusCode >= 400)
+                return TestVerdict.Fail;
             if (response.StatusCode is >= 200 and < 300)
             {
                 var (normalized, preserved, _) = CheckEchoHeaders(
@@ -113,8 +117,12 @@ public static class NormalizationSuite
         {
             if (response is null)
                 return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
-            if (response.StatusCode >= 400)
+            // Only a 400 rejects the malformed field. Other errors (404, 405, 500 ...) are about something
+            // else, and say nothing about how the field was handled (#88).
+            if (response.StatusCode == 400)
                 return TestVerdict.Pass;
+            if (response.StatusCode >= 400)
+                return TestVerdict.Fail;
             if (response.StatusCode is >= 200 and < 300)
             {
                 var body = response.Body ?? "";
@@ -198,6 +206,7 @@ public static class NormalizationSuite
             Id = "NORM-TAB-IN-NAME",
             Description = "Tab character in header name — checks if server normalizes Content\\tLength to Content-Length",
             Category = TestCategory.Normalization,
+            RfcLevel = RfcLevel.Should,
             PayloadFactory = ctx => MakeRequest(
                 $"POST /echo HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 11\r\nContent\tLength: 99\r\n\r\nhello world"),
             Expected = new ExpectedBehavior

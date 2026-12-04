@@ -9,8 +9,8 @@ weight: 19
 | **Test ID** | `COMP-HTTP12-VERSION` |
 | **Category** | Compliance |
 | **RFC** | [RFC 9112 §2.3](https://www.rfc-editor.org/rfc/rfc9112#section-2.3) |
-| **Requirement** | MAY (unscored) |
-| **Expected** | `200` or `505` = Warn |
+| **Requirement** | SHOULD process as HTTP/1.1; MUST NOT reply as HTTP/1.2 (unscored) |
+| **Expected** | `2xx`, `400` or `505` = Warn; a reply that claims `HTTP/1.2` = Fail |
 
 ## What it sends
 
@@ -24,7 +24,7 @@ Host: localhost:8080\r\n
 
 ## What the RFC says
 
-> "A recipient that receives a message with a major version number that it implements and a minor version number higher than what it implements SHOULD process the message as if it were in the highest minor version within that major version to which the recipient is conformant." — RFC 9110 Section 2.5
+> "A recipient that receives a message with a major version number that it implements and a minor version number higher than what it implements SHOULD process the message as if it were in the highest minor version within that major version to which the recipient is conformant." — RFC 9110 Section 6.2
 
 > "The 505 (HTTP Version Not Supported) status code indicates that the server does not support, or refuses to support, the major version of HTTP that was used in the request message." — RFC 9110 Section 15.6.6
 
@@ -53,13 +53,13 @@ The `HTTP-version` production accepts any single digit for both major and minor 
 
 ### RFC Evidence
 
-**RFC 9110 Section 2.5** provides the forward-compatibility guidance:
+**RFC 9110 Section 6.2** provides the forward-compatibility guidance:
 
-> "A recipient that receives a message with a major version number that it implements and a minor version number higher than what it implements SHOULD process the message as if it were in the highest minor version within that major version to which the recipient is conformant." -- RFC 9110 Section 2.5
+> "A recipient that receives a message with a major version number that it implements and a minor version number higher than what it implements SHOULD process the message as if it were in the highest minor version within that major version to which the recipient is conformant." -- RFC 9110 Section 6.2
 
-**RFC 9110 Section 2.5** also permits version refusal:
+**RFC 9110 Section 6.2** also permits version refusal:
 
-> "A server can send a 505 (HTTP Version Not Supported) response if it wishes, for any reason, to refuse service of the client's major protocol version." -- RFC 9110 Section 2.5
+> "A server can send a 505 (HTTP Version Not Supported) response if it wishes, for any reason, to refuse service of the client's major protocol version." -- RFC 9110 Section 6.2
 
 **RFC 9110 Section 15.6.6** defines the 505 status code:
 
@@ -69,13 +69,17 @@ The `HTTP-version` production accepts any single digit for both major and minor 
 
 1. `HTTP/1.2` is syntactically valid per the `HTTP-version` ABNF. The major version (1) matches what the server implements; only the minor version (2) is unrecognized.
 2. The RFC uses SHOULD for the forward-compatibility behavior: the server SHOULD treat `HTTP/1.2` as `HTTP/1.1` and process the message normally. This is the ideal behavior for forward compatibility.
-3. The server MAY alternatively respond with `505`, which is explicitly permitted by Section 2.5. While `505` is technically for refusing "the client's major protocol version," servers are given latitude ("for any reason").
+3. The server MAY alternatively respond with `505`, which is explicitly permitted by RFC 9110 Section 6.2. While `505` is technically for refusing "the client's major protocol version," servers are given latitude ("for any reason").
 4. A server that returns `400` is being overly strict -- the version string is syntactically valid and the major version matches. This indicates a brittle version parser.
 5. Since the RFC uses SHOULD (not MUST) and provides `505` as a legitimate alternative, there is no single required behavior.
 
 ### Scoring Justification
 
 **Unscored (MAY).** The RFC provides two explicitly acceptable paths: process as HTTP/1.1 (SHOULD) or respond with 505 (MAY). Neither path is mandated with MUST. Even a `400` response, while indicating an overly strict parser, does not represent a security vulnerability. The test records behavior as Warn for informational purposes without penalizing any outcome.
+
+### The response version
+
+RFC 9110 §6.2 also constrains the answer: "A server SHOULD send a response version equal to the highest version to which the server is conformant that has a major version less than or equal to the one received in the request. A server MUST NOT send a version to which it is not conformant." HTTP/1.2 does not exist, so a reply whose status line says `HTTP/1.2` breaks that MUST NOT and scores **Fail**. A `400` is an overly strict refusal, not a violation, and scores Warn like `505`.
 
 ### Edge Cases
 
@@ -87,5 +91,5 @@ The `HTTP-version` production accepts any single digit for both major and minor 
 ## Sources
 
 - [RFC 9112 §2.3 -- HTTP Version](https://www.rfc-editor.org/rfc/rfc9112#section-2.3)
-- [RFC 9110 Section 2.5 -- Protocol Version](https://www.rfc-editor.org/rfc/rfc9110#section-2.5)
+- [RFC 9110 Section 6.2 -- Control Data](https://www.rfc-editor.org/rfc/rfc9110#section-6.2)
 - [RFC 9110 Section 15.6.6 -- 505 HTTP Version Not Supported](https://www.rfc-editor.org/rfc/rfc9110#section-15.6.6)

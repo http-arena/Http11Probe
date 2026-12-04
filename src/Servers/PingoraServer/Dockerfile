@@ -7,7 +7,9 @@ COPY src/Servers/PingoraServer/Cargo.toml .
 RUN mkdir src && echo "fn main() {}" > src/main.rs && cargo build --release && rm -rf src target/release/.fingerprint/pingora-server-*
 
 COPY src/Servers/PingoraServer/src/ src/
-RUN cargo build --release
+# COPY keeps the sources' original mtimes, which can be older than the dummy build above;
+# touch them so cargo rebuilds instead of shipping the dummy binary.
+RUN find src -name '*.rs' -exec touch {} + && cargo build --release
 
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y libssl3 && rm -rf /var/lib/apt/lists/*

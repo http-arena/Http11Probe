@@ -35,9 +35,13 @@ RFCs use specific keywords defined in [RFC 2119](https://www.rfc-editor.org/rfc/
 
 - **MUST respond with 400** → Only `400` passes. Close or timeout is a fail.
 - **MUST reject** (no specific code) → `400` or connection close passes.
-- **SHOULD respond with 400** → `400` or connection close passes.
+- **SHOULD respond with 400** → `400` or connection close passes. Accepting the request (`2xx`) is a warn, not a fail: the server deviated from a recommendation rather than breaking a requirement.
 - **MAY accept** → Rejection (`400`/close) passes. Acceptance is RFC-compliant but noted.
 - **"ought to" handle as error** → `400` or connection close passes.
+
+**Waiting is not closing.** A server that sends nothing and keeps the connection open until the probe gives up has neither answered nor rejected the request, so that is a fail. The exception is a test whose request is incomplete under some valid reading (nothing sent, an unterminated header section, a body still owed, a valid but enormous length). There, waiting is the correct behavior.
+
+**A crash is not a close.** If the server stops accepting connections right after a request, that test fails, whatever a close would otherwise have scored. The probe then waits up to 20 seconds for the server to come back (CI restarts a crashed server) before it goes on.
 
 ## Reading Test IDs
 

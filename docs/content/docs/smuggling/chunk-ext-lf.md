@@ -1,6 +1,6 @@
 ---
 title: "Chunk Ext LF — Request Smuggling"
-description: "A chunked request where the chunk extension area contains a bare LF instead of CRLF: 5;\\nhello. Tested against RFC 9112 §7.1.1."
+description: "A chunked request where the chunk extension contains a bare LF: 5;x\\nABCDE. Tested against RFC 9112 §7.1.1."
 weight: 25
 ---
 
@@ -10,24 +10,31 @@ weight: 25
 | **Category** | Smuggling |
 | **RFC** | [RFC 9112 §7.1.1](https://www.rfc-editor.org/rfc/rfc9112#section-7.1.1) |
 | **Requirement** | MAY accept bare LF |
-| **Expected** | `400` or `2xx` |
+| **Expected** | `400` or close = Pass; echo `ABCDE` (LF read as the line end) = Warn; echo `0` (LF kept inside the extension) = Fail |
 
 ## What it sends
 
-A chunked request where the chunk extension area contains a bare `LF` instead of `CRLF`: `5;\nhello`.
+A chunked request whose first chunk line contains a bare `LF` inside the chunk extension: `5;x\nABCDE`.
 
 ```http
 POST / HTTP/1.1\r\n
 Host: localhost:8080\r\n
 Transfer-Encoding: chunked\r\n
 \r\n
-5;\n
-hello\r\n
+5;x\nABCDE\r\n
+0\r\n
+\r\n
+\r\n
 0\r\n
 \r\n
 ```
 
-The chunk size line `5;` is terminated with bare LF (`\n`) instead of CRLF.
+The bytes form a complete message under both ways of reading the bare LF, so no server is left waiting, and the echo shows which reading it used:
+
+- **The LF ends the chunk line.** The chunk is `5;x`, the data is `ABCDE`, then the last chunk. The body is `ABCDE`.
+- **The LF stays inside the extension**, so the chunk line runs to the next CRLF (`5;x\nABCDE`). The data is the next five octets, `0\r\n\r\n`, then the last chunk. The body is `0\r\n\r\n`.
+
+Two parsers that read it differently disagree on where the message ends. That is the TERM.EXT / EXT.TERM pair from chunked-encoding smuggling research.
 
 
 ## What the RFC says
@@ -46,12 +53,15 @@ However, RFC 9112 §2.2 provides a MAY-level allowance:
 
 This means a server MAY accept bare LF -- both strict rejection and lenient acceptance are RFC-compliant.
 
-## Why this test is unscored
+## Scoring
 
-The MAY-level allowance for bare LF in RFC 9112 Section 2.2 means both strict rejection and lenient acceptance are RFC-compliant behaviors. Neither response can be considered wrong, so the test cannot be scored.
+The test is scored at the MAY level.
 
-**Pass:** Server rejects with `400` (strict CRLF enforcement, safest behavior).
-**Warn:** Server accepts and responds `2xx` (RFC-valid per Section 2.2 MAY-level bare LF acceptance).
+- **Pass:** `400`, or the connection is closed. Strict CRLF enforcement, the safest behavior.
+- **Warn:** `2xx` echoing `ABCDE`. The server read the bare LF as a line terminator, the reading RFC 9112 §2.2 allows for lines. Also Warn for a static body, and for an empty `2xx` on a closed connection: the server refused the chunk line while reading the body, but the application ignored the error (Go's net/http does this).
+- **Fail:** `2xx` echoing `0`. The server kept the LF inside the extension and ended the chunk line at the next CRLF, so its message boundary disagrees with every parser that reads LF as a line end. Also Fail for any other status, and for no response: the message is complete under both readings, so waiting means neither reading was applied.
+
+The earlier payload (`5;\nhello\r\n0\r\n\r\n`) was incomplete under the second reading, so those servers waited and timed out. This payload turns that timeout into an observable answer.
 
 ## Why it matters
 

@@ -9,7 +9,7 @@ weight: 28
 | **Test ID** | `SMUG-CHUNK-EXT-CTRL` |
 | **Category** | Smuggling |
 | **RFC** | [RFC 9112 §7.1.1](https://www.rfc-editor.org/rfc/rfc9112#section-7.1.1) |
-| **Requirement** | MUST reject |
+| **Requirement** | No RFC keyword; rejecting is the defensive choice |
 | **Expected** | `400` or close = Pass; `2xx` echoing `hello` = Warn; any other body, or waiting = Fail |
 
 ## What it sends
@@ -106,6 +106,10 @@ NUL bytes are particularly dangerous because of how C-based parsers handle them:
 **Memory safety implications:** NUL bytes in unexpected positions have historically caused buffer over-reads and information disclosure in HTTP servers. CVE-2019-5482 (curl) involved NUL byte handling in TFTP URLs, and similar NUL injection issues have been found in HTTP parsers where control characters cause truncation or bypass validation logic.
 
 The broader class of control-character injection in chunk extensions was identified as a smuggling vector in chunked encoding research, where parsers disagree on whether to reject, truncate, or pass through control characters in extension fields.
+
+### Requirement level
+
+RFC 9112 §7.1 defines the chunked grammar, but no rule says what a recipient must do with a chunk that breaks it, and RFC 9110 §2.4 lets a recipient recover from an invalid construct unless noted otherwise. Rejecting is still the defensive choice: a parser that recovers can disagree with another parser about where the chunk ends, which is how chunked request smuggling works. The test is labelled N/A (no RFC keyword), like the other defensive tests.
 
 ## Scoring
 

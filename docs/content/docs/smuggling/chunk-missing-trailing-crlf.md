@@ -9,7 +9,7 @@ weight: 29
 | **Test ID** | `SMUG-CHUNK-MISSING-TRAILING-CRLF` |
 | **Category** | Smuggling |
 | **RFC** | [RFC 9112 §7.1](https://www.rfc-editor.org/rfc/rfc9112#section-7.1) |
-| **Requirement** | MUST reject |
+| **Requirement** | No RFC keyword; rejecting is the defensive choice |
 | **Expected** | `400` or close |
 
 ## What it sends
@@ -98,6 +98,10 @@ If the chunked framing is violated (missing CRLF), the recipient cannot successf
 In a proxy chain, the strict front-end rejects the request, but if the raw bytes somehow reach the back-end (e.g., via a non-parsing proxy), the lenient back-end processes a different message boundary than intended. The bytes after what the back-end considers the message end become the start of the next request.
 
 This missing-CRLF confusion is a fundamental chunked framing violation. The Apache HTTP Server had CVE-2015-3183, where improper chunk parsing allowed request smuggling via malformed chunk boundaries. Similarly, research on chunked encoding edge cases has consistently demonstrated that CRLF verification failures between proxies and back-ends remain a practical smuggling vector.
+
+### Requirement level
+
+RFC 9112 §7.1 defines the chunked grammar, but no rule says what a recipient must do with a chunk that breaks it, and RFC 9110 §2.4 lets a recipient recover from an invalid construct unless noted otherwise. Rejecting is still the defensive choice: a parser that recovers can disagree with another parser about where the chunk ends, which is how chunked request smuggling works. The test is labelled N/A (no RFC keyword), like the other defensive tests; its verdicts are unchanged.
 
 ## Sources
 

@@ -10,7 +10,7 @@ weight: 8
 | **Category** | Compliance |
 | **RFC** | [RFC 9112 Section 6.1](https://www.rfc-editor.org/rfc/rfc9112#section-6.1) |
 | **Requirement** | SHOULD respond with 501 |
-| **Expected** | `400`/`501` or close |
+| **Expected** | `400`/`501` or close; `501` = Warn |
 
 ## What it sends
 
@@ -72,6 +72,10 @@ The specification also requires that non-chunked transfer codings must be follow
 ### Scoring Justification
 
 This test is **scored**. The RFC provides a clear SHOULD-level recommendation for `501` when the transfer coding is not understood, and the absence of any alternative framing (no `Content-Length`) makes the request unprocessable. `400`/`501` or close = **Pass**, `2xx` (processing a request with unknown framing) = **Fail**.
+
+### 501 Not Implemented
+
+Chunked is not the final transfer coding here, so RFC 9112 §6.3 requires a `400`: "If a Transfer-Encoding header field is present in a request and the chunked transfer coding is not the final encoding, the message body length cannot be determined reliably; the server MUST respond with the 400 (Bad Request) status code and then close the connection." Many servers answer `501` instead, which RFC 9112 §6.1 recommends for a transfer coding the server does not understand. That still rejects the request, so it scores **Warn**, not Fail.
 
 ## Sources
 

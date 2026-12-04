@@ -67,9 +67,9 @@ The `method` production is a `token`, which includes both uppercase and lowercas
 
 > "The request method is case-sensitive." -- RFC 9112 Section 3.1
 
-**RFC 9110 Section 9.1** describes method registration:
+**RFC 9110 Section 16.1.1** describes method registration:
 
-> "The method token is case-sensitive and ought to be registered within the 'Hypertext Transfer Protocol (HTTP) Method Registry'." -- RFC 9110 Section 9.1
+> "The "Hypertext Transfer Protocol (HTTP) Method Registry", maintained by IANA at <https://www.iana.org/assignments/http-methods>, registers method names." -- RFC 9110 Section 16.1.1
 
 ### Chain of Reasoning
 

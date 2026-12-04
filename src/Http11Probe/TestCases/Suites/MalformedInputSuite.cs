@@ -5,6 +5,8 @@ namespace Http11Probe.TestCases.Suites;
 
 public static class MalformedInputSuite
 {
+    private const string OverlongMarker = "overlong-c0af-7d1e";
+
     public static IEnumerable<TestCase> GetTestCases()
     {
         yield return new TestCase
@@ -515,23 +517,32 @@ public static class MalformedInputSuite
         yield return new TestCase
         {
             Id = "MAL-URL-OVERLONG-UTF8",
-            Description = "Overlong UTF-8 encoding of / (0xC0 0xAF) in URL must be rejected",
+            Description = "Percent-encoded overlong UTF-8 for / (%C0%AF) in the path must not be decoded into a path separator",
             Category = TestCategory.MalformedInput,
-            PayloadFactory = ctx =>
-            {
-                var before = Encoding.ASCII.GetBytes("GET /");
-                byte[] overlong = [0xC0, 0xAF]; // Overlong UTF-8 for 0x2F (/)
-                var after = Encoding.ASCII.GetBytes($" HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n\r\n");
-                var payload = new byte[before.Length + overlong.Length + after.Length];
-                before.CopyTo(payload, 0);
-                overlong.CopyTo(payload, before.Length);
-                after.CopyTo(payload, before.Length + overlong.Length);
-                return payload;
-            },
+            RfcReference = "RFC 3629 §3",
+            // "/x/..%C0%AFecho" reaches /echo only if %C0%AF is decoded as "/" and the dot segment is then removed:
+            // the IIS traversal of CVE-2000-0884. The marker shows whether the request reached the echo handler.
+            PayloadFactory = ctx => MakeRequest(
+                $"GET /x/..%C0%AFecho HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nX-Probe-Marker: {OverlongMarker}\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                ExpectedStatus = StatusCodeRange.Exact(400),
-                AllowConnectionClose = true
+                Description = "4xx or close (pass); static 2xx or 3xx (warn); reaching /echo (fail)",
+                CustomValidator = (response, state) =>
+                {
+                    if (response is null)
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
+                    // RFC 3629 §3: decoders "MUST protect against decoding invalid sequences". Reaching /echo means
+                    // the overlong sequence was decoded as "/" and the traversal resolved.
+                    if (response.StatusCode is >= 200 and < 300)
+                        return (response.Body ?? "").Contains(OverlongMarker, StringComparison.Ordinal)
+                            ? TestVerdict.Fail
+                            : TestVerdict.Warn;
+                    if (response.StatusCode is >= 400 and < 500)
+                        return TestVerdict.Pass;
+                    if (response.StatusCode is >= 300 and < 400)
+                        return TestVerdict.Warn;
+                    return TestVerdict.Fail;
+                }
             }
         };
 

@@ -132,8 +132,10 @@ public static class MalformedInputSuite
         yield return new TestCase
         {
             Id = "MAL-CONTROL-CHARS-HEADER",
-            Description = "Control characters in header value should be rejected",
+            Description = "Control characters (other than CR, LF, NUL) in a header value should be rejected",
             Category = TestCategory.MalformedInput,
+            RfcLevel = RfcLevel.Should,
+            RfcReference = "RFC 9110 §5.5",
             PayloadFactory = ctx =>
             {
                 // Inject BEL (0x07), BS (0x08), VT (0x0B) into header value
@@ -142,8 +144,20 @@ public static class MalformedInputSuite
             },
             Expected = new ExpectedBehavior
             {
-                ExpectedStatus = StatusCodeRange.Exact(400),
-                AllowConnectionClose = true
+                Description = "400 or close (pass), 2xx (warn)",
+                CustomValidator = (response, state) =>
+                {
+                    if (response is null)
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
+                    if (response.StatusCode == 400)
+                        return TestVerdict.Pass;
+                    // RFC 9110 §5.5 calls these CTLs invalid but, unlike CR/LF/NUL, sets no reject-or-replace
+                    // requirement (recipients MAY even retain them in a safe context); RFC 9112 §2.2 asks for
+                    // a 400 at SHOULD level. Accepting is leniency, not a MUST violation.
+                    if (response.StatusCode is >= 200 and < 300)
+                        return TestVerdict.Warn;
+                    return TestVerdict.Fail;
+                }
             }
         };
 

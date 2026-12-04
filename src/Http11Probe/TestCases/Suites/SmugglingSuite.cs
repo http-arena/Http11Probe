@@ -91,8 +91,10 @@ public static class SmugglingSuite
     /// </summary>
     private static TestVerdict ChunkedNotFinalValidator(HttpResponse? response, ConnectionState state)
     {
+        // Closing is a rejection. Waiting is not: every payload here is complete unless the server applied
+        // chunked framing, which is exactly what a Transfer-Encoding without chunked last forbids.
         if (response is null)
-            return TestVerdict.Pass;
+            return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
         if (response.StatusCode == 400)
             return TestVerdict.Pass;
         if (response.StatusCode == 501)
@@ -758,22 +760,38 @@ public static class SmugglingSuite
             RfcReference = "RFC 9112 §7.1.1",
             PayloadFactory = ctx =>
             {
-                // Chunk line: "5;\n" — bare LF in extension area
-                var request = $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked\r\n\r\n5;\nhello\r\n0\r\n\r\n";
+                // Chunk line "5;x\n": a bare LF inside the chunk extension. The bytes complete the message
+                // under both readings, so nothing waits:
+                //   LF ends the chunk line  -> data "ABCDE", then the last chunk (body "ABCDE");
+                //   LF stays in the extension, the line ends at the next CRLF -> data "0\r\n\r\n",
+                //   then the last chunk (body "0\r\n\r\n").
+                var request = $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked\r\n\r\n" +
+                              "5;x\nABCDE\r\n0\r\n\r\n\r\n0\r\n\r\n";
                 return Encoding.ASCII.GetBytes(request);
             },
             Expected = new ExpectedBehavior
             {
-                Description = "400 or 2xx",
+                Description = "400 or close (pass); LF read as the line end, \"ABCDE\" (warn); LF kept inside the extension, \"0\" (fail)",
                 CustomValidator = (response, state) =>
                 {
                     if (response is null)
                         return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
                     if (response.StatusCode == 400)
                         return TestVerdict.Pass;
-                    // RFC 9112 §2.2: MAY recognize bare LF as line terminator
                     if (response.StatusCode is >= 200 and < 300)
-                        return TestVerdict.Warn;
+                    {
+                        var body = DechunkedBody(response);
+                        // RFC 9112 §2.2: a recipient MAY recognize a single LF as a line terminator.
+                        if (body.StartsWith("ABCDE", StringComparison.Ordinal) || IsStaticResponse(body))
+                            return TestVerdict.Warn;
+                        // An empty echo on a closed connection: the server refused the chunk line while
+                        // reading the body, and the application ignored the error (Go's net/http).
+                        if (body.Length == 0 && state == ConnectionState.ClosedByServer)
+                            return TestVerdict.Warn;
+                        // "0\r\n\r\n" as the body: the LF was kept inside the extension and the chunk line ended
+                        // at the next CRLF, a boundary that disagrees with every parser that reads LF as a line end.
+                        return TestVerdict.Fail;
+                    }
                     return TestVerdict.Fail;
                 }
             }

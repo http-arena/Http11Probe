@@ -10,7 +10,7 @@ weight: 52
 | **Category** | Smuggling |
 | **RFC** | [RFC 9110 §5.5](https://www.rfc-editor.org/rfc/rfc9110#section-5.5), [RFC 9112 §6.1](https://www.rfc-editor.org/rfc/rfc9112#section-6.1) |
 | **Requirement** | MUST reject invalid transfer-coding token |
-| **Expected** | `400` or close; `501` = Warn |
+| **Expected** | `400` or close = Pass; `501` = Warn; anything else, including waiting, = Fail |
 
 ## What it sends
 

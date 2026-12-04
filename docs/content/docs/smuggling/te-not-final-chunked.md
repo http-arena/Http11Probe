@@ -10,7 +10,7 @@ weight: 16
 | **Category** | Smuggling |
 | **RFC** | [RFC 9112 §6.3](https://www.rfc-editor.org/rfc/rfc9112#section-6.3) |
 | **Requirement** | MUST reject |
-| **Expected** | `400` or close; `501` = Warn |
+| **Expected** | `400` or close = Pass; `501` = Warn; anything else, including waiting, = Fail |
 
 ## What it sends
 

@@ -73,7 +73,7 @@ The trailer section can contain any syntactic field-line, but RFC 9110 Section 6
 
 > "A recipient MUST NOT merge a received trailer field into the header section unless its corresponding header field definition explicitly permits and instructs how the trailer field value can be safely merged." -- RFC 9112 Section 7.1.2
 
-> "A sender MUST NOT generate a trailer that contains a field necessary for message framing, routing, request modifiers, authentication, response control, or determining how to process the payload." -- RFC 9110 Section 6.5.1
+> "A sender MUST NOT generate a trailer field unless the sender knows the corresponding header field name's definition permits the field to be sent in trailers." -- RFC 9110 Section 6.5.1
 
 ### Chain of Reasoning
 

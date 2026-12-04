@@ -10,7 +10,7 @@ weight: 13
 | **Category** | Smuggling |
 | **RFC** | [RFC 9112 §6.1](https://www.rfc-editor.org/rfc/rfc9112#section-6.1) |
 | **Requirement** | SHOULD |
-| **Expected** | `400` or `2xx`; no response (waiting for chunk data) = Warn; echoing `hello` = Fail; `501` = Pass |
+| **Expected** | `400`, `501` or close = Pass; chunked framing + close = Warn; Content-Length framing, or a `2xx` that keeps the connection open = Fail |
 
 ## What it sends
 
@@ -20,9 +20,12 @@ weight: 13
 POST / HTTP/1.1\r\n
 Host: localhost:8080\r\n
 Transfer-Encoding: chunked, chunked\r\n
-Content-Length: 5\r\n
+Content-Length: 23\r\n
 \r\n
-hello
+D\r\n
+hello-bananas\r\n
+0\r\n
+\r\n
 ```
 
 
@@ -68,11 +71,11 @@ The `#` construct means a comma-separated list of transfer-coding tokens. The va
 
 ### Chain of Reasoning
 
-1. The test sends `Transfer-Encoding: chunked, chunked` alongside `Content-Length: 5`.
+1. The test sends `Transfer-Encoding: chunked, chunked` alongside `Content-Length: 23`.
 2. RFC 9112 section 6.1 states that a sender MUST NOT apply the chunked transfer coding more than once. The value `chunked, chunked` declares chunked applied twice, directly violating this sender-side requirement.
 3. However, this MUST NOT is directed at the **sender**, not the receiver. The RFC does not prescribe a specific receiver behavior when encountering a duplicated chunked coding.
 4. A strict server may reject with `400` because the request is malformed per the sender rules. A lenient server may deduplicate and process a single chunked decoding, which is also defensible.
-5. The presence of `Content-Length: 5` alongside Transfer-Encoding creates the dual-header smuggling setup described in RFC 9112 section 6.3.
+5. The presence of `Content-Length: 23` alongside Transfer-Encoding creates the dual-header smuggling setup described in RFC 9112 section 6.3.
 6. Some servers may attempt to apply chunked decoding twice (chunked-within-chunked), leading to unpredictable behavior and potential parser confusion.
 
 ### Scored / SHOULD Justification
@@ -86,11 +89,17 @@ This test is scored at the **SHOULD** level because the MUST NOT in RFC 9112 sec
 
 `chunked, chunked` still ends in chunked, so the RFC 9112 §6.3 rule for a non-final chunked coding does not apply. What applies is RFC 9112 §6.1: "A server that receives a request message with a transfer coding it does not understand SHOULD respond with 501 (Not Implemented)." A server that does not support applying chunked twice and answers `501` scores **Pass**.
 
-### Timeouts and echoed bodies
+### Which framing the server used
 
-The body is `hello` with `Content-Length: 5`. `hello` is not valid chunked data, so a server that frames the message by Transfer-Encoding, as RFC 9112 §6.3 requires when both fields are present, reads it as the start of a chunk-size line and waits for the rest. No response before the read timeout is that path and scores **Warn**. A `2xx` that echoes `hello` means the server framed the body by Content-Length and ignored Transfer-Encoding, the disagreement request smuggling depends on, and scores **Fail**.
+The body is `D\r\nhello-bananas\r\n0\r\n\r\n`, 23 octets, which is a complete message under both framings. Decoded as chunked it is `hello-bananas`; read as 23 octets by Content-Length it is the raw chunked bytes. The echo shows which framing the server used, and no server is left waiting for more data.
 
 > "If a message is received with both a Transfer-Encoding and a Content-Length header field, the Transfer-Encoding overrides the Content-Length." -- RFC 9112 Section 6.3
+
+> "A server MAY reject a request that contains both Content-Length and Transfer-Encoding or process such a request in accordance with the Transfer-Encoding alone. Regardless, the server MUST close the connection after responding to such a request to avoid the potential attacks." -- RFC 9112 Section 6.1
+
+- **Pass:** `400`, or the connection closed without a response. The server rejected the ambiguous request.
+- **Warn:** `2xx` with the body framed as chunked (or a static body) and the connection closed afterwards. That is the processing RFC 9112 §6.1 allows.
+- **Fail:** `2xx` echoing the raw chunked bytes (Content-Length framing: Transfer-Encoding was ignored), or any `2xx` that leaves the connection open.
 
 ### Smuggling Attack Scenarios
 

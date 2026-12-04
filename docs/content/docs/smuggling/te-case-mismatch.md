@@ -10,7 +10,7 @@ weight: 14
 | **Category** | Smuggling |
 | **RFC** | [RFC 9112 §6.1](https://www.rfc-editor.org/rfc/rfc9112#section-6.1) |
 | **Requirement** | SHOULD |
-| **Expected** | `400` or `2xx`; no response (waiting for chunk data) = Warn; echoing `hello` = Fail |
+| **Expected** | `400` or close = Pass; `501` = Warn; chunked framing + close = Warn; Content-Length framing, or a `2xx` that keeps the connection open = Fail |
 
 ## What it sends
 
@@ -20,9 +20,12 @@ weight: 14
 POST / HTTP/1.1\r\n
 Host: localhost:8080\r\n
 Transfer-Encoding: Chunked\r\n
-Content-Length: 5\r\n
+Content-Length: 23\r\n
 \r\n
-hello
+D\r\n
+hello-bananas\r\n
+0\r\n
+\r\n
 ```
 
 Note `Chunked` with a capital C instead of `chunked`.
@@ -71,7 +74,7 @@ tchar             = "!" / "#" / "$" / "%" / "&" / "'" / "*"
 1. The test sends `Transfer-Encoding: Chunked` with a capital `C` instead of the lowercase `chunked`.
 2. RFC 9112 section 7 explicitly states that all transfer-coding names are **case-insensitive**. This means `Chunked`, `CHUNKED`, and `chunked` are all equivalent per the specification.
 3. RFC 9112 section 6.1 requires that a recipient MUST be able to parse the chunked transfer coding. A case-insensitive comparison satisfies this requirement regardless of capitalization.
-4. The request also includes `Content-Length: 5`, creating a CL/TE dual-header scenario. Under RFC 9112 section 6.1, the server MAY reject such a request or process it using Transfer-Encoding alone, but MUST close the connection afterward.
+4. The request also includes `Content-Length: 23`, creating a CL/TE dual-header scenario. Under RFC 9112 section 6.1, the server MAY reject such a request or process it using Transfer-Encoding alone, but MUST close the connection afterward.
 5. The smuggling risk arises when a front-end parser performs case-sensitive matching and does not recognize `Chunked` as a valid transfer coding, falling back to Content-Length framing. If a back-end parser correctly performs case-insensitive matching and uses chunked framing, the two parsers disagree on where the message body ends -- enabling request smuggling.
 
 ### Scored / SHOULD Justification
@@ -81,15 +84,21 @@ This test is scored as **SHOULD** reject because, while the RFC explicitly decla
 - **Pass (400):** Strict rejection prevents any parser disagreement with intermediaries.
 - **Warn (2xx):** RFC-compliant case-insensitive matching; the server correctly recognized the encoding.
 
-### Timeouts and echoed bodies
+### Which framing the server used
 
-The body is `hello` with `Content-Length: 5`. `hello` is not valid chunked data, so a server that frames the message by Transfer-Encoding, as RFC 9112 §6.3 requires when both fields are present, reads it as the start of a chunk-size line and waits for the rest. No response before the read timeout is that path and scores **Warn**. A `2xx` that echoes `hello` means the server framed the body by Content-Length and ignored Transfer-Encoding, the disagreement request smuggling depends on, and scores **Fail**.
+The body is `D\r\nhello-bananas\r\n0\r\n\r\n`, 23 octets, which is a complete message under both framings. Decoded as chunked it is `hello-bananas`; read as 23 octets by Content-Length it is the raw chunked bytes. The echo shows which framing the server used, and no server is left waiting for more data.
 
 > "If a message is received with both a Transfer-Encoding and a Content-Length header field, the Transfer-Encoding overrides the Content-Length." -- RFC 9112 Section 6.3
 
+> "A server MAY reject a request that contains both Content-Length and Transfer-Encoding or process such a request in accordance with the Transfer-Encoding alone. Regardless, the server MUST close the connection after responding to such a request to avoid the potential attacks." -- RFC 9112 Section 6.1
+
+- **Pass:** `400`, or the connection closed without a response. The server rejected the ambiguous request.
+- **Warn:** `2xx` with the body framed as chunked (or a static body) and the connection closed afterwards. That is the processing RFC 9112 §6.1 allows.
+- **Fail:** `2xx` echoing the raw chunked bytes (Content-Length framing: Transfer-Encoding was ignored), or any `2xx` that leaves the connection open.
+
 ### Smuggling Attack Scenarios
 
-- **CL/TE Desync via Case Sensitivity:** An attacker sends `Transfer-Encoding: Chunked` with `Content-Length: 5`. A case-sensitive front-end proxy does not recognize `Chunked` and routes based on Content-Length. The back-end server performs case-insensitive matching, switches to chunked framing, and interprets the body differently. The attacker can embed a second request inside the chunked body that the front-end never sees.
+- **CL/TE Desync via Case Sensitivity:** An attacker sends `Transfer-Encoding: Chunked` with `Content-Length: 23`. A case-sensitive front-end proxy does not recognize `Chunked` and routes based on Content-Length. The back-end server performs case-insensitive matching, switches to chunked framing, and interprets the body differently. The attacker can embed a second request inside the chunked body that the front-end never sees.
 - **Reverse Proxy Bypass:** Some WAFs or reverse proxies check for `Transfer-Encoding: chunked` using exact string matching. Sending `Chunked` or `CHUNKED` bypasses the check while the origin server still processes chunked encoding, allowing smuggled payloads to reach the back-end unfiltered.
 
 ## Sources

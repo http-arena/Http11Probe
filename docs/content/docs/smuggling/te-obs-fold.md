@@ -10,7 +10,7 @@ weight: 50
 | **Category** | Smuggling |
 | **RFC** | [RFC 9112 §5.2](https://www.rfc-editor.org/rfc/rfc9112#section-5.2) |
 | **Requirement** | MUST reject or unfold obs-fold |
-| **Expected** | `400`, or `2xx` with connection close; no response (waiting for chunk data) = Warn; echoing `hello` = Fail |
+| **Expected** | `400` or close = Pass; `501` = Warn; chunked framing + close = Warn; Content-Length framing, or a `2xx` that keeps the connection open = Fail |
 
 ## What it sends
 
@@ -21,9 +21,12 @@ POST / HTTP/1.1\r\n
 Host: localhost:8080\r\n
 Transfer-Encoding:\r\n
  chunked\r\n
-Content-Length: 5\r\n
+Content-Length: 23\r\n
 \r\n
-hello
+D\r\n
+hello-bananas\r\n
+0\r\n
+\r\n
 ```
 
 The Transfer-Encoding value `chunked` is placed on a continuation line (preceded by CRLF and a space), using the obsolete line folding syntax.
@@ -62,10 +65,10 @@ The `obs-fold` rule (obsolete line folding) allows a field value to be continued
 
 ### Chain of Reasoning
 
-1. The test sends a Transfer-Encoding header where the value `chunked` is placed on a continuation line using obs-fold syntax: `Transfer-Encoding:\r\n chunked`. A `Content-Length: 5` header is also present.
+1. The test sends a Transfer-Encoding header where the value `chunked` is placed on a continuation line using obs-fold syntax: `Transfer-Encoding:\r\n chunked`. A `Content-Length: 23` header is also present.
 2. RFC 9112 section 5.2 explicitly states that a sender MUST NOT generate messages with obs-fold. The sender is in violation.
 3. For the server, RFC 9112 section 5.2 provides a MUST-level requirement with two options: either reject with `400` **or** replace the obs-fold with spaces and interpret the field value normally.
-4. If the server chooses to unfold, it replaces the `\r\n ` with a space and sees `Transfer-Encoding: chunked`. Combined with `Content-Length: 5`, this triggers the dual-header rules of RFC 9112 section 6.3.
+4. If the server chooses to unfold, it replaces the `\r\n ` with a space and sees `Transfer-Encoding: chunked`. Combined with `Content-Length: 23`, this triggers the dual-header rules of RFC 9112 section 6.3.
 5. The critical danger is that a parser **unaware** of obs-fold sees the `Transfer-Encoding:` header as having an empty value (since the value after the colon on that line is empty), followed by what looks like a new header line starting with ` chunked`. The space-prefixed line may be discarded as malformed or interpreted as a separate entity. This parser sees no valid Transfer-Encoding and falls back to Content-Length.
 6. Meanwhile, a folding-aware parser unfolds the value and uses chunked framing. This disagreement between folding-aware and folding-unaware parsers is the core of the smuggling vector.
 
@@ -77,11 +80,17 @@ This test is **scored**. RFC 9112 §5.2 gives two compliant server behaviors: re
 - **Warn:** `2xx` with connection close (accepted unfold path).
 - **Fail:** `2xx` without connection close.
 
-### Timeouts and echoed bodies
+### Which framing the server used
 
-The body is `hello` with `Content-Length: 5`. `hello` is not valid chunked data, so a server that frames the message by Transfer-Encoding, as RFC 9112 §6.3 requires when both fields are present, reads it as the start of a chunk-size line and waits for the rest. No response before the read timeout is that path and scores **Warn**. A `2xx` that echoes `hello` means the server framed the body by Content-Length and ignored Transfer-Encoding, the disagreement request smuggling depends on, and scores **Fail**.
+The body is `D\r\nhello-bananas\r\n0\r\n\r\n`, 23 octets, which is a complete message under both framings. Decoded as chunked it is `hello-bananas`; read as 23 octets by Content-Length it is the raw chunked bytes. The echo shows which framing the server used, and no server is left waiting for more data.
 
 > "If a message is received with both a Transfer-Encoding and a Content-Length header field, the Transfer-Encoding overrides the Content-Length." -- RFC 9112 Section 6.3
+
+> "A server MAY reject a request that contains both Content-Length and Transfer-Encoding or process such a request in accordance with the Transfer-Encoding alone. Regardless, the server MUST close the connection after responding to such a request to avoid the potential attacks." -- RFC 9112 Section 6.1
+
+- **Pass:** `400`, or the connection closed without a response. The server rejected the ambiguous request.
+- **Warn:** `2xx` with the body framed as chunked (or a static body) and the connection closed afterwards. That is the processing RFC 9112 §6.1 allows.
+- **Fail:** `2xx` echoing the raw chunked bytes (Content-Length framing: Transfer-Encoding was ignored), or any `2xx` that leaves the connection open.
 
 ### Smuggling Attack Scenarios
 

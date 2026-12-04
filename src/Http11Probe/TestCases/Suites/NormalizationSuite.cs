@@ -198,6 +198,7 @@ public static class NormalizationSuite
             Id = "NORM-TAB-IN-NAME",
             Description = "Tab character in header name — checks if server normalizes Content\\tLength to Content-Length",
             Category = TestCategory.Normalization,
+            RfcLevel = RfcLevel.Should,
             PayloadFactory = ctx => MakeRequest(
                 $"POST /echo HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 11\r\nContent\tLength: 99\r\n\r\nhello world"),
             Expected = new ExpectedBehavior

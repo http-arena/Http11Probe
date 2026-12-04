@@ -9,8 +9,8 @@ weight: 7
 | **Test ID** | `COMP-OPTIONS-STAR` |
 | **Category** | Compliance |
 | **RFC** | [RFC 9112 Section 3.2.4](https://www.rfc-editor.org/rfc/rfc9112#section-3.2.4) |
-| **Requirement** | MUST accept |
-| **Expected** | `2xx` |
+| **Requirement** | MAY support (methods other than GET and HEAD are OPTIONAL) |
+| **Expected** | `2xx`, `405` or `501` = Pass; `400`/`404`, close or timeout = Warn |
 
 ## What it sends
 
@@ -75,7 +75,11 @@ The specification also defines what a successful response should contain:
 
 ### Scoring Justification
 
-This test is **scored**. The asterisk-form is a defined part of the HTTP/1.1 grammar, and the combination `OPTIONS *` is the only valid use of it. The server MUST accept this well-formed request. `2xx` = **Pass**, any non-2xx response = **Fail**.
+**Scored (MAY).** `OPTIONS *` is the one valid use of the asterisk-form, but supporting OPTIONS is optional: "All general-purpose servers MUST support the methods GET and HEAD. All other methods are OPTIONAL." (RFC 9110 §9.1).
+
+- **Pass:** `2xx`, or `405`/`501`, the codes for a method the server does not support.
+- **Warn:** `400` or `404`. The server refused the asterisk-form with a less fitting code. Also Warn: close or timeout.
+- **Fail:** any other status, such as `500`.
 
 ## Sources
 

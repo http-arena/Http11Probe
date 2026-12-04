@@ -11,18 +11,18 @@ This dashboard classifies every Http11Probe test by its [RFC 2119](https://www.r
 
 | Requirement Level | Count | Meaning (RFC 2119) |
 |---|---|---|
-| **MUST** | 110 | Absolute requirement — no compliant implementation may deviate |
-| **SHOULD** | 39 | Recommended — valid exceptions exist but must be understood |
-| **MAY** | 10 | Truly optional — either behavior is fully compliant |
+| **MUST** | 92 | Absolute requirement — no compliant implementation may deviate |
+| **SHOULD** | 44 | Recommended — valid exceptions exist but must be understood |
+| **MAY** | 11 | Truly optional — either behavior is fully compliant |
 | **"ought to"** | 1 | Weaker than SHOULD — recommended but not normative |
 | **Unscored** | 51 | Informational — no pass/fail judgement |
-| **N/A** | 11 | Best-practice / no single RFC verb applies |
+| **N/A** | 23 | Best-practice / no single RFC verb applies |
 
 **Total: 222 tests**
 
 ---
 
-## MUST-Level Requirements (110 tests)
+## MUST-Level Requirements (92 tests)
 
 These tests enforce absolute RFC requirements. A compliant server has no discretion — it **MUST** behave as specified.
 
@@ -45,11 +45,7 @@ The RFC requires rejection, but the mechanism (400 status or connection close) h
 
 | # | Test ID | Suite | RFC | RFC Quote |
 |---|---------|-------|-----|-----------|
-| 7 | `RFC9112-5-EMPTY-HEADER-NAME` | Compliance | [RFC 9112 §5](https://www.rfc-editor.org/rfc/rfc9112#section-5) | Grammar: `field-name = token`, `token = 1*tchar`. An empty field name violates 1*tchar (requires at least one character). |
-| 8 | `RFC9112-5-INVALID-HEADER-NAME` | Compliance | [RFC 9112 §5](https://www.rfc-editor.org/rfc/rfc9112#section-5) | Grammar: `token = 1*tchar`, `tchar = "!" / "#" / ...`. Brackets are not in the tchar set — implicit **MUST** reject. |
-| 9 | `RFC9112-5-HEADER-NO-COLON` | Compliance | [RFC 9112 §5](https://www.rfc-editor.org/rfc/rfc9112#section-5) | Grammar: `field-line = field-name ":" OWS field-value OWS`. The colon is mandatory — implicit **MUST** reject. |
 | 10 | `COMP-WHITESPACE-BEFORE-HEADERS` | Compliance | [RFC 9112 §2.2](https://www.rfc-editor.org/rfc/rfc9112#section-2.2) | "A recipient that receives whitespace between the start-line and the first header field **MUST** either reject the message as invalid or consume each whitespace-preceded line without further processing." Consuming the line (2xx) = warn. |
-| 12 | `COMP-ASTERISK-WITH-GET` | Compliance | [RFC 9112 §3.2.4](https://www.rfc-editor.org/rfc/rfc9112#section-3.2.4) | "If a proxy receives an OPTIONS request with an absolute-form of request-target in which the URI has an empty path and no query component, then the last proxy on the request chain **MUST** send a request-target of '*' when it forwards the request to the indicated origin server." Only OPTIONS may use asterisk-form. |
 | 13 | `COMP-HOST-WITH-USERINFO` | Compliance | [RFC 9112 §3.2](https://www.rfc-editor.org/rfc/rfc9112#section-3.2) | "A server **MUST** respond with a 400 (Bad Request)... to any request message that contains... a Host header field with an invalid field value." (userinfo component is not valid in Host) |
 | 14 | `COMP-HOST-WITH-PATH` | Compliance | [RFC 9112 §3.2](https://www.rfc-editor.org/rfc/rfc9112#section-3.2) | "A server **MUST** respond with a 400 (Bad Request)... to any request message that contains... a Host header field with an invalid field value." (path component is not valid in Host) |
 | 15 | `COMP-HOST-EMPTY-ABSOLUTE-FORM` | Compliance | [RFC 9112 §3.2.2](https://www.rfc-editor.org/rfc/rfc9112#section-3.2.2) | "When an origin server receives a request with an absolute-form of request-target, the origin server **MUST** ignore the received Host header field (if any) and instead use the host information of the request-target." Empty Host with an absolute-form target: 2xx = pass, 400 = warn. |
@@ -75,14 +71,6 @@ The RFC requires rejection, but the mechanism (400 status or connection close) h
 | 38 | `SMUG-BARE-CR-HEADER-VALUE` | Smuggling | [RFC 9112 §2.2](https://www.rfc-editor.org/rfc/rfc9112#section-2.2) | "A recipient of such a bare CR **MUST** consider that element to be invalid or replace each bare CR with SP before processing the element or forwarding the message." |
 | 39 | `SMUG-MULTIPLE-HOST-COMMA` | Smuggling | [RFC 9110 §7.2](https://www.rfc-editor.org/rfc/rfc9110#section-7.2) | "A server **MUST** respond with a 400 (Bad Request)... to any request message that contains... a Host header field with an invalid field value." Comma-separated values in Host are invalid. |
 | 40 | `SMUG-TE-OBS-FOLD` | Smuggling | [RFC 9112 §5.2](https://www.rfc-editor.org/rfc/rfc9112#section-5.2) | "A server that receives an obs-fold in a request message... **MUST** either reject the message by sending a 400 (Bad Request)... or replace each received obs-fold with one or more SP octets." |
-| 41 | `SMUG-CHUNK-BARE-SEMICOLON` | Smuggling | [RFC 9112 §7.1.1](https://www.rfc-editor.org/rfc/rfc9112#section-7.1.1) | Grammar: `chunk-ext = *( BWS ";" BWS chunk-ext-name [ "=" chunk-ext-val ] )`, `chunk-ext-name = token = 1*tchar`. Bare semicolon with no name violates the grammar. **MUST** reject. |
-| 42 | `SMUG-CHUNK-HEX-PREFIX` | Smuggling | [RFC 9112 §7.1](https://www.rfc-editor.org/rfc/rfc9112#section-7.1) | Grammar: `chunk-size = 1*HEXDIG`. "0x" prefix is not valid HEXDIG. **MUST** reject. |
-| 43 | `SMUG-CHUNK-UNDERSCORE` | Smuggling | [RFC 9112 §7.1](https://www.rfc-editor.org/rfc/rfc9112#section-7.1) | Grammar: `chunk-size = 1*HEXDIG`. Underscore is not a HEXDIG. **MUST** reject. |
-| 44 | `SMUG-CHUNK-LEADING-SP` | Smuggling | [RFC 9112 §7.1](https://www.rfc-editor.org/rfc/rfc9112#section-7.1) | Grammar: `chunk = chunk-size [ chunk-ext ] CRLF chunk-data CRLF`. No leading whitespace is permitted before chunk-size. **MUST** reject. |
-| 45 | `SMUG-CHUNK-MISSING-TRAILING-CRLF` | Smuggling | [RFC 9112 §7.1](https://www.rfc-editor.org/rfc/rfc9112#section-7.1) | Grammar: `chunk = chunk-size [ chunk-ext ] CRLF chunk-data CRLF`. The trailing CRLF after chunk-data is mandatory. **MUST** reject. |
-| 46 | `SMUG-CHUNK-SPILL` | Smuggling | [RFC 9112 §7.1](https://www.rfc-editor.org/rfc/rfc9112#section-7.1) | Chunk declares size 5 but sends 7 bytes. Server **MUST** read exactly chunk-size octets. Extra bytes corrupt framing. **MUST** reject. |
-| 47 | `SMUG-CHUNK-NEGATIVE` | Smuggling | [RFC 9112 §7.1](https://www.rfc-editor.org/rfc/rfc9112#section-7.1) | Grammar: `chunk-size = 1*HEXDIG`. A minus sign is not a HEXDIG. **MUST** reject. |
-| 48 | `SMUG-CHUNK-EXT-CTRL` | Smuggling | [RFC 9112 §7.1.1](https://www.rfc-editor.org/rfc/rfc9112#section-7.1.1) | NUL byte (0x00) in chunk extension. NUL is not valid in any HTTP protocol element. RFC 9110 §5.5: "a recipient of CR, LF, or NUL within a field value **MUST** either reject the message or replace each of those characters with SP." |
 | 49 | `SMUG-CHUNK-EXT-CR` | Smuggling | [RFC 9112 §2.2](https://www.rfc-editor.org/rfc/rfc9112#section-2.2) | "A recipient of such a bare CR **MUST** consider that element to be invalid or replace each bare CR with SP before processing the element or forwarding the message." Bare CR in chunk extension is invalid. |
 | 50 | `SMUG-CHUNK-BARE-CR-TERM` | Smuggling | [RFC 9112 §2.2](https://www.rfc-editor.org/rfc/rfc9112#section-2.2) | "A recipient of such a bare CR **MUST** consider that element to be invalid or replace each bare CR with SP." Bare CR as line terminator is invalid — **MUST** reject. |
 | 51 | `SMUG-CLTE-PIPELINE` | Smuggling | [RFC 9112 §6.1](https://www.rfc-editor.org/rfc/rfc9112#section-6.1) | "Regardless, the server **MUST** close the connection after responding to such a request to avoid the potential attacks." CL+TE combined — **MUST** close connection. |
@@ -93,13 +81,9 @@ The RFC requires rejection, but the mechanism (400 status or connection close) h
 | 57 | `SMUG-CLTE-DESYNC` | Smuggling | [RFC 9112 §6.1](https://www.rfc-editor.org/rfc/rfc9112#section-6.1) | Classic CL.TE desync: CL=6 with TE=chunked body `0\r\n\r\nX`. Poison byte after CL boundary confirms desync. **MUST** close connection. |
 | 58 | `SMUG-CLTE-SMUGGLED-GET` | Smuggling | [RFC 9112 §6.1](https://www.rfc-editor.org/rfc/rfc9112#section-6.1) | CL.TE desync payload where the trailing bytes form a full `GET /` request. If the server returns multiple HTTP responses on one send, the embedded request was executed. "Regardless, the server **MUST** close the connection after responding to such a request." |
 | 59 | `SMUG-TECL-DESYNC` | Smuggling | [RFC 9112 §6.1](https://www.rfc-editor.org/rfc/rfc9112#section-6.1) | Reverse TE.CL desync: TE=chunked terminates at `0\r\n\r\n` but CL=30. Extra bytes on wire confirm desync. **MUST** close connection. |
-| 60 | `SMUG-CHUNK-SIZE-PLUS` | Smuggling | [RFC 9112 §7.1](https://www.rfc-editor.org/rfc/rfc9112#section-7.1) | Grammar: `chunk-size = 1*HEXDIG`. Leading `+` is not HEXDIG; invalid chunk framing **MUST** be rejected. |
-| 61 | `SMUG-CHUNK-SIZE-TRAILING-OWS` | Smuggling | [RFC 9112 §7.1](https://www.rfc-editor.org/rfc/rfc9112#section-7.1) | Grammar: `chunk-size = 1*HEXDIG`. Trailing whitespace in chunk-size is invalid syntax and **MUST** be rejected. |
-| 62 | `SMUG-CHUNK-EXT-INVALID-TOKEN` | Smuggling | [RFC 9112 §7.1.1](https://www.rfc-editor.org/rfc/rfc9112#section-7.1.1) | Grammar: `chunk-ext-name = token`. `[` is not a valid token character, so the chunk extension is invalid and **MUST** be rejected. |
 | 63 | `SMUG-OPTIONS-TE-OBS-FOLD` | Smuggling | [RFC 9112 §5.2](https://www.rfc-editor.org/rfc/rfc9112#section-5.2) | "A server that receives an obs-fold in a request message ... **MUST** either reject the message by sending a 400 (Bad Request) ... or replace each received obs-fold with one or more SP octets." |
 | 64 | `SMUG-CHUNK-INVALID-SIZE-DESYNC` | Smuggling | [RFC 9112 §7.1](https://www.rfc-editor.org/rfc/rfc9112#section-7.1) | Sequence test with invalid `+0` chunk-size plus poison byte. Since `chunk-size = 1*HEXDIG`, this framing error **MUST** be rejected to prevent desync. |
 | 54 | `COMP-CONNECTION-CLOSE` | Compliance | [RFC 9112 §9.6](https://www.rfc-editor.org/rfc/rfc9112#section-9.6) | "A server that receives a 'close' connection option **MUST** initiate closure of the connection after it sends the final response to the request that contained the 'close' connection option." |
-| 55 | `COMP-OPTIONS-STAR` | Compliance | [RFC 9112 §3.2.4](https://www.rfc-editor.org/rfc/rfc9112#section-3.2.4) | The asterisk-form `*` is defined only for OPTIONS. A valid OPTIONS * request **MUST** be accepted. |
 | 56 | `COMP-POST-CL-BODY` | Compliance | [RFC 9112 §6.2](https://www.rfc-editor.org/rfc/rfc9112#section-6.2) | "If a valid Content-Length header field is present without Transfer-Encoding, its decimal value defines the expected message body length in octets." Server **MUST** accept a well-formed POST with matching body. |
 | 57 | `COMP-POST-CL-ZERO` | Compliance | [RFC 9112 §6.2](https://www.rfc-editor.org/rfc/rfc9112#section-6.2) | Content-Length: 0 is a valid 1*DIGIT value. Server **MUST** accept zero-length body. |
 | 58 | `COMP-POST-NO-CL-NO-TE` | Compliance | [RFC 9112 §6.3](https://www.rfc-editor.org/rfc/rfc9112#section-6.3) | "If this is a request message and none of the above are true, then the message body length is zero (no message body is present)." Server **MUST** treat as zero-length. |
@@ -116,14 +100,12 @@ The RFC requires rejection, but the mechanism (400 status or connection close) h
 | 67 | `WS-UPGRADE-POST` | WebSockets | [RFC 6455 §4.1](https://www.rfc-editor.org/rfc/rfc6455#section-4.1) | "The method of the request **MUST** be GET, and the HTTP version **MUST** be at least 1.1." WebSocket upgrade via POST **MUST** not succeed. |
 | 68 | `WS-UPGRADE-MISSING-CONN` | WebSockets | [RFC 9110 §7.8](https://www.rfc-editor.org/rfc/rfc9110#section-7.8) | "A sender of Upgrade **MUST** also send an 'Upgrade' connection option in the Connection header field." Without Connection: Upgrade, the server **MUST NOT** switch protocols. |
 | 69 | `WS-UPGRADE-UNKNOWN` | WebSockets | [RFC 9110 §7.8](https://www.rfc-editor.org/rfc/rfc9110#section-7.8) | "A server **MUST NOT** switch to a protocol that was not indicated by the client in the corresponding request's Upgrade header field." Unknown protocol — **MUST NOT** return 101. |
-| 72 | `MAL-NON-ASCII-HEADER-NAME` | Malformed | [RFC 9112 §5](https://www.rfc-editor.org/rfc/rfc9112#section-5) | `field-name = token = 1*tchar`. Non-ASCII bytes are not tchar. Grammar violation — **MUST** reject. |
 | 74 | `MAL-CL-OVERFLOW` | Malformed | [RFC 9110 §8.6](https://www.rfc-editor.org/rfc/rfc9110#section-8.6) | "A recipient **MUST** anticipate potentially large decimal numerals and prevent parsing errors due to integer conversion overflows or precision loss due to integer conversion." |
 | 75 | `MAL-NUL-IN-HEADER-VALUE` | Malformed | [RFC 9110 §5.5](https://www.rfc-editor.org/rfc/rfc9110#section-5.5) | "Field values containing CR, LF, or NUL characters are invalid and dangerous... a recipient of CR, LF, or NUL within a field value **MUST** either reject the message or replace each of those characters with SP." |
 | 76 | `MAL-CHUNK-SIZE-OVERFLOW` | Malformed | [RFC 9112 §7.1](https://www.rfc-editor.org/rfc/rfc9112#section-7.1) | "Recipients **MUST** anticipate potentially large hexadecimal numerals and prevent parsing errors due to integer conversion overflows or precision loss due to integer conversion." |
 | 77 | `MAL-CL-EMPTY` | Malformed | [RFC 9110 §8.6](https://www.rfc-editor.org/rfc/rfc9110#section-8.6) | `Content-Length = 1*DIGIT`. Empty value does not match 1*DIGIT (requires at least one). **MUST** reject as invalid CL. |
 | 78 | `MAL-URL-OVERLONG-UTF8` | Malformed | [RFC 3629 §3](https://www.rfc-editor.org/rfc/rfc3629#section-3) | "Implementations of the decoding algorithm above **MUST** protect against decoding invalid sequences." Overlong UTF-8 (0xC0 0xAF) is explicitly invalid per RFC 3629. |
 | 79 | `NORM-SP-BEFORE-COLON-CL` | Normalization | [RFC 9112 §5.1](https://www.rfc-editor.org/rfc/rfc9112#section-5) | "A server **MUST** reject, with a response status code of 400 (Bad Request), any received request message that contains whitespace between a header field name and colon." |
-| 80 | `NORM-TAB-IN-NAME` | Normalization | [RFC 9112 §5](https://www.rfc-editor.org/rfc/rfc9112#section-5) | `field-name = token = 1*tchar`. Tab (0x09) is not a tchar. **MUST** reject — invalid token character. |
 | 81 | `WS-UPGRADE-INVALID-VER` | WebSockets | [RFC 6455 §4.4](https://www.rfc-editor.org/rfc/rfc6455#section-4.4) | "If the server doesn't support the requested version, it **MUST** abort the WebSocket handshake." (426 Upgrade Required preferred.) |
 | 82 | `COMP-UNKNOWN-TE-501` | Compliance | [RFC 9112 §6.1](https://www.rfc-editor.org/rfc/rfc9112#section-6.1) | "A server that receives a request message with a transfer coding it does not understand **SHOULD** respond with 501." Combined with unknown-TE-without-CL making body length indeterminate: **MUST** reject. |
 | 83 | `SMUG-TE-TRAILING-SPACE` | Smuggling | [RFC 9112 §6.1](https://www.rfc-editor.org/rfc/rfc9112#section-6.1) | "chunked " (with trailing space) is not an exact match for the registered coding "chunked". Combined with CL present: "the server **MUST** close the connection after responding." |
@@ -152,7 +134,7 @@ The RFC requires rejection, but the mechanism (400 status or connection close) h
 
 ---
 
-## SHOULD-Level Requirements (39 tests)
+## SHOULD-Level Requirements (44 tests)
 
 The RFC recommends this behavior. Valid exceptions exist but must be understood and justified.
 
@@ -197,10 +179,15 @@ The RFC recommends this behavior. Valid exceptions exist but must be understood 
 | 37 | `COMP-SPACE-IN-TARGET` | Compliance | [RFC 9112 §3.2](https://www.rfc-editor.org/rfc/rfc9112#section-3.2) | Invalid request-line. RFC 9112 §3.2: "Recipients of an invalid request-line **SHOULD** respond with either a 400 (Bad Request) error or a 301 (Moved Permanently) redirect." No rule makes it a MUST. |
 | 38 | `MAL-NUL-IN-URL` | Malformed | [RFC 9112 §2.2](https://www.rfc-editor.org/rfc/rfc9112#section-2.2) | Invalid request-line. RFC 9112 §3.2: "Recipients of an invalid request-line **SHOULD** respond with either a 400 (Bad Request) error or a 301 (Moved Permanently) redirect." No rule makes it a MUST. |
 | 39 | `MAL-NON-ASCII-URL` | Malformed | [RFC 9112 §3](https://www.rfc-editor.org/rfc/rfc9112#section-3) | Invalid request-line. RFC 9112 §3.2: "Recipients of an invalid request-line **SHOULD** respond with either a 400 (Bad Request) error or a 301 (Moved Permanently) redirect." No rule makes it a MUST. |
+| 40 | `RFC9112-5-EMPTY-HEADER-NAME` | Compliance | [RFC 9112 §5](https://www.rfc-editor.org/rfc/rfc9112#section-5) | Field-line grammar violation. RFC 9112 §2.2: a server **SHOULD** respond with 400 to octets that do not match the HTTP-message grammar. No rule makes it a MUST. |
+| 41 | `RFC9112-5-INVALID-HEADER-NAME` | Compliance | [RFC 9112 §5](https://www.rfc-editor.org/rfc/rfc9112#section-5) | Field-line grammar violation. RFC 9112 §2.2: a server **SHOULD** respond with 400 to octets that do not match the HTTP-message grammar. No rule makes it a MUST. |
+| 42 | `RFC9112-5-HEADER-NO-COLON` | Compliance | [RFC 9112 §5](https://www.rfc-editor.org/rfc/rfc9112#section-5) | Field-line grammar violation. RFC 9112 §2.2: a server **SHOULD** respond with 400 to octets that do not match the HTTP-message grammar. No rule makes it a MUST. |
+| 43 | `MAL-NON-ASCII-HEADER-NAME` | Malformed | [RFC 9112 §5](https://www.rfc-editor.org/rfc/rfc9112#section-5) | Field-line grammar violation. RFC 9112 §2.2: a server **SHOULD** respond with 400 to octets that do not match the HTTP-message grammar. No rule makes it a MUST. |
+| 44 | `NORM-TAB-IN-NAME` | Normalization | [RFC 9112 §5](https://www.rfc-editor.org/rfc/rfc9112#section-5) | Field-line grammar violation. RFC 9112 §2.2: a server **SHOULD** respond with 400 to octets that do not match the HTTP-message grammar. No rule makes it a MUST. |
 
 ---
 
-## MAY-Level Requirements (10 tests)
+## MAY-Level Requirements (11 tests)
 
 The RFC explicitly permits either behavior. Both acceptance and rejection are fully compliant.
 
@@ -216,6 +203,7 @@ The RFC explicitly permits either behavior. Both acceptance and rejection are fu
 | 8 | `COMP-HTTP10-NO-HOST` | Compliance | [RFC 9112 §3.2](https://www.rfc-editor.org/rfc/rfc9112#section-3.2) | "A client **MUST** send a Host header field in all HTTP/1.1 request messages." This requirement applies only to HTTP/1.1. HTTP/1.0 without Host is valid. **MAY** accept or reject. |
 | 9 | `COMP-HTTP12-VERSION` | Compliance | [RFC 9112 §2.3](https://www.rfc-editor.org/rfc/rfc9112#section-2.3) | HTTP/1.2 has a higher minor version. A server **MAY** accept or return 505. |
 | 10 | `MAL-CL-TAB-BEFORE-VALUE` | Malformed | [RFC 9110 §5.6.3](https://www.rfc-editor.org/rfc/rfc9110#section-5.6.3) | `OWS = *( SP / HTAB )`. Tab is valid optional whitespace after the colon. Fully compliant — **MAY** accept. |
+| 11 | `COMP-OPTIONS-STAR` | Compliance | [RFC 9110 §9.1](https://www.rfc-editor.org/rfc/rfc9110#section-9.1) | "All general-purpose servers **MUST** support the methods GET and HEAD. All other methods are OPTIONAL." 2xx, 405 or 501 = pass; 400/404 = warn. |
 
 ---
 
@@ -289,7 +277,7 @@ These tests are informational — they produce warnings but never fail.
 
 ---
 
-## N/A — Best-Practice / Defensive Tests (11 tests)
+## N/A — Best-Practice / Defensive Tests (23 tests)
 
 These tests don't map to a single RFC 2119 keyword but enforce defensive best practices.
 
@@ -306,6 +294,18 @@ These tests don't map to a single RFC 2119 keyword but enforce defensive best pr
 | 9 | `MAL-CHUNK-EXT-64K` | Malformed | [RFC 9112 §7.1.1](https://www.rfc-editor.org/rfc/rfc9112#section-7.1.1) | "A server **ought to** limit the total length of chunk extensions." (CVE-2023-39326 class.) |
 | 10 | `NORM-UNDERSCORE-CL` | Normalization | N/A | `Content_Length` — valid token but dangerous if normalized to `Content-Length`. Drop or reject = pass. |
 | 11 | `NORM-UNDERSCORE-TE` | Normalization | N/A | `Transfer_Encoding` — same class of normalization attack. Drop or reject = pass. |
+| 12 | `SMUG-CHUNK-BARE-SEMICOLON` | Smuggling | [RFC 9112 §7.1.1](https://www.rfc-editor.org/rfc/rfc9112#section-7.1.1) | Chunked grammar violation with no RFC keyword for the recipient. Rejecting is defensive: recovering can shift the chunk boundary relative to another parser. |
+| 13 | `SMUG-CHUNK-EXT-INVALID-TOKEN` | Smuggling | [RFC 9112 §7.1.1](https://www.rfc-editor.org/rfc/rfc9112#section-7.1.1) | Chunked grammar violation with no RFC keyword for the recipient. Rejecting is defensive: recovering can shift the chunk boundary relative to another parser. |
+| 14 | `SMUG-CHUNK-EXT-CTRL` | Smuggling | [RFC 9112 §7.1.1](https://www.rfc-editor.org/rfc/rfc9112#section-7.1.1) | Chunked grammar violation with no RFC keyword for the recipient. Rejecting is defensive: recovering can shift the chunk boundary relative to another parser. |
+| 15 | `SMUG-CHUNK-SIZE-TRAILING-OWS` | Smuggling | [RFC 9112 §7.1](https://www.rfc-editor.org/rfc/rfc9112#section-7.1) | Chunked grammar violation with no RFC keyword for the recipient. Rejecting is defensive: recovering can shift the chunk boundary relative to another parser. |
+| 16 | `SMUG-CHUNK-HEX-PREFIX` | Smuggling | [RFC 9112 §7.1](https://www.rfc-editor.org/rfc/rfc9112#section-7.1) | Chunked grammar violation with no RFC keyword for the recipient. Rejecting is defensive: recovering can shift the chunk boundary relative to another parser. |
+| 17 | `SMUG-CHUNK-UNDERSCORE` | Smuggling | [RFC 9112 §7.1](https://www.rfc-editor.org/rfc/rfc9112#section-7.1) | Chunked grammar violation with no RFC keyword for the recipient. Rejecting is defensive: recovering can shift the chunk boundary relative to another parser. |
+| 18 | `SMUG-CHUNK-SIZE-PLUS` | Smuggling | [RFC 9112 §7.1](https://www.rfc-editor.org/rfc/rfc9112#section-7.1) | Chunked grammar violation with no RFC keyword for the recipient. Rejecting is defensive: recovering can shift the chunk boundary relative to another parser. |
+| 19 | `SMUG-CHUNK-LEADING-SP` | Smuggling | [RFC 9112 §7.1](https://www.rfc-editor.org/rfc/rfc9112#section-7.1) | Chunked grammar violation with no RFC keyword for the recipient. Rejecting is defensive: recovering can shift the chunk boundary relative to another parser. |
+| 20 | `SMUG-CHUNK-NEGATIVE` | Smuggling | [RFC 9112 §7.1](https://www.rfc-editor.org/rfc/rfc9112#section-7.1) | Chunked grammar violation with no RFC keyword for the recipient. Rejecting is defensive: recovering can shift the chunk boundary relative to another parser. |
+| 21 | `SMUG-CHUNK-MISSING-TRAILING-CRLF` | Smuggling | [RFC 9112 §7.1](https://www.rfc-editor.org/rfc/rfc9112#section-7.1) | Chunked grammar violation with no RFC keyword for the recipient. Rejecting is defensive: recovering can shift the chunk boundary relative to another parser. |
+| 22 | `SMUG-CHUNK-SPILL` | Smuggling | [RFC 9112 §7.1](https://www.rfc-editor.org/rfc/rfc9112#section-7.1) | Chunked grammar violation with no RFC keyword for the recipient. Rejecting is defensive: recovering can shift the chunk boundary relative to another parser. |
+| 23 | `COMP-ASTERISK-WITH-GET` | Compliance | [RFC 9112 §3.2.4](https://www.rfc-editor.org/rfc/rfc9112#section-3.2.4) | "The "asterisk-form" of request-target is only used for a server-wide OPTIONS request." A client rule; no status code is set for the server. Any refusal = pass; 2xx = fail. |
 
 ---
 
@@ -315,28 +315,29 @@ These tests don't map to a single RFC 2119 keyword but enforce defensive best pr
 
 | Level | Tests |
 |-------|-------|
-| MUST | 47 |
-| SHOULD | 22 |
-| MAY | 6 |
+| MUST | 42 |
+| SHOULD | 25 |
+| MAY | 7 |
 | Unscored | 7 |
-| N/A | 1 |
+| N/A | 2 |
 
 ### Smuggling Suite (87 tests)
 
 | Level | Tests |
 |-------|-------|
-| MUST | 54 |
+| MUST | 43 |
 | SHOULD | 9 |
 | MAY | 3 |
 | "ought to" | 1 |
 | Unscored | 20 |
+| N/A | 11 |
 
 ### Malformed Input Suite (26 tests)
 
 | Level | Tests |
 |-------|-------|
-| MUST | 7 |
-| SHOULD | 8 |
+| MUST | 6 |
+| SHOULD | 9 |
 | MAY | 1 |
 | Unscored | 2 |
 | N/A | 8 |
@@ -345,9 +346,10 @@ These tests don't map to a single RFC 2119 keyword but enforce defensive best pr
 
 | Level | Tests |
 |-------|-------|
-| MUST | 2 |
+| MUST | 1 |
 | Unscored | 1 |
 | N/A | 2 |
+| SHOULD | 1 |
 
 ### Capabilities Suite (9 tests)
 

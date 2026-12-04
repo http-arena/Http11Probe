@@ -9,7 +9,7 @@ weight: 25
 | **Test ID** | `SMUG-CHUNK-HEX-PREFIX` |
 | **Category** | Smuggling |
 | **RFC** | [RFC 9112 §7.1](https://www.rfc-editor.org/rfc/rfc9112#section-7.1) |
-| **Requirement** | MUST reject |
+| **Requirement** | No RFC keyword; rejecting is the defensive choice |
 | **Expected** | `400` or close |
 
 ## What it sends
@@ -98,6 +98,10 @@ This is important because a parser that stops at the first non-HEXDIG character 
 **Attack vector:** An attacker sends `0x5\r\nhello\r\n0\r\n\r\n`. A parser using a general-purpose hex conversion function (like C's `strtol()` with base 16, or Python's `int("0x5", 16)`) accepts the `0x` prefix and reads chunk-size 5. A strict parser reads chunk-size `0` (stopping at `x`), treats it as the last-chunk, and considers the chunked body complete. The remaining bytes `x5\r\nhello\r\n0\r\n\r\n` are left in the TCP buffer and prepended to the next HTTP request on that connection -- this is request smuggling.
 
 This is particularly dangerous because the `0x` prefix is the universal hex notation in C, Python, JavaScript, Java, and most other languages. Library functions like `strtol()`, `parseInt()`, and `int()` all accept it by default, making it a likely implementation error when a developer uses a standard library integer parser instead of a purpose-built HEXDIG-only parser.
+
+### Requirement level
+
+RFC 9112 §7.1 defines the chunked grammar, but no rule says what a recipient must do with a chunk that breaks it, and RFC 9110 §2.4 lets a recipient recover from an invalid construct unless noted otherwise. Rejecting is still the defensive choice: a parser that recovers can disagree with another parser about where the chunk ends, which is how chunked request smuggling works. The test is labelled N/A (no RFC keyword), like the other defensive tests; its verdicts are unchanged.
 
 ## Sources
 

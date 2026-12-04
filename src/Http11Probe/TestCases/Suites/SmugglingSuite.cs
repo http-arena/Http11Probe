@@ -461,6 +461,7 @@ public static class SmugglingSuite
             Id = "SMUG-CHUNK-BARE-SEMICOLON",
             Description = "Chunk size with bare semicolon and no extension name must be rejected",
             Category = TestCategory.Smuggling,
+            RfcLevel = RfcLevel.NotApplicable,
             RfcReference = "RFC 9112 §7.1.1",
             PayloadFactory = ctx => MakeRequest(
                 $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked\r\n\r\n5;\r\nhello\r\n0\r\n\r\n"),
@@ -476,6 +477,7 @@ public static class SmugglingSuite
             Id = "SMUG-CHUNK-EXT-INVALID-TOKEN",
             Description = "Chunk extension with invalid token character must be rejected",
             Category = TestCategory.Smuggling,
+            RfcLevel = RfcLevel.NotApplicable,
             RfcReference = "RFC 9112 §7.1.1",
             PayloadFactory = ctx => MakeRequest(
                 $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked\r\n\r\n5;bad[=x\r\nhello\r\n0\r\n\r\n"),
@@ -524,6 +526,7 @@ public static class SmugglingSuite
             Id = "SMUG-CHUNK-UNDERSCORE",
             Description = "Chunk size with underscores (1_0) must be rejected",
             Category = TestCategory.Smuggling,
+            RfcLevel = RfcLevel.NotApplicable,
             RfcReference = "RFC 9112 §7.1",
             PayloadFactory = ctx => MakeRequest(
                 $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked\r\n\r\n1_0\r\nhello world!!!!!\r\n0\r\n\r\n"),
@@ -598,6 +601,7 @@ public static class SmugglingSuite
             Id = "SMUG-CHUNK-HEX-PREFIX",
             Description = "Chunk size with 0x prefix must be rejected",
             Category = TestCategory.Smuggling,
+            RfcLevel = RfcLevel.NotApplicable,
             RfcReference = "RFC 9112 §7.1",
             PayloadFactory = ctx => MakeRequest(
                 $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked\r\n\r\n0x5\r\nhello\r\n0\r\n\r\n"),
@@ -613,6 +617,7 @@ public static class SmugglingSuite
             Id = "SMUG-CHUNK-SIZE-PLUS",
             Description = "Chunk size with leading plus sign must be rejected",
             Category = TestCategory.Smuggling,
+            RfcLevel = RfcLevel.NotApplicable,
             RfcReference = "RFC 9112 §7.1",
             PayloadFactory = ctx => MakeRequest(
                 $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked\r\n\r\n+5\r\nhello\r\n0\r\n\r\n"),
@@ -628,6 +633,7 @@ public static class SmugglingSuite
             Id = "SMUG-CHUNK-SIZE-TRAILING-OWS",
             Description = "Chunk size with trailing whitespace before CRLF must be rejected",
             Category = TestCategory.Smuggling,
+            RfcLevel = RfcLevel.NotApplicable,
             RfcReference = "RFC 9112 §7.1",
             PayloadFactory = ctx => MakeRequest(
                 $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked\r\n\r\n5 \r\nhello\r\n0\r\n\r\n"),
@@ -673,6 +679,7 @@ public static class SmugglingSuite
             Id = "SMUG-CHUNK-LEADING-SP",
             Description = "Chunk size with leading space must be rejected",
             Category = TestCategory.Smuggling,
+            RfcLevel = RfcLevel.NotApplicable,
             RfcReference = "RFC 9112 §7.1",
             PayloadFactory = ctx => MakeRequest(
                 $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked\r\n\r\n 5\r\nhello\r\n0\r\n\r\n"),
@@ -688,6 +695,7 @@ public static class SmugglingSuite
             Id = "SMUG-CHUNK-MISSING-TRAILING-CRLF",
             Description = "Chunk data without trailing CRLF must be rejected",
             Category = TestCategory.Smuggling,
+            RfcLevel = RfcLevel.NotApplicable,
             RfcReference = "RFC 9112 §7.1",
             PayloadFactory = ctx => MakeRequest(
                 $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello0\r\n\r\n"),
@@ -735,6 +743,7 @@ public static class SmugglingSuite
             Id = "SMUG-CHUNK-SPILL",
             Description = "Chunk declares size 5 but sends 7 bytes — oversized chunk data must be rejected",
             Category = TestCategory.Smuggling,
+            RfcLevel = RfcLevel.NotApplicable,
             RfcReference = "RFC 9112 §7.1",
             PayloadFactory = ctx => MakeRequest(
                 $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello!!\r\n0\r\n\r\n"),
@@ -780,6 +789,7 @@ public static class SmugglingSuite
             Id = "SMUG-CHUNK-EXT-CTRL",
             Description = "NUL byte in chunk extension must be rejected",
             Category = TestCategory.Smuggling,
+            RfcLevel = RfcLevel.NotApplicable,
             RfcReference = "RFC 9112 §7.1.1",
             PayloadFactory = ctx =>
             {
@@ -957,6 +967,7 @@ public static class SmugglingSuite
             Id = "SMUG-CHUNK-NEGATIVE",
             Description = "Negative chunk size must be rejected",
             Category = TestCategory.Smuggling,
+            RfcLevel = RfcLevel.NotApplicable,
             RfcReference = "RFC 9112 §7.1",
             PayloadFactory = ctx => MakeRequest(
                 $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked\r\n\r\n-1\r\nhello\r\n0\r\n\r\n"),

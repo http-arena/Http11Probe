@@ -249,6 +249,7 @@ public static class MalformedInputSuite
             Id = "MAL-NON-ASCII-HEADER-NAME",
             Description = "Non-ASCII bytes (UTF-8 ë) in header name must be rejected",
             Category = TestCategory.MalformedInput,
+            RfcLevel = RfcLevel.Should,
             PayloadFactory = ctx =>
             {
                 // Build raw bytes: can't use Encoding.ASCII for non-ASCII

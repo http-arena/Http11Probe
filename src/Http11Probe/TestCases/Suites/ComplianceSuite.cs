@@ -158,6 +158,7 @@ public static class ComplianceSuite
             Id = "RFC9112-5-EMPTY-HEADER-NAME",
             Description = "Empty header name (leading colon) must be rejected",
             Category = TestCategory.Compliance,
+            RfcLevel = RfcLevel.Should,
             RfcReference = "RFC 9112 §5",
             PayloadFactory = ctx => MakeRequest($"GET / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n: empty-name\r\n\r\n"),
             Expected = new ExpectedBehavior
@@ -268,6 +269,7 @@ public static class ComplianceSuite
             Id = "RFC9112-5-INVALID-HEADER-NAME",
             Description = "Header name with invalid characters (brackets) must be rejected",
             Category = TestCategory.Compliance,
+            RfcLevel = RfcLevel.Should,
             RfcReference = "RFC 9112 §5",
             PayloadFactory = ctx => MakeRequest($"GET / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nBad[Name: value\r\n\r\n"),
             Expected = new ExpectedBehavior
@@ -282,6 +284,7 @@ public static class ComplianceSuite
             Id = "RFC9112-5-HEADER-NO-COLON",
             Description = "Header line without colon must be rejected",
             Category = TestCategory.Compliance,
+            RfcLevel = RfcLevel.Should,
             RfcReference = "RFC 9112 §5",
             PayloadFactory = ctx => MakeRequest($"GET / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nNoColonHere\r\n\r\n"),
             Expected = new ExpectedBehavior

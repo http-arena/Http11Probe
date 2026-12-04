@@ -22,6 +22,8 @@ public static class MalformedInputSuite
             },
             Expected = new ExpectedBehavior
             {
+                // Random octets never form a complete request, so waiting for one is a valid reading.
+                AllowTimeout = true,
                 Description = "400/close/timeout",
                 CustomValidator = (response, state) =>
                 {
@@ -156,6 +158,8 @@ public static class MalformedInputSuite
             PayloadFactory = ctx => MakeRequest($"GET / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nX-Test: value"),
             Expected = new ExpectedBehavior
             {
+                // The header section never ends, so waiting for the rest is correct.
+                AllowTimeout = true,
                 Description = "400/close/timeout",
                 CustomValidator = (response, state) =>
                 {
@@ -179,6 +183,8 @@ public static class MalformedInputSuite
             PayloadFactory = _ => [],
             Expected = new ExpectedBehavior
             {
+                // Nothing is sent, so waiting for a request is correct.
+                AllowTimeout = true,
                 Description = "400/close/timeout",
                 CustomValidator = (response, state) =>
                 {
@@ -301,6 +307,8 @@ public static class MalformedInputSuite
                 $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 99999999999999999999\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
+                // The value is valid 1*DIGIT; a server that does not overflow waits for that many octets.
+                AllowTimeout = true,
                 ExpectedStatus = StatusCodeRange.Exact(400),
                 AllowConnectionClose = true
             }
@@ -315,6 +323,8 @@ public static class MalformedInputSuite
             PayloadFactory = _ => MakeRequest("   \r\n\r\n"),
             Expected = new ExpectedBehavior
             {
+                // No request-line ever arrives; a server that skips the blank lines waits for one.
+                AllowTimeout = true,
                 Description = "400/close/timeout",
                 CustomValidator = (response, state) =>
                 {
@@ -355,6 +365,8 @@ public static class MalformedInputSuite
                 $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked\r\n\r\nFFFFFFFFFFFFFFFF0\r\nhello\r\n0\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
+                // A parser that does not overflow reads an enormous chunk size and waits for the data.
+                AllowTimeout = true,
                 ExpectedStatus = StatusCodeRange.Exact(400),
                 AllowConnectionClose = true
             }
@@ -369,6 +381,8 @@ public static class MalformedInputSuite
             PayloadFactory = _ => Encoding.ASCII.GetBytes("PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
+                // A server that speaks HTTP/2 with prior knowledge waits for the client's SETTINGS frame.
+                AllowTimeout = true,
                 Description = "400/505/close/timeout",
                 CustomValidator = (response, state) =>
                 {
@@ -586,6 +600,8 @@ public static class MalformedInputSuite
                 $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 999999999\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
+                // The declared body never arrives, so waiting for it is correct.
+                AllowTimeout = true,
                 Description = "400/413/close/timeout",
                 CustomValidator = (response, state) =>
                 {

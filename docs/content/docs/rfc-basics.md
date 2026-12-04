@@ -39,6 +39,8 @@ RFCs use specific keywords defined in [RFC 2119](https://www.rfc-editor.org/rfc/
 - **MAY accept** → Rejection (`400`/close) passes. Acceptance is RFC-compliant but noted.
 - **"ought to" handle as error** → `400` or connection close passes.
 
+**Waiting is not closing.** A server that sends nothing and keeps the connection open until the probe gives up has neither answered nor rejected the request, so that is a fail. The exception is a test whose request is incomplete under some valid reading (nothing sent, an unterminated header section, a body still owed, a valid but enormous length). There, waiting is the correct behavior.
+
 ## Reading Test IDs
 
 Every test has an ID that encodes its source:

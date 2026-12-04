@@ -277,6 +277,8 @@ public static class ComplianceSuite
             PayloadFactory = _ => MakeRequest("GET /\r\n"),
             Expected = new ExpectedBehavior
             {
+                // With no version and no empty line this is not a complete HTTP/1.x message, so waiting is a valid reading.
+                AllowTimeout = true,
                 Description = "400/close/timeout",
                 CustomValidator = (response, state) =>
                 {
@@ -660,6 +662,8 @@ public static class ComplianceSuite
                 $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 10\r\n\r\nhello"),
             Expected = new ExpectedBehavior
             {
+                // Five of the ten declared octets are sent, so waiting for the rest is correct.
+                AllowTimeout = true,
                 Description = "400/close/timeout",
                 CustomValidator = (response, state) =>
                 {
@@ -732,6 +736,8 @@ public static class ComplianceSuite
                 $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n"),
             Expected = new ExpectedBehavior
             {
+                // The last chunk never arrives, so waiting for it is correct.
+                AllowTimeout = true,
                 Description = "400/close/timeout",
                 CustomValidator = (response, state) =>
                 {

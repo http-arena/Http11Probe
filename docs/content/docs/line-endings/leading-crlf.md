@@ -100,11 +100,11 @@ Even though the RFC recommends tolerance for leading CRLFs, the broader security
 
 ### Scored / Unscored justification
 
-This test is **unscored (Pass/Warn, no Fail)**. The requirement level is SHOULD, and both acceptance and rejection are valid:
+This test is scored at the SHOULD level. Both acceptance and rejection are valid:
 
 - **Pass** for `400` or connection close --- strict rejection is valid because SHOULD is not MUST. The server is declining the robustness recommendation, which is its prerogative.
 - **Warn** for `2xx` --- the server is following the RFC's SHOULD recommendation, which is the intended behavior. It receives a Warn (not a Pass) because Http11Probe flags tolerant behaviors for awareness, even when they match the RFC recommendation.
-- The test **cannot produce a Fail** because no MUST requirement is at stake.
+- **Fail** only for another status, or when the server sends nothing and keeps the connection open: the request is complete, so waiting answers nothing.
 
 The Pass/Warn asymmetry (strict = Pass, tolerant = Warn) may seem counterintuitive since the RFC recommends tolerance. The rationale is that Http11Probe prioritizes security awareness: any leniency in parsing, even RFC-recommended leniency, is worth flagging so operators can make informed decisions about their server's posture.
 

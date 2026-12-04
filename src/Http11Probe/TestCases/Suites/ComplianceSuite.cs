@@ -811,17 +811,62 @@ public static class ComplianceSuite
 
         // ── New compliance tests ─────────────────────────────────────
 
+        // Empty Host is only legitimate when the target URI has no authority (RFC 9112 §3.2).
+        // These two tests pin down both sides of that condition:
+        //   COMP-HOST-EMPTY-VALUE          origin-form  → the authority can only come from Host, so it is
+        //                                                 empty (RFC 9112 §3.3): reject, or apply a default
+        //   COMP-HOST-EMPTY-ABSOLUTE-FORM  absolute-form → the target URI carries the authority, and an
+        //                                                 origin server MUST ignore Host (RFC 9112 §3.2.2)
         yield return new TestCase
         {
             Id = "COMP-HOST-EMPTY-VALUE",
-            Description = "Empty Host header value must be rejected",
+            Description = "Empty Host on an origin-form request — target URI has no authority; server should reject unless a configured default applies",
             Category = TestCategory.Compliance,
-            RfcReference = "RFC 9112 §3.2",
+            RfcLevel = RfcLevel.Should,
+            RfcReference = "RFC 9112 §3.3",
+            // Exactly one Host line, empty value, origin-form, HTTP/1.1: the only source of the target
+            // URI's authority is the Host field, so the reconstructed authority is empty.
             PayloadFactory = ctx => MakeRequest("GET / HTTP/1.1\r\nHost: \r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                ExpectedStatus = StatusCodeRange.Exact(400),
-                AllowConnectionClose = true
+                Description = "400/421 or close (pass), 2xx (warn)",
+                CustomValidator = (response, state) =>
+                {
+                    if (response is null)
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
+                    // RFC 9112 §3.3: with an empty authority the server "can reject the request or
+                    // determine whether a configured default applies".
+                    if (response.StatusCode is 400 or 421)
+                        return TestVerdict.Pass;
+                    if (response.StatusCode is >= 200 and < 300)
+                        return TestVerdict.Warn;
+                    return TestVerdict.Fail;
+                }
+            }
+        };
+
+        yield return new TestCase
+        {
+            Id = "COMP-HOST-EMPTY-ABSOLUTE-FORM",
+            Description = "Empty Host with an absolute-form target — the authority comes from the target, and Host must be ignored",
+            Category = TestCategory.Compliance,
+            RfcReference = "RFC 9112 §3.2.2",
+            PayloadFactory = ctx => MakeRequest($"GET http://{ctx.HostHeader}/ HTTP/1.1\r\nHost: \r\n\r\n"),
+            Expected = new ExpectedBehavior
+            {
+                Description = "2xx (pass), 400 or close (warn)",
+                CustomValidator = (response, state) =>
+                {
+                    // Rejecting is conservative — the client broke RFC 9112 §3.2 by sending an empty Host
+                    // for a target URI that has an authority — but it is not what the RFC asks for.
+                    if (response is null)
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
+                    if (response.StatusCode is >= 200 and < 300)
+                        return TestVerdict.Pass;
+                    if (response.StatusCode == 400)
+                        return TestVerdict.Warn;
+                    return TestVerdict.Fail;
+                }
             }
         };
 

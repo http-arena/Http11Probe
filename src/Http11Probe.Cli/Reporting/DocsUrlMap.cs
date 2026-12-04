@@ -46,6 +46,7 @@ internal static class DocsUrlMap
         ["RFC9110-5.4-DUPLICATE-HOST"] = "host-header/duplicate-host",
         ["COMP-DUPLICATE-HOST-SAME"] = "host-header/duplicate-host-same",
         ["COMP-HOST-EMPTY-VALUE"] = "host-header/host-empty-value",
+        ["COMP-HOST-EMPTY-ABSOLUTE-FORM"] = "host-header/host-empty-absolute-form",
         ["COMP-HOST-WITH-PATH"] = "host-header/host-with-path",
         ["COMP-HOST-WITH-USERINFO"] = "host-header/host-with-userinfo",
         ["COMP-HTTP10-NO-HOST"] = "host-header/http10-no-host",

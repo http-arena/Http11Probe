@@ -50,6 +50,59 @@ public static class SmugglingSuite
         return $"Body: {Truncate(body)}";
     }
 
+    /// <summary>The response body, with chunked transfer coding removed when the response uses it.</summary>
+    private static string DechunkedBody(HttpResponse r)
+    {
+        var body = r.Body ?? "";
+        if (!r.Headers.TryGetValue("Transfer-Encoding", out var te)
+            || !te.Contains("chunked", StringComparison.OrdinalIgnoreCase))
+            return body;
+        var sb = new StringBuilder();
+        var pos = 0;
+        while (pos < body.Length)
+        {
+            var lineEnd = body.IndexOf("\r\n", pos, StringComparison.Ordinal);
+            if (lineEnd < 0) return body;
+            var sizeText = body[pos..lineEnd];
+            var semi = sizeText.IndexOf(';');
+            if (semi >= 0) sizeText = sizeText[..semi];
+            if (!int.TryParse(sizeText.Trim(), System.Globalization.NumberStyles.HexNumber, null, out var size))
+                return body;
+            if (size == 0) break;
+            var start = lineEnd + 2;
+            if (start + size > body.Length) return body;
+            sb.Append(body, start, size);
+            pos = start + size + 2;
+        }
+        return sb.ToString();
+    }
+
+    /// <summary>
+    /// For a malformed chunk line whose only valid reading is "5 octets of chunk data": rejecting passes, and accepting
+    /// is a recovery the RFCs allow (RFC 9110 §2.4; RFC 9112 §7.1.1 "MUST ignore unrecognized chunk extensions") as
+    /// long as the chunk boundary stays where the sender put it, which the echo of "hello" shows. Any other body
+    /// means the line was read differently, and the message boundary moved.
+    /// </summary>
+    private static TestVerdict ChunkLineEchoValidator(HttpResponse? response, ConnectionState state)
+    {
+        if (response is null)
+            return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
+        if (response.StatusCode == 400)
+            return TestVerdict.Pass;
+        if (response.StatusCode is >= 200 and < 300)
+        {
+            var body = DechunkedBody(response).TrimEnd('\r', '\n');
+            if (body == "hello" || IsStaticResponse(body))
+                return TestVerdict.Warn;
+            // Go's net/http refuses the chunk line while the handler reads the body, and the echo app ignores the
+            // error: an empty 2xx, then the connection closes.
+            if (body.Length == 0 && state == ConnectionState.ClosedByServer)
+                return TestVerdict.Warn;
+            return TestVerdict.Fail;
+        }
+        return TestVerdict.Fail;
+    }
+
     private static string Truncate(string s) => s.Length > 40 ? s[..40] + "..." : s;
 
     private static bool IsDigit(char c) => c is >= '0' and <= '9';
@@ -459,30 +512,30 @@ public static class SmugglingSuite
         yield return new TestCase
         {
             Id = "SMUG-CHUNK-BARE-SEMICOLON",
-            Description = "Chunk size with bare semicolon and no extension name must be rejected",
+            Description = "Chunk size with bare semicolon and no extension name should be rejected; accepting must not move the chunk boundary",
             Category = TestCategory.Smuggling,
             RfcReference = "RFC 9112 §7.1.1",
             PayloadFactory = ctx => MakeRequest(
                 $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked\r\n\r\n5;\r\nhello\r\n0\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                ExpectedStatus = StatusCodeRange.Exact(400),
-                AllowConnectionClose = true
+                Description = "400 or close (pass); 2xx echoing \"hello\" (warn); any other body (fail)",
+                CustomValidator = ChunkLineEchoValidator
             }
         };
 
         yield return new TestCase
         {
             Id = "SMUG-CHUNK-EXT-INVALID-TOKEN",
-            Description = "Chunk extension with invalid token character must be rejected",
+            Description = "Chunk extension with invalid token character should be rejected; accepting must not move the chunk boundary",
             Category = TestCategory.Smuggling,
             RfcReference = "RFC 9112 §7.1.1",
             PayloadFactory = ctx => MakeRequest(
                 $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked\r\n\r\n5;bad[=x\r\nhello\r\n0\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                ExpectedStatus = StatusCodeRange.Exact(400),
-                AllowConnectionClose = true
+                Description = "400 or close (pass); 2xx echoing \"hello\" (warn); any other body (fail)",
+                CustomValidator = ChunkLineEchoValidator
             }
         };
 
@@ -626,15 +679,15 @@ public static class SmugglingSuite
         yield return new TestCase
         {
             Id = "SMUG-CHUNK-SIZE-TRAILING-OWS",
-            Description = "Chunk size with trailing whitespace before CRLF must be rejected",
+            Description = "Chunk size with trailing whitespace before CRLF should be rejected; accepting must not move the chunk boundary",
             Category = TestCategory.Smuggling,
             RfcReference = "RFC 9112 §7.1",
             PayloadFactory = ctx => MakeRequest(
                 $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked\r\n\r\n5 \r\nhello\r\n0\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                ExpectedStatus = StatusCodeRange.Exact(400),
-                AllowConnectionClose = true
+                Description = "400 or close (pass); 2xx echoing \"hello\" (warn); any other body (fail)",
+                CustomValidator = ChunkLineEchoValidator
             }
         };
 
@@ -778,7 +831,7 @@ public static class SmugglingSuite
         yield return new TestCase
         {
             Id = "SMUG-CHUNK-EXT-CTRL",
-            Description = "NUL byte in chunk extension must be rejected",
+            Description = "NUL byte in chunk extension should be rejected; accepting must not move the chunk boundary",
             Category = TestCategory.Smuggling,
             RfcReference = "RFC 9112 §7.1.1",
             PayloadFactory = ctx =>
@@ -794,8 +847,8 @@ public static class SmugglingSuite
             },
             Expected = new ExpectedBehavior
             {
-                ExpectedStatus = StatusCodeRange.Exact(400),
-                AllowConnectionClose = true
+                Description = "400 or close (pass); 2xx echoing \"hello\" (warn); any other body (fail)",
+                CustomValidator = ChunkLineEchoValidator
             }
         };
 
@@ -819,8 +872,8 @@ public static class SmugglingSuite
             },
             Expected = new ExpectedBehavior
             {
-                ExpectedStatus = StatusCodeRange.Exact(400),
-                AllowConnectionClose = true
+                Description = "400 or close (pass); 2xx echoing \"hello\" (warn); any other body (fail)",
+                CustomValidator = ChunkLineEchoValidator
             }
         };
 

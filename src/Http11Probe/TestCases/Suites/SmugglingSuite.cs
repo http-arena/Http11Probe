@@ -150,14 +150,16 @@ public static class SmugglingSuite
                 $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 005\r\n\r\nhello"),
             Expected = new ExpectedBehavior
             {
-                Description = "400 or 2xx",
+                Description = "2xx (pass), 400 or close (warn)",
                 CustomValidator = (response, state) =>
                 {
+                    // Content-Length = 1*DIGIT, so leading zeros are valid and mean a decimal number (RFC 9110 §8.6).
+                    // Accepting is correct; rejecting is strict but harmless.
                     if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
-                    if (response.StatusCode == 400)
-                        return TestVerdict.Pass;
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
                     if (response.StatusCode is >= 200 and < 300)
+                        return TestVerdict.Pass;
+                    if (response.StatusCode == 400)
                         return TestVerdict.Warn;
                     return TestVerdict.Fail;
                 }
@@ -1292,14 +1294,16 @@ public static class SmugglingSuite
                 $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 00\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                Description = "400 or 2xx",
+                Description = "2xx (pass), 400 or close (warn)",
                 CustomValidator = (response, state) =>
                 {
+                    // Content-Length = 1*DIGIT, so leading zeros are valid and mean a decimal number (RFC 9110 §8.6).
+                    // Accepting is correct; rejecting is strict but harmless.
                     if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
-                    if (response.StatusCode == 400)
-                        return TestVerdict.Pass;
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
                     if (response.StatusCode is >= 200 and < 300)
+                        return TestVerdict.Pass;
+                    if (response.StatusCode == 400)
                         return TestVerdict.Warn;
                     return TestVerdict.Fail;
                 }
@@ -1322,14 +1326,19 @@ public static class SmugglingSuite
             },
             Expected = new ExpectedBehavior
             {
-                Description = "400 or 2xx",
+                Description = "2xx (pass), 400 or close (warn)",
                 CustomValidator = (response, state) =>
                 {
+                    // Content-Length = 1*DIGIT, so leading zeros are valid and mean a decimal number (RFC 9110 §8.6).
+                    // Accepting is correct; rejecting is strict but harmless.
                     if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
-                    if (response.StatusCode == 400)
-                        return TestVerdict.Pass;
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
+                    // Reading "0200" as octal 128 leaves 72 body bytes to be parsed as a second request.
+                    if (CountHttpStatusLines(response.RawResponse ?? "") >= 2)
+                        return TestVerdict.Fail;
                     if (response.StatusCode is >= 200 and < 300)
+                        return TestVerdict.Pass;
+                    if (response.StatusCode == 400)
                         return TestVerdict.Warn;
                     return TestVerdict.Fail;
                 }

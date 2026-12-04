@@ -9,8 +9,8 @@ weight: 49
 | **Test ID** | `SMUG-CL-LEADING-ZEROS-OCTAL` |
 | **Category** | Smuggling |
 | **RFC** | [RFC 9110 §8.6](https://www.rfc-editor.org/rfc/rfc9110#section-8.6) |
-| **Requirement** | SHOULD |
-| **Expected** | `400` or `2xx` |
+| **Requirement** | MUST parse the value (it is valid) |
+| **Expected** | `2xx` = Pass, `400` or close = Warn |
 
 ## What it sends
 
@@ -89,19 +89,13 @@ Unlike `005` (where decimal and octal agree), `0200` produces **different values
 
 This 72-byte difference (200 - 128) is the smuggling payload window.
 
-### Scored / SHOULD Justification
+### Scoring
 
-This test is scored as **SHOULD** reject (Pass for 400, Warn for 2xx). The value is grammatically valid, so no MUST-level obligation to reject exists. However, `0200` is the most dangerous leading-zero case because the decimal and octal interpretations diverge by 72 bytes -- enough to embed a complete smuggled HTTP request. The SHOULD scoring reflects the severe security risk despite the grammar being technically satisfied.
+The value is valid. `Content-Length = 1*DIGIT` allows leading zeros, and the value is a decimal number of octets (RFC 9110 §8.6), so `0200` is 200.
 
-### Real-World Smuggling Scenario
-
-This is a textbook CL-based smuggling attack. The request carries 200 bytes of body. A front-end proxy that interprets `0200` as decimal 200 forwards all 200 bytes. A back-end that interprets `0200` as octal 128 consumes only 128 bytes, leaving 72 bytes unconsumed on the connection. Those 72 bytes spill into the TCP stream and are parsed as the beginning of the next HTTP request. An attacker crafts those 72 bytes as:
-
-```
-GET /admin HTTP/1.1\r\nHost: internal\r\n\r\n
-```
-
-The back-end processes this as a legitimate request from the front-end's trusted connection, bypassing authentication and access controls. This is why leading zeros in Content-Length are dangerous even though the ABNF permits them.
+- **Pass:** `2xx`, with one response. The server read 200 octets.
+- **Warn:** `400` or connection close. Rejecting a valid value is stricter than the RFC asks, but it cannot cause a framing disagreement.
+- **Fail:** a second response in the buffer — the server read `0200` as octal 128 and parsed the remaining 72 octets as another request — or any other status, or a timeout.
 
 ## Sources
 

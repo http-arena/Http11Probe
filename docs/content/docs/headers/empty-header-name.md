@@ -10,7 +10,7 @@ weight: 3
 | **Category** | Compliance |
 | **RFC** | [RFC 9112 Section 5](https://www.rfc-editor.org/rfc/rfc9112#section-5) |
 | **Requirement** | Implicit MUST (grammar violation) |
-| **Expected** | `400` or close |
+| **Expected** | `400` or close; `2xx` = Warn |
 
 ## What it sends
 

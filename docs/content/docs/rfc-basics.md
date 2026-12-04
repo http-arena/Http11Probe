@@ -35,7 +35,7 @@ RFCs use specific keywords defined in [RFC 2119](https://www.rfc-editor.org/rfc/
 
 - **MUST respond with 400** → Only `400` passes. Close or timeout is a fail.
 - **MUST reject** (no specific code) → `400` or connection close passes.
-- **SHOULD respond with 400** → `400` or connection close passes.
+- **SHOULD respond with 400** → `400` or connection close passes. Accepting the request (`2xx`) is a warn, not a fail: the server deviated from a recommendation rather than breaking a requirement.
 - **MAY accept** → Rejection (`400`/close) passes. Acceptance is RFC-compliant but noted.
 - **"ought to" handle as error** → `400` or connection close passes.
 

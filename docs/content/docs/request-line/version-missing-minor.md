@@ -10,7 +10,7 @@ weight: 15
 | **Category** | Compliance |
 | **RFC** | [RFC 9112 §2.3](https://www.rfc-editor.org/rfc/rfc9112#section-2.3) |
 | **Requirement** | MUST |
-| **Expected** | `400` or close |
+| **Expected** | `400` or close; `301` = Pass; `2xx` = Warn |
 
 ## What it sends
 
@@ -72,7 +72,7 @@ The version field is also case-sensitive, reinforcing that it must be parsed exa
 
 ### Scoring Justification
 
-This test is **scored**. The `HTTP-version` ABNF is a normative MUST-level grammar rule. `HTTP/1` fails to match the production because it is missing the dot and minor digit. There is no MAY clause that permits accepting a truncated version. `400` or close = **Pass**, `2xx` = **Fail**.
+This test is **scored**. The `HTTP-version` ABNF is a normative MUST-level grammar rule. `HTTP/1` fails to match the production because it is missing the dot and minor digit. There is no MAY clause that permits accepting a truncated version. `400`, `301` or close = **Pass**; `2xx` = **Warn**: RFC 9112 §3.2 asks recipients to reject an invalid request-line at SHOULD level ("A recipient SHOULD NOT attempt to autocorrect and then process the request without a redirect"), so accepting it is a deviation rather than a violation.
 
 ## Sources
 

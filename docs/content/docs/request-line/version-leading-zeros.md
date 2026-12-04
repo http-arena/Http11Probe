@@ -10,7 +10,7 @@ weight: 16
 | **Category** | Compliance |
 | **RFC** | [RFC 9112 §2.3](https://www.rfc-editor.org/rfc/rfc9112#section-2.3) |
 | **Requirement** | MUST |
-| **Expected** | `400` or close |
+| **Expected** | `400` or close; `301` = Pass; `2xx` = Warn |
 
 ## What it sends
 
@@ -70,7 +70,7 @@ The recommendation for invalid request-lines applies:
 
 ### Scoring Justification
 
-This test is **scored**. The `HTTP-version` ABNF is a normative grammar rule with no MAY-level leniency for extra digits. `HTTP/01.01` is unambiguously invalid. `400` or close = **Pass**, `2xx` (accepting a malformed version) = **Fail**.
+This test is **scored**. The `HTTP-version` ABNF is a normative grammar rule with no MAY-level leniency for extra digits. `HTTP/01.01` is unambiguously invalid. `400`, `301` or close = **Pass**; `2xx` (accepting a malformed version) = **Warn**: RFC 9112 §3.2 asks recipients to reject an invalid request-line at SHOULD level ("A recipient SHOULD NOT attempt to autocorrect and then process the request without a redirect"), so accepting it is a deviation rather than a violation.
 
 ## Sources
 

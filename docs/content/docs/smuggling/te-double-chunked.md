@@ -10,7 +10,7 @@ weight: 13
 | **Category** | Smuggling |
 | **RFC** | [RFC 9112 §6.1](https://www.rfc-editor.org/rfc/rfc9112#section-6.1) |
 | **Requirement** | SHOULD |
-| **Expected** | `400` or `2xx`; no response (waiting for chunk data) = Warn; echoing `hello` = Fail |
+| **Expected** | `400` or `2xx`; no response (waiting for chunk data) = Warn; echoing `hello` = Fail; `501` = Pass |
 
 ## What it sends
 
@@ -81,6 +81,10 @@ This test is scored at the **SHOULD** level because the MUST NOT in RFC 9112 sec
 
 - **Pass (400):** The server rejects the malformed request, which is the safest response.
 - **Warn (2xx):** The server deduplicates the encoding and processes normally, which is lenient but not a specification violation.
+
+### 501 Not Implemented
+
+`chunked, chunked` still ends in chunked, so the RFC 9112 §6.3 rule for a non-final chunked coding does not apply. What applies is RFC 9112 §6.1: "A server that receives a request message with a transfer coding it does not understand SHOULD respond with 501 (Not Implemented)." A server that does not support applying chunked twice and answers `501` scores **Pass**.
 
 ### Timeouts and echoed bodies
 

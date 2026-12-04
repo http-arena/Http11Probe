@@ -10,7 +10,7 @@ weight: 24
 | **Category** | Smuggling |
 | **RFC** | [RFC 9112 Section 6.1](https://www.rfc-editor.org/rfc/rfc9112#section-6.1) |
 | **Requirement** | MUST reject |
-| **Expected** | `400` or close |
+| **Expected** | `400` or close; `501` = Warn |
 
 ## What it sends
 
@@ -85,6 +85,10 @@ This test is **scored** (MUST reject). Two separate Transfer-Encoding headers wi
 - **Header Precedence Disagreement:** A front-end proxy may process only the first `Transfer-Encoding: chunked` header, using chunked framing. A back-end may combine both headers and see `chunked, identity`, treating it as an unrecognized encoding and falling back to Content-Length. This framing disagreement enables CL/TE desync.
 - **Last-Header-Wins vs. First-Header-Wins:** Different HTTP implementations follow different strategies when encountering duplicate headers. A front-end using "first wins" sees `chunked`; a back-end using "last wins" sees `identity` (an unrecognized coding) and may fall back to Content-Length. The attacker controls which framing each parser uses.
 - **Selective Header Forwarding:** Some proxies forward only the first instance of a repeated header. If the front-end forwards only `Transfer-Encoding: chunked` but the back-end originally received both, the proxy's normalization creates a mismatch with the original Content-Length, enabling body-boundary manipulation.
+
+### 501 Not Implemented
+
+Chunked is not the final transfer coding here, so RFC 9112 §6.3 requires a `400`: "If a Transfer-Encoding header field is present in a request and the chunked transfer coding is not the final encoding, the message body length cannot be determined reliably; the server MUST respond with the 400 (Bad Request) status code and then close the connection." Many servers answer `501` instead, which RFC 9112 §6.1 recommends for a transfer coding the server does not understand. That still rejects the request, so it scores **Warn**, not Fail.
 
 ## Sources
 

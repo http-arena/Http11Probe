@@ -10,7 +10,7 @@ weight: 23
 | **Category** | Smuggling |
 | **RFC** | [RFC 9110 §5.6.1](https://www.rfc-editor.org/rfc/rfc9110#section-5.6.1) |
 | **Requirement** | SHOULD |
-| **Expected** | `400` or `2xx`; no response (waiting for chunk data) = Warn; echoing `hello` = Fail |
+| **Expected** | `400` or `2xx`; no response (waiting for chunk data) = Warn; echoing `hello` = Fail; `501` = Warn |
 
 ## What it sends
 
@@ -81,6 +81,10 @@ This test is scored as **SHOULD** reject because, while RFC 9110 section 5.6.1 e
 
 - **Pass (400):** Strict rejection -- the server refuses to process the syntactically unusual value.
 - **Warn (2xx):** RFC-compliant per section 5.6.1 -- the server correctly stripped the empty list element and processed `chunked`.
+
+### 501 Not Implemented
+
+A recipient "MUST parse and ignore a reasonable number of empty list elements" (RFC 9110 §5.6.1.2), which leaves `chunked`. A server that answers `501` read the empty element as an unknown coding. That is not what the RFC asks for, but it still rejects the request, so it scores **Warn**, not Fail.
 
 ### Timeouts and echoed bodies
 

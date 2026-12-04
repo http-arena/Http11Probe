@@ -10,7 +10,7 @@ weight: 16
 | **Category** | Smuggling |
 | **RFC** | [RFC 9112 §6.3](https://www.rfc-editor.org/rfc/rfc9112#section-6.3) |
 | **Requirement** | MUST reject |
-| **Expected** | `400` or close |
+| **Expected** | `400` or close; `501` = Warn |
 
 ## What it sends
 
@@ -77,6 +77,10 @@ This test is **scored** (MUST reject). RFC 9112 section 6.3 contains one of the 
 - **Encoding Order Confusion:** A front-end proxy may only check whether `chunked` appears anywhere in the Transfer-Encoding list and process chunked framing regardless of position. It reads the body using chunk boundaries. A back-end that correctly validates the encoding order rejects the request with `400`. But if the front-end already consumed the body and is reusing the connection, leftover data on the socket becomes the next request.
 - **Gzip Decompression Bypass:** A front-end that tries to apply the encodings in order first attempts gzip decompression. Since the body is not valid gzip, it may error or pass through raw bytes. A back-end that ignores encoding order and processes `chunked` directly reads different body boundaries. The mismatch enables request smuggling.
 - **Selective Encoding Processing:** Some implementations only process `chunked` and ignore other transfer codings they do not support. If a front-end ignores `gzip` and processes `chunked`, but a back-end treats the entire Transfer-Encoding as invalid and falls back to reading until connection close, the two parsers consume different amounts of data from the connection.
+
+### 501 Not Implemented
+
+Chunked is not the final transfer coding here, so RFC 9112 §6.3 requires a `400`: "If a Transfer-Encoding header field is present in a request and the chunked transfer coding is not the final encoding, the message body length cannot be determined reliably; the server MUST respond with the 400 (Bad Request) status code and then close the connection." Many servers answer `501` instead, which RFC 9112 §6.1 recommends for a transfer coding the server does not understand. That still rejects the request, so it scores **Warn**, not Fail.
 
 ## Sources
 

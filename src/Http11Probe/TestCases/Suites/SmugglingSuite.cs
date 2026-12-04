@@ -78,6 +78,23 @@ public static class SmugglingSuite
         };
     }
 
+    /// <summary>
+    /// RFC 9112 §6.3: when chunked is not the final transfer coding, "the server MUST respond with the 400
+    /// (Bad Request) status code and then close the connection". A 501 — what RFC 9112 §6.1 recommends
+    /// for a transfer coding the server does not understand — still rejects the request: Warn, not Fail.
+    /// No response is scored as before (close or timeout passes).
+    /// </summary>
+    private static TestVerdict ChunkedNotFinalValidator(HttpResponse? response, ConnectionState state)
+    {
+        if (response is null)
+            return TestVerdict.Pass;
+        if (response.StatusCode == 400)
+            return TestVerdict.Pass;
+        if (response.StatusCode == 501)
+            return TestVerdict.Warn;
+        return TestVerdict.Fail;
+    }
+
     /// <summary>The response body, with chunked transfer coding removed when the response uses it.</summary>
     private static string DechunkedBody(HttpResponse r)
     {
@@ -398,7 +415,9 @@ public static class SmugglingSuite
                 Description = "400 or close (pass), 2xx or chunked wait (warn), CL echo (fail)",
                 CustomValidator = TeClHelloValidator((response, state) =>
                 {
-                    if (response.StatusCode == 400)
+                    // chunked is the final coding, so only RFC 9112 §6.1 applies: a server that does not
+                    // support applying chunked twice SHOULD answer 501.
+                    if (response.StatusCode is 400 or 501)
                         return TestVerdict.Pass;
                     if (response.StatusCode is >= 200 and < 300)
                         return TestVerdict.Warn;
@@ -483,8 +502,8 @@ public static class SmugglingSuite
                 $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked, gzip\r\n\r\n0\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                ExpectedStatus = StatusCodeRange.Exact(400),
-                AllowConnectionClose = true
+                Description = "400 or close (pass), 501 (warn)",
+                CustomValidator = ChunkedNotFinalValidator
             }
         };
 
@@ -593,8 +612,8 @@ public static class SmugglingSuite
             BehavioralAnalyzer = AnalyzeTeWithClFallback,
             Expected = new ExpectedBehavior
             {
-                ExpectedStatus = StatusCodeRange.Exact(400),
-                AllowConnectionClose = true
+                Description = "400 or close (pass), 501 (warn)",
+                CustomValidator = ChunkedNotFinalValidator
             }
         };
 
@@ -615,6 +634,10 @@ public static class SmugglingSuite
                 {
                     if (response.StatusCode == 400)
                         return TestVerdict.Pass;
+                    // A recipient MUST ignore empty list elements (RFC 9110 §5.6.1), leaving "chunked".
+                    // 501 means the empty element was read as an unknown coding — still a rejection.
+                    if (response.StatusCode == 501)
+                        return TestVerdict.Warn;
                     if (response.StatusCode is >= 200 and < 300)
                         return TestVerdict.Warn;
                     return TestVerdict.Fail;
@@ -633,8 +656,8 @@ public static class SmugglingSuite
             BehavioralAnalyzer = AnalyzeTeWithClFallback,
             Expected = new ExpectedBehavior
             {
-                ExpectedStatus = StatusCodeRange.Exact(400),
-                AllowConnectionClose = true
+                Description = "400 or close (pass), 501 (warn)",
+                CustomValidator = ChunkedNotFinalValidator
             }
         };
 
@@ -889,8 +912,8 @@ public static class SmugglingSuite
             BehavioralAnalyzer = AnalyzeTeWithClFallback,
             Expected = new ExpectedBehavior
             {
-                ExpectedStatus = StatusCodeRange.Exact(400),
-                AllowConnectionClose = true
+                Description = "400 or close (pass), 501 (warn)",
+                CustomValidator = ChunkedNotFinalValidator
             }
         };
 
@@ -914,8 +937,8 @@ public static class SmugglingSuite
             BehavioralAnalyzer = AnalyzeTeWithClFallback,
             Expected = new ExpectedBehavior
             {
-                ExpectedStatus = StatusCodeRange.Exact(400),
-                AllowConnectionClose = true
+                Description = "400 or close (pass), 501 (warn)",
+                CustomValidator = ChunkedNotFinalValidator
             }
         };
 
@@ -1423,6 +1446,10 @@ public static class SmugglingSuite
                 {
                     if (response.StatusCode == 400)
                         return TestVerdict.Pass;
+                    // A recipient MUST ignore empty list elements (RFC 9110 §5.6.1), leaving "chunked".
+                    // 501 means the empty element was read as an unknown coding — still a rejection.
+                    if (response.StatusCode == 501)
+                        return TestVerdict.Warn;
                     if (response.StatusCode is >= 200 and < 300)
                         return TestVerdict.Warn;
                     return TestVerdict.Fail;

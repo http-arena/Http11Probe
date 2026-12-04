@@ -10,7 +10,7 @@ weight: 52
 | **Category** | Smuggling |
 | **RFC** | [RFC 9110 §5.5](https://www.rfc-editor.org/rfc/rfc9110#section-5.5), [RFC 9112 §6.1](https://www.rfc-editor.org/rfc/rfc9112#section-6.1) |
 | **Requirement** | MUST reject invalid transfer-coding token |
-| **Expected** | `400` or close |
+| **Expected** | `400` or close; `501` = Warn |
 
 ## What it sends
 
@@ -28,6 +28,10 @@ hello
 ## Why it matters
 
 Control-character obfuscation is a known TE parsing differential. One hop can reject while another normalizes and parses differently.
+
+### 501 Not Implemented
+
+Chunked is not the final transfer coding here, so RFC 9112 §6.3 requires a `400`: "If a Transfer-Encoding header field is present in a request and the chunked transfer coding is not the final encoding, the message body length cannot be determined reliably; the server MUST respond with the 400 (Bad Request) status code and then close the connection." Many servers answer `501` instead, which RFC 9112 §6.1 recommends for a transfer coding the server does not understand. That still rejects the request, so it scores **Warn**, not Fail.
 
 ## Sources
 

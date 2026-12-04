@@ -10,7 +10,7 @@ weight: 22
 | **Category** | Smuggling |
 | **RFC** | [RFC 9112 Section 6.1](https://www.rfc-editor.org/rfc/rfc9112#section-6.1) |
 | **Requirement** | MUST reject |
-| **Expected** | `400` or close |
+| **Expected** | `400` or close; `501` = Warn |
 
 ## What it sends
 
@@ -82,6 +82,10 @@ This test is **scored** (MUST reject). The Transfer-Encoding header is syntactic
 - **Presence vs. Value Disagreement:** A front-end proxy checks for the Transfer-Encoding header's **presence** and, finding it, ignores Content-Length per RFC 9112 section 6.3. But with an empty value, it cannot apply any transfer decoding and may stall or error. A back-end that evaluates the **value** finds it empty, treats Transfer-Encoding as absent, and uses Content-Length framing. The desync between presence-based and value-based logic allows body boundary manipulation.
 - **Header Stripping Bypass:** Some proxies strip empty-valued headers during normalization. If the front-end strips `Transfer-Encoding: ` and forwards only `Content-Length: 5`, but the back-end receives the original request (e.g., via connection reuse), the back-end sees Transfer-Encoding as present and ignores Content-Length. The attacker can embed a smuggled request in the body that only the back-end parses.
 - **Fallback Framing Exploit:** A parser that sees an empty Transfer-Encoding may fall through to Content-Length framing. Another parser that treats the header as present but unrecognizable may respond with an error or close the connection. This inconsistency in fallback behavior can be exploited to desynchronize request boundaries across a proxy chain.
+
+### 501 Not Implemented
+
+Chunked is not the final transfer coding here, so RFC 9112 §6.3 requires a `400`: "If a Transfer-Encoding header field is present in a request and the chunked transfer coding is not the final encoding, the message body length cannot be determined reliably; the server MUST respond with the 400 (Bad Request) status code and then close the connection." Many servers answer `501` instead, which RFC 9112 §6.1 recommends for a transfer coding the server does not understand. That still rejects the request, so it scores **Warn**, not Fail.
 
 ## Sources
 

@@ -1536,7 +1536,8 @@ public static class ComplianceSuite
         // ── RFC 9110/9112 gap tests ─────────────────────────────────
         // The "-ECHO" tests send the request to /echo so that an accepting server's
         // handling of the field is visible: RFC 9112/9110 allow "reject OR sanitize"
-        // for these constructs, and only the echo shows which one happened.
+        // for these constructs, and only the echo shows which one happened. They use GET: every server
+        // whose /echo works for POST also echoes GET, and Caddy's static /echo answers POST with 405.
 
         yield return new TestCase
         {
@@ -1545,7 +1546,7 @@ public static class ComplianceSuite
             Category = TestCategory.Compliance,
             RfcReference = "RFC 9112 §5.2",
             PayloadFactory = ctx => MakeRequest(
-                $"POST /echo HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nX-Folded: first\r\n second\r\nContent-Length: 5\r\n\r\nhello"),
+                $"GET /echo HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nX-Folded: first\r\n second\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
                 Description = "400 (pass), unfolded to \"first second\" (warn)",
@@ -1587,7 +1588,7 @@ public static class ComplianceSuite
             Category = TestCategory.Compliance,
             RfcReference = "RFC 9112 §2.2",
             PayloadFactory = ctx => MakeRequest(
-                $"POST /echo HTTP/1.1\r\n X-Injected: yes\r\nHost: {ctx.HostHeader}\r\nContent-Length: 5\r\n\r\nhello"),
+                $"GET /echo HTTP/1.1\r\n X-Injected: yes\r\nHost: {ctx.HostHeader}\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
                 Description = "400 or close (pass), line ignored (warn), line processed (fail)",
@@ -1624,7 +1625,7 @@ public static class ComplianceSuite
             Category = TestCategory.Compliance,
             RfcReference = "RFC 9110 §5.5",
             PayloadFactory = ctx => MakeRequest(
-                $"POST /echo HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nX-Nul: a\0b\r\nContent-Length: 5\r\n\r\nhello"),
+                $"GET /echo HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nX-Nul: a\0b\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
                 Description = "400 or close (pass), replaced with SP (warn), NUL passed through (fail)",
@@ -1640,7 +1641,7 @@ public static class ComplianceSuite
             Category = TestCategory.Compliance,
             RfcReference = "RFC 9112 §2.2",
             PayloadFactory = ctx => MakeRequest(
-                $"POST /echo HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nX-Cr: a\rb\r\nContent-Length: 5\r\n\r\nhello"),
+                $"GET /echo HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nX-Cr: a\rb\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
                 Description = "400 or close (pass), replaced with SP (warn), CR passed through (fail)",

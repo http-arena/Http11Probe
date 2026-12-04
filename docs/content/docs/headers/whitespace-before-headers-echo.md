@@ -14,15 +14,13 @@ weight: 7
 
 ## What it sends
 
-A `POST` to `/echo` whose first line after the request-line starts with a space and looks like a header field.
+A `GET` to `/echo` whose first line after the request-line starts with a space and looks like a header field.
 
 ```http
-POST /echo HTTP/1.1\r\n
+GET /echo HTTP/1.1\r\n
  X-Injected: yes\r\n
 Host: localhost:8080\r\n
-Content-Length: 5\r\n
 \r\n
-hello
 ```
 
 ## What the RFC says

@@ -14,15 +14,13 @@ weight: 13
 
 ## What it sends
 
-A `POST` to `/echo` with a CR (`0x0D`) that is not followed by LF, inside a header value.
+A `GET` to `/echo` with a CR (`0x0D`) that is not followed by LF, inside a header value.
 
 ```http
-POST /echo HTTP/1.1\r\n
+GET /echo HTTP/1.1\r\n
 Host: localhost:8080\r\n
 X-Cr: a\rb\r\n
-Content-Length: 5\r\n
 \r\n
-hello
 ```
 
 ## What the RFC says

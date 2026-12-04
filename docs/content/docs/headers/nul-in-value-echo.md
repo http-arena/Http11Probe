@@ -14,15 +14,13 @@ weight: 12
 
 ## What it sends
 
-A `POST` to `/echo` with a `0x00` octet between `a` and `b` in a header value.
+A `GET` to `/echo` with a `0x00` octet between `a` and `b` in a header value.
 
 ```http
-POST /echo HTTP/1.1\r\n
+GET /echo HTTP/1.1\r\n
 Host: localhost:8080\r\n
 X-Nul: a\0b\r\n
-Content-Length: 5\r\n
 \r\n
-hello
 ```
 
 ## What the RFC says

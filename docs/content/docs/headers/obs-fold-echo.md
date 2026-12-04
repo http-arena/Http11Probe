@@ -14,16 +14,14 @@ weight: 3
 
 ## What it sends
 
-A `POST` to `/echo` with a header value folded onto a second line, the obsolete `obs-fold` syntax.
+A `GET` to `/echo` with a header value folded onto a second line, the obsolete `obs-fold` syntax.
 
 ```http
-POST /echo HTTP/1.1\r\n
+GET /echo HTTP/1.1\r\n
 Host: localhost:8080\r\n
 X-Folded: first\r\n
  second\r\n
-Content-Length: 5\r\n
 \r\n
-hello
 ```
 
 The second line starts with a space, which makes it a continuation of `X-Folded`. The `/echo` endpoint returns the headers the application received, so the test can see what the server did with the fold.

@@ -9,8 +9,8 @@ weight: 19
 | **Test ID** | `COMP-HTTP12-VERSION` |
 | **Category** | Compliance |
 | **RFC** | [RFC 9112 §2.3](https://www.rfc-editor.org/rfc/rfc9112#section-2.3) |
-| **Requirement** | SHOULD process as HTTP/1.1; MUST NOT reply as HTTP/1.2 (unscored) |
-| **Expected** | `2xx`, `400` or `505` = Warn; a reply that claims `HTTP/1.2` = Fail |
+| **Requirement** | SHOULD process as HTTP/1.1; MUST NOT reply as HTTP/1.2 |
+| **Expected** | `2xx` answered as HTTP/1.1 = Pass; `400`, `505` or close = Warn; a reply that claims `HTTP/1.2` = Fail |
 
 ## What it sends
 
@@ -30,11 +30,15 @@ Host: localhost:8080\r\n
 
 A server implementing HTTP/1.1 that receives `HTTP/1.2` should treat it as HTTP/1.1 and process normally. The server may also respond with `505 HTTP Version Not Supported` if it chooses not to handle unrecognized minor versions.
 
-**Warn:** Server responds `200` (correctly processes as HTTP/1.1) or `505` (refuses the minor version). Both are acceptable behaviors.
+> "A server SHOULD send a response version equal to the highest version to which the server is conformant that has a major version less than or equal to the one received in the request. A server MUST NOT send a version to which it is not conformant." — RFC 9110 Section 6.2
 
-## Why this test is unscored
+**Pass:** `2xx` with an `HTTP/1.1` status line. The server processed the request as HTTP/1.1, as recommended, and answered in a version it implements.
+**Warn:** `400`, `505`, or closing the connection. The server refused a request it should have processed.
+**Fail:** a status line that claims `HTTP/1.2`. HTTP/1.2 does not exist, so echoing the request's version breaks the MUST NOT above.
 
-The RFC uses SHOULD (not MUST) for processing higher minor versions, and `505` is an explicitly permitted alternative. Since both `200` and `505` are valid responses, and even `400` (while strict) does not represent a security risk, this test records behavior without scoring it.
+## Scoring
+
+This test is scored at the SHOULD level. Processing the request as HTTP/1.1 is the recommended behavior, and a refusal is a deviation from it rather than a violation. The one MUST-level rule in play is the response version: a server must not claim a version it does not implement.
 
 ## Why it matters
 
@@ -69,13 +73,13 @@ The `HTTP-version` production accepts any single digit for both major and minor 
 
 1. `HTTP/1.2` is syntactically valid per the `HTTP-version` ABNF. The major version (1) matches what the server implements; only the minor version (2) is unrecognized.
 2. The RFC uses SHOULD for the forward-compatibility behavior: the server SHOULD treat `HTTP/1.2` as `HTTP/1.1` and process the message normally. This is the ideal behavior for forward compatibility.
-3. The server MAY alternatively respond with `505`, which is explicitly permitted by RFC 9110 Section 6.2. While `505` is technically for refusing "the client's major protocol version," servers are given latitude ("for any reason").
+3. The server can alternatively respond with `505`. RFC 9110 Section 6.2 allows it "for any reason", although 505 refuses the client's *major* version, and this request's major version is one the server implements.
 4. A server that returns `400` is being overly strict -- the version string is syntactically valid and the major version matches. This indicates a brittle version parser.
-5. Since the RFC uses SHOULD (not MUST) and provides `505` as a legitimate alternative, there is no single required behavior.
+5. The response must not claim `HTTP/1.2`: "A server MUST NOT send a version to which it is not conformant."
 
 ### Scoring Justification
 
-**Unscored (MAY).** The RFC provides two explicitly acceptable paths: process as HTTP/1.1 (SHOULD) or respond with 505 (MAY). Neither path is mandated with MUST. Even a `400` response, while indicating an overly strict parser, does not represent a security vulnerability. The test records behavior as Warn for informational purposes without penalizing any outcome.
+**Scored (SHOULD).** Processing as HTTP/1.1 is the RFC's recommendation, so a `2xx` answered as HTTP/1.1 is Pass. `400`, `505` and a bare close refuse a request the server could have processed: Warn. A reply whose status line says `HTTP/1.2` breaks the MUST NOT on response versions: Fail.
 
 ### The response version
 

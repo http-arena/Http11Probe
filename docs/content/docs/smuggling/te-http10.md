@@ -1,6 +1,6 @@
 ---
 title: "TE HTTP/1.0 — Request Smuggling"
-description: "HTTP/1.0 request with Transfer-Encoding: chunked and Content-Length: 5. Tested against RFC 9112 Section 6.1."
+description: "HTTP/1.0 request with Transfer-Encoding: chunked and a Content-Length, with a body valid under both framings. Tested against RFC 9112 Section 6.1."
 weight: 17
 ---
 
@@ -10,20 +10,25 @@ weight: 17
 | **Category** | Smuggling |
 | **RFC** | [RFC 9112 Section 6.1](https://www.rfc-editor.org/rfc/rfc9112#section-6.1) |
 | **Requirement** | MUST treat the framing as faulty and close the connection |
-| **Expected** | `400` or close = Pass, `2xx` + close = Warn |
+| **Expected** | `400` or close = Pass, `2xx` + close = Warn; `2xx` on an open connection, or no response, = Fail |
 
 ## What it sends
 
-HTTP/1.0 request with `Transfer-Encoding: chunked` and `Content-Length: 5`.
+HTTP/1.0 request with `Transfer-Encoding: chunked` and `Content-Length: 23`.
 
 ```http
 POST / HTTP/1.0\r\n
 Host: localhost:8080\r\n
 Transfer-Encoding: chunked\r\n
-Content-Length: 5\r\n
+Content-Length: 23\r\n
 \r\n
-hello
+D\r\n
+hello-bananas\r\n
+0\r\n
+\r\n
 ```
+
+The body is 23 octets and is also one valid chunk followed by the last chunk, so it is complete whichever framing the server applies. A server that answers has finished reading; one that sends nothing has neither rejected nor read the message.
 
 Note the HTTP/1.0 version — Transfer-Encoding is not defined for HTTP/1.0.
 
@@ -32,7 +37,7 @@ Note the HTTP/1.0 version — Transfer-Encoding is not defined for HTTP/1.0.
 
 > "A server MUST NOT send a response containing Transfer-Encoding unless the corresponding request indicates HTTP/1.1 (or later minor revisions)." — RFC 9112 Section 6.1
 
-> "A server or client that receives an HTTP/1.0 message containing a Transfer-Encoding header field MUST treat the message as if the framing is faulty, even if a Content-Length is present, and close the connection." — RFC 9112 Section 6.1
+> "A server or client that receives an HTTP/1.0 message containing a Transfer-Encoding header field MUST treat the message as if the framing is faulty, even if a Content-Length is present, and close the connection after processing the message." — RFC 9112 Section 6.1
 
 Transfer-Encoding is not defined in HTTP/1.0. The RFC explicitly requires treating TE in a 1.0 message as faulty framing.
 
@@ -62,8 +67,8 @@ The Transfer-Encoding mechanism is defined exclusively for HTTP/1.1 and later. H
 
 ### Chain of Reasoning
 
-1. The test sends an `HTTP/1.0` request with `Transfer-Encoding: chunked` and `Content-Length: 5`.
-2. RFC 9112 section 6.1 uses **MUST-level** language: a recipient of an HTTP/1.0 message containing Transfer-Encoding "MUST treat the message as if the framing is faulty, even if a Content-Length is present, and close the connection."
+1. The test sends an `HTTP/1.0` request with `Transfer-Encoding: chunked` and `Content-Length: 23`.
+2. RFC 9112 section 6.1 uses **MUST-level** language: a recipient of an HTTP/1.0 message containing Transfer-Encoding "MUST treat the message as if the framing is faulty, even if a Content-Length is present, and close the connection after processing the message."
 3. This is one of the strongest requirements in the specification. The word "faulty" combined with MUST means the server has no discretion -- it cannot process the Transfer-Encoding, it cannot fall back to Content-Length, it must treat the framing as broken.
 4. The RFC further explains the rationale: an HTTP/1.0 message with Transfer-Encoding was likely forwarded by an intermediary that did not properly handle chunked encoding in transit. The message may have been corrupted.
 5. The combination of `HTTP/1.0` + `Transfer-Encoding` + `Content-Length` creates a scenario where every possible framing interpretation is unreliable.
@@ -75,6 +80,7 @@ This test is **scored** (MUST). RFC 9112 Section 6.1 requires the server to "tre
 - **Pass (`400` or close):** The server rejected the faulty framing.
 - **Warn (`2xx` + close):** The server answered, then closed the connection as the RFC requires. No leftover bytes can be read as a second request.
 - **Fail (`2xx` with the connection kept open, or anything else):** Bytes after the declared length stay on a live connection, where they can be parsed as the next request.
+- **Fail (no response, connection left open):** The body is complete under both framings, so waiting is not a way of reading it. With the earlier `Content-Length: 5` + `hello` body, a server that framed by chunked waited for a chunk-size line and passed for it.
 
 ### Smuggling Attack Scenarios
 

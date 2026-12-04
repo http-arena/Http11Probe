@@ -447,18 +447,17 @@ public static class SmugglingSuite
             Category = TestCategory.Smuggling,
             RfcReference = "RFC 9112 §6.1",
             PayloadFactory = ctx => MakeRequest(
-                $"POST / HTTP/1.0\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked\r\nContent-Length: 5\r\n\r\nhello"),
+                $"POST / HTTP/1.0\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked\r\nContent-Length: 23\r\n\r\nD\r\nhello-bananas\r\n0\r\n\r\n"),
             BehavioralAnalyzer = AnalyzeTeWithClFallback,
             Expected = new ExpectedBehavior
             {
                 Description = "400 or close (pass), 2xx + close (warn)",
                 CustomValidator = (response, state) =>
                 {
-                    // No response is scored as before: close and timeout both pass.
+                    // The body is complete under both framings (23 octets, or one chunk then the last chunk),
+                    // so waiting is not a reading of either; only closing counts as a rejection.
                     if (response is null)
-                        return state is ConnectionState.ClosedByServer or ConnectionState.TimedOut
-                            ? TestVerdict.Pass
-                            : TestVerdict.Fail;
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
                     if (response.StatusCode == 400)
                         return TestVerdict.Pass;
                     // RFC 9112 §6.1: treat the framing as faulty "and close the connection after

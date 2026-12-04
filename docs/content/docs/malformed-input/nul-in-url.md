@@ -8,7 +8,8 @@ weight: 7
 |---|---|
 | **Test ID** | `MAL-NUL-IN-URL` |
 | **Category** | Malformed Input |
-| **Expected** | `400` or close; `301` = Pass; `2xx` = Warn |
+| **Requirement** | SHOULD reject (RFC 9112 §3.2); no MUST applies |
+| **Expected** | `400` or close; `505` = Warn; `301` = Pass; `2xx` = Warn |
 
 ## What it sends
 
@@ -77,6 +78,14 @@ sub-delims     = "!" / "$" / "&" / "'" / "(" / ")"
 4. **C-string truncation is the primary exploit vector.** In C and C++, strings are NUL-terminated. A NUL byte at position 1 in `/\x00test` would cause `strlen()` to return 1, making the path appear as just `/`. This can bypass path-based access controls, allow directory listing where only specific files should be served, or truncate filenames to access unintended resources.
 
 5. **No robustness exception applies.** The only robustness exception in RFC 9112 Section 2.2 is ignoring empty CRLF lines before the request-line. NUL bytes receive no such exception.
+
+### Other rejection codes
+
+A server that answers `505 (HTTP Version Not Supported)` has rejected the request too, just with a different code from the `400` that RFC 9112 asks for: "Recipients of an invalid request-line SHOULD respond with either a 400 (Bad Request) error or a 301 (Moved Permanently) redirect with the request-target properly encoded." A `505` scores **Warn**, not Fail.
+
+### Requirement level
+
+The request-line here does not match the RFC 9112 grammar, which makes it an invalid request-line. RFC 9112 §3.2 asks for a 400 at SHOULD level: "Recipients of an invalid request-line SHOULD respond with either a 400 (Bad Request) error or a 301 (Moved Permanently) redirect with the request-target properly encoded." No rule raises that to a MUST, and RFC 9110 §2.4 lets a recipient recover from an invalid construct unless noted otherwise. The test is labelled SHOULD; its verdicts are unchanged.
 
 ## Sources
 

@@ -26,9 +26,9 @@ Accept: application/x-nonsense\r\n
 
 ## What the RFC says
 
-> "A request without any Accept header field implies that the user agent will accept any media type in response." — RFC 9110 §12.5.1
+> "For each of the content negotiation fields, a request that does not contain the field implies that the sender has no preference on that dimension of negotiation." — RFC 9110 §12.4.1
 
-> "If the header field is present in a request and none of the available representations for the response have a media type that is listed as acceptable, the origin server can either honor the header field by sending a 406 (Not Acceptable) response or disregard the header field by treating the response as if it is not subject to content negotiation for that request." — RFC 9110 §12.5.1
+> "If a content negotiation header field is present in a request and none of the available representations for the response can be considered acceptable according to it, the origin server can either honor the header field by sending a 406 (Not Acceptable) response or disregard the header field by treating the response as if it is not subject to content negotiation for that request header field." — RFC 9110 §12.4.1
 
 ## Why it matters
 

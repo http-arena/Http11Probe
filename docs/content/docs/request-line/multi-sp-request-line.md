@@ -10,7 +10,7 @@ weight: 1
 | **Category** | Compliance |
 | **RFC** | [RFC 9112 §3](https://www.rfc-editor.org/rfc/rfc9112#section-3) |
 | **Requirement** | SHOULD reject, MAY parse leniently |
-| **Expected** | `400` or `2xx` |
+| **Expected** | `400` or `2xx`; `505` = Warn |
 
 ## What it sends
 
@@ -84,6 +84,10 @@ But the specification warns about the consequences of leniency:
 ### Scoring Justification
 
 This test is **scored with two valid outcomes**. The SHOULD/MAY duality means that `400` (strict rejection) = **Pass** and `2xx` (lenient parsing per the explicit MAY) = **Warn**. Neither outcome is a failure, because the RFC explicitly permits both behaviors. A server that returns an unexpected status (e.g., `500`) would be a concern.
+
+### Other rejection codes
+
+A server that answers `505 (HTTP Version Not Supported)` has rejected the request too, just with a different code from the `400` that RFC 9112 asks for: "Recipients of an invalid request-line SHOULD respond with either a 400 (Bad Request) error or a 301 (Moved Permanently) redirect with the request-target properly encoded." A `505` scores **Warn**, not Fail.
 
 ## Sources
 

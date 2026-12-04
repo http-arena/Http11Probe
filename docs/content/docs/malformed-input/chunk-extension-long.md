@@ -8,7 +8,7 @@ weight: 18
 |---|---|
 | **Test ID** | `MAL-CHUNK-EXT-64K` |
 | **Category** | Malformed Input |
-| **Expected** | `400`/`431` = Pass, `2xx` = Warn, close = Pass |
+| **Expected** | `400`/`413`/`431` = Pass, `2xx` = Warn, close = Pass |
 
 ## What it sends
 

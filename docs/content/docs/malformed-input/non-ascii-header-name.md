@@ -8,6 +8,7 @@ weight: 9
 |---|---|
 | **Test ID** | `MAL-NON-ASCII-HEADER-NAME` |
 | **Category** | Malformed Input |
+| **Requirement** | SHOULD reject (RFC 9112 §2.2); no MUST applies |
 | **Expected** | `400` or close; `2xx` = Warn |
 
 ## What it sends
@@ -74,6 +75,10 @@ tchar       = "!" / "#" / "$" / "%" / "&" / "'" / "*"
 4. **The SHOULD-level rejection applies.** RFC 9112 Section 2.2 instructs servers to respond with 400 and close the connection when receiving octets that do not match the HTTP-message grammar. This is a direct, unambiguous application of that rule.
 
 5. **No autocorrection is appropriate.** RFC 9112 Section 3 states that "A recipient SHOULD NOT attempt to autocorrect and then process the request without a redirect, since the invalid request-line might be deliberately crafted to bypass security filters." The same principle extends to header field parsing -- silently accepting non-ASCII header names could enable filter bypasses.
+
+### Requirement level
+
+The field line does not match the RFC 9112 grammar. RFC 9112 §2.2 covers that at SHOULD level: "When a server listening only for HTTP request messages, or processing what appears from the start-line to be an HTTP request message, receives a sequence of octets that does not match the HTTP-message grammar aside from the robustness exceptions listed above, the server SHOULD respond with a 400 (Bad Request) response and close the connection." No rule raises that to a MUST, and RFC 9110 §2.4 lets a recipient recover from an invalid construct unless noted otherwise. The test is labelled SHOULD; its verdicts are unchanged.
 
 ## Sources
 

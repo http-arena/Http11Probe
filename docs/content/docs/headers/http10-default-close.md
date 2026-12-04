@@ -10,7 +10,7 @@ weight: 7
 | **Category** | Compliance |
 | **RFC** | [RFC 9112 §9.3](https://www.rfc-editor.org/rfc/rfc9112#section-9.3) |
 | **Requirement** | SHOULD |
-| **Expected** | `2xx` + connection closed |
+| **Expected** | `2xx` + connection closed; `400`, `426` or `505` with close = Warn |
 
 ## What it sends
 
@@ -75,6 +75,10 @@ An HTTP/1.0 request uses `HTTP/1.0` as the version token. The persistence behavi
 ### Scoring Justification
 
 **Scored (SHOULD).** The persistence rules in Section 9.3 describe expected behavior without explicit MUST language for the HTTP/1.0 fallback case. Pass is recorded when the server responds with 2xx and closes the connection. Warn is recorded when the server responds with 2xx but keeps the connection open, as this is a minor violation of the expected default behavior rather than a hard protocol error.
+
+### Servers that refuse HTTP/1.0
+
+Some servers refuse HTTP/1.0 requests outright and close the connection (`400`, `426 (Upgrade Required)` or `505`). No rule requires a server to serve HTTP/1.0, and once the server has closed there is no persistence left to check, so that scores **Warn** rather than Fail. See [#112](https://github.com/MDA2AV/Http11Probe/issues/112).
 
 ## Sources
 

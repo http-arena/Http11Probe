@@ -9,7 +9,7 @@ weight: 3
 | **Test ID** | `RFC9112-5-EMPTY-HEADER-NAME` |
 | **Category** | Compliance |
 | **RFC** | [RFC 9112 Section 5](https://www.rfc-editor.org/rfc/rfc9112#section-5) |
-| **Requirement** | Implicit MUST (grammar violation) |
+| **Requirement** | SHOULD reject (RFC 9112 §2.2); no MUST applies |
 | **Expected** | `400` or close; `2xx` = Warn |
 
 ## What it sends
@@ -81,7 +81,11 @@ The critical production is `token = 1*tchar`. The `1*` operator requires at leas
 
 ### Scoring Justification
 
-**Scored (implicit MUST, grammar violation).** The requirement is implicit rather than explicit: the ABNF grammar makes it impossible for a conformant parser to accept an empty field name. Both 400 and connection close are acceptable outcomes because the RFC does not prescribe a specific status code for generic grammar violations. The `AllowConnectionClose` flag is set because closing the connection is a reasonable response to an unparseable message.
+**Scored (SHOULD).** The requirement is implicit rather than explicit: the ABNF grammar makes it impossible for a conformant parser to accept an empty field name. Both 400 and connection close are acceptable outcomes because the RFC does not prescribe a specific status code for generic grammar violations. The `AllowConnectionClose` flag is set because closing the connection is a reasonable response to an unparseable message.
+
+### Requirement level
+
+The field line does not match the RFC 9112 grammar. RFC 9112 §2.2 covers that at SHOULD level: "When a server listening only for HTTP request messages, or processing what appears from the start-line to be an HTTP request message, receives a sequence of octets that does not match the HTTP-message grammar aside from the robustness exceptions listed above, the server SHOULD respond with a 400 (Bad Request) response and close the connection." No rule raises that to a MUST, and RFC 9110 §2.4 lets a recipient recover from an invalid construct unless noted otherwise. The test is labelled SHOULD; its verdicts are unchanged.
 
 ## Sources
 

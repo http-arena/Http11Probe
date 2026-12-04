@@ -42,8 +42,12 @@ core.register_service("cookie", "http", function(applet)
 end)
 
 core.register_service("echo_body", "http", function(applet)
-    local body = applet:receive()
-    if body == nil then body = "" end
+    -- A request with neither Content-Length nor Transfer-Encoding has no body (RFC 9112 §6.3), so do not wait for
+    -- one: on a request that also asks for an Upgrade, HAProxy keeps the stream open and receive() would block.
+    local body = ""
+    if applet.headers["content-length"] or applet.headers["transfer-encoding"] then
+        body = applet:receive() or ""
+    end
     applet:set_status(200)
     applet:add_header("Content-Type", "text/plain")
     applet:add_header("Content-Length", tostring(#body))

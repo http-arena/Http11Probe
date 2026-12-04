@@ -13,18 +13,16 @@
 
     handle /echo {
         root * /srv
-        templates {
-            mime text/plain
-        }
+        method GET
+        templates
         rewrite * /echo.html
         file_server
     }
 
     handle /cookie {
         root * /srv
-        templates {
-            mime text/plain
-        }
+        method GET
+        templates
         rewrite * /cookie.html
         file_server
     }

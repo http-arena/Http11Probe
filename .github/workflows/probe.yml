@@ -101,7 +101,7 @@ jobs:
           docker build -t "$tag" -f "src/Servers/$dir/Dockerfile" .
 
           # Run
-          docker run -d --name probe-target --network host "$tag"
+          docker run -d --name probe-target --network host --restart on-failure "$tag"
 
           # Wait
           for i in $(seq 1 30); do

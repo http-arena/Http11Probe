@@ -9,8 +9,8 @@ weight: 2
 | **Test ID** | `RFC9112-5.1-OBS-FOLD` |
 | **Category** | Compliance |
 | **RFC** | [RFC 9112 Section 5.2](https://www.rfc-editor.org/rfc/rfc9112#section-5.2) |
-| **Requirement** | MUST |
-| **Expected** | `400` |
+| **Requirement** | MUST reject with 400, or replace each obs-fold with SP |
+| **Expected** | `400` = Pass, `2xx` = Warn |
 
 ## What it sends
 
@@ -72,7 +72,11 @@ The `obs-fold` production allows a field value to span multiple lines by followi
 
 ### Scoring Justification
 
-**Scored (MUST).** Although the RFC provides two compliant alternatives (reject with 400 or replace with SP), Http11Probe can only observe the rejection path from the outside. A 400 response demonstrates the server recognized and rejected the deprecated syntax. A 2xx response is ambiguous -- it could mean the server correctly normalized the obs-fold, or it could mean the server blindly accepted malformed input. Since the probe cannot distinguish these cases, 400 is scored as Pass.
+**Scored (MUST).** The RFC gives two compliant options: reject with `400`, or replace each obs-fold with SP and carry on. A status code can show the first but not the second, so:
+
+- **Pass:** `400`. The server rejected the deprecated syntax.
+- **Warn:** `2xx`. The server accepted the request, which is compliant if it unfolded the value. [`OBS-FOLD-ECHO`](/docs/headers/obs-fold-echo.html) sends the folded header to `/echo` to check that it did.
+- **Fail:** any other status, or no response. Rejecting by closing the connection is not the `400` the RFC asks for.
 
 ## Sources
 

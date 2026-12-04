@@ -2,8 +2,11 @@ core.register_service("echo", "http", function(applet)
     local body = ""
     local hdrs = applet.headers
     for name, values in pairs(hdrs) do
-        for _, v in ipairs(values) do
-            body = body .. name .. ": " .. v .. "\n"
+        -- HAProxy indexes each header's values from 0, so ipairs (which starts at 1) skips the first one.
+        local i = 0
+        while values[i] ~= nil do
+            body = body .. name .. ": " .. values[i] .. "\n"
+            i = i + 1
         end
     end
     applet:set_status(200)
@@ -17,7 +20,11 @@ core.register_service("cookie", "http", function(applet)
     local body = ""
     local hdrs = applet.headers
     if hdrs["cookie"] then
-        for _, raw in ipairs(hdrs["cookie"]) do
+        local values = hdrs["cookie"]
+        local i = 0
+        while values[i] ~= nil do
+            local raw = values[i]
+            i = i + 1
             for pair in raw:gmatch("[^;]+") do
                 local trimmed = pair:match("^%s*(.*)")
                 local eq = trimmed:find("=")

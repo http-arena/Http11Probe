@@ -1,6 +1,6 @@
 ---
 title: "Absolute Form — HTTP/1.1 Compliance"
-description: "GET http://host/ HTTP/1.1 — the absolute-form request-target. Tested against RFC 9112 Section 3.2.2."
+description: "GET http://host/echo HTTP/1.1 — the absolute-form request-target. Tested against RFC 9112 Section 3.2.2."
 weight: 9
 ---
 
@@ -10,17 +10,20 @@ weight: 9
 | **Category** | Compliance |
 | **RFC** | [RFC 9112 Section 3.2.2](https://www.rfc-editor.org/rfc/rfc9112#section-3.2.2) |
 | **Requirement** | MUST accept (server) |
-| **Expected** | `2xx` = Pass; anything else = Fail |
+| **Expected** | `2xx` from `/echo` = Pass; static `2xx` or `3xx` = Warn; `404` or any refusal = Fail |
 
 ## What it sends
 
-`GET http://host/ HTTP/1.1` — the absolute-form request-target.
+`GET http://host/echo HTTP/1.1` — the absolute-form request-target, aimed at the echo endpoint, with a marker header.
 
 ```http
-GET http://localhost:8080/ HTTP/1.1\r\n
+GET http://localhost:8080/echo HTTP/1.1\r\n
 Host: localhost:8080\r\n
+X-Probe-Marker: absform-6b2c\r\n
 \r\n
 ```
+
+The echo copies the request headers into the body, so the marker shows that the server parsed the absolute URI into its path (`/echo`). The test used to aim at `/`, which every catch-all route answers: a server that routed the raw `http://localhost:8080/` as an opaque path still passed. Glyph11's response body in the 2026-11-29 run shows exactly that, `Path: http://localhost:8080/`.
 
 
 ## What the RFC says
@@ -35,8 +38,9 @@ This test used to be unscored, on the grounds that most origin servers reject ab
 
 ## Why it matters
 
-**Pass:** Server accepts with `2xx` (RFC-compliant).
-**Warn:** Server rejects with `400` (common in practice, but non-compliant with MUST accept).
+**Pass:** `2xx` from the echo endpoint: the server accepted the absolute-form and resolved its path.
+**Warn:** `2xx` without the marker (a static or catch-all response, so path resolution cannot be seen), or a `3xx`.
+**Fail:** `404` (the server has `/echo`, so it routed the absolute URI as an opaque path), `400` or any other refusal, a close, or a timeout.
 
 ## Deep Analysis
 
@@ -74,7 +78,7 @@ The `absolute-form` production requires a complete `absolute-URI` as defined in 
 
 ### Scoring Justification
 
-**Scored (MUST).** "A server MUST accept the absolute-form in requests." `2xx` is Pass; a rejection, a close or a timeout is Fail.
+**Scored (MUST).** "A server MUST accept the absolute-form in requests." Accepting means more than answering: "The target URI is the request-target when the request-target is in absolute-form. In that case, a server will parse the URI into its generic components for further evaluation" (RFC 9112 §3.3). A `2xx` from `/echo` is Pass. A static `2xx` is Warn, because acceptance is visible but path resolution is not. A `404`, a rejection, a close or a timeout is Fail.
 
 ### Edge Cases
 

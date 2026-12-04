@@ -480,25 +480,20 @@ public static class ComplianceSuite
         yield return new TestCase
         {
             Id = "COMP-ABSOLUTE-FORM",
-            Description = "Absolute-form request-target — server should accept per RFC",
+            Description = "Absolute-form request-target must be accepted",
             Category = TestCategory.Compliance,
-            RfcLevel = RfcLevel.Should,
-            Scored = false,
             RfcReference = "RFC 9112 §3.2.2",
             PayloadFactory = ctx => MakeRequest($"GET http://{ctx.HostHeader}/ HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                Description = "2xx preferred; 400/close/timeout = warn",
+                Description = "2xx",
                 CustomValidator = (response, state) =>
                 {
+                    // RFC 9112 §3.2.2: "A server MUST accept the absolute-form in requests even though most
+                    // HTTP/1.1 clients will only send the absolute-form to a proxy."
                     if (response is null)
-                        return state is ConnectionState.ClosedByServer or ConnectionState.TimedOut
-                            ? TestVerdict.Warn : TestVerdict.Fail;
-                    if (response.StatusCode is >= 200 and < 300)
-                        return TestVerdict.Pass;
-                    if (response.StatusCode == 400)
-                        return TestVerdict.Warn;
-                    return TestVerdict.Fail;
+                        return TestVerdict.Fail;
+                    return response.StatusCode is >= 200 and < 300 ? TestVerdict.Pass : TestVerdict.Fail;
                 }
             }
         };

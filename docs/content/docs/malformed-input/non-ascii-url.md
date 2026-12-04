@@ -8,6 +8,7 @@ weight: 10
 |---|---|
 | **Test ID** | `MAL-NON-ASCII-URL` |
 | **Category** | Malformed Input |
+| **Requirement** | SHOULD reject (RFC 9112 §3.2); no MUST applies |
 | **Expected** | `400` or close |
 
 ## What it sends
@@ -74,6 +75,10 @@ pct-encoded    = "%" HEXDIG HEXDIG
 4. **The request-line grammar is violated.** Since the `request-target` contains bytes that do not match the `origin-form` production, the entire `request-line` fails to match the grammar defined in RFC 9112 Section 3.
 
 5. **The server must not silently accept.** RFC 9112 Section 3 explicitly warns against autocorrection. A server that silently normalizes raw UTF-8 bytes into percent-encoded form and processes the request could be exploited by attackers crafting invalid URIs to bypass security filters in intermediaries.
+
+### Requirement level
+
+The request-line here does not match the RFC 9112 grammar, which makes it an invalid request-line. RFC 9112 §3.2 asks for a 400 at SHOULD level: "Recipients of an invalid request-line SHOULD respond with either a 400 (Bad Request) error or a 301 (Moved Permanently) redirect with the request-target properly encoded." No rule raises that to a MUST, and RFC 9110 §2.4 lets a recipient recover from an invalid construct unless noted otherwise. The test is labelled SHOULD; its verdicts are unchanged.
 
 ## Sources
 

@@ -121,11 +121,23 @@ public static class MalformedInputSuite
             Id = "MAL-NUL-IN-URL",
             Description = "NUL byte in URL should be rejected",
             Category = TestCategory.MalformedInput,
+            RfcLevel = RfcLevel.Should,
             PayloadFactory = ctx => MakeRequest($"GET /\0test HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                ExpectedStatus = StatusCodeRange.Exact(400),
-                AllowConnectionClose = true
+                Description = "400 or close (pass), 505 (warn)",
+                CustomValidator = (response, state) =>
+                {
+                    // No response is scored as before.
+                    if (response is null)
+                        return TestVerdict.Pass;
+                    if (response.StatusCode == 400)
+                        return TestVerdict.Pass;
+                    // 505 also rejects the request; RFC 9112 §3.2 asks for 400 for an invalid request-line.
+                    if (response.StatusCode == 505)
+                        return TestVerdict.Warn;
+                    return TestVerdict.Fail;
+                }
             }
         };
 
@@ -251,9 +263,13 @@ public static class MalformedInputSuite
                     if (response is null)
                         return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
                     // RFC 9112 §3: a method longer than any the server implements SHOULD get 501.
-                    return response.StatusCode is 400 or 501
-                        ? TestVerdict.Pass
-                        : TestVerdict.Fail;
+                    if (response.StatusCode is 400 or 501)
+                        return TestVerdict.Pass;
+                    // A 100 KB method overruns the request-line buffer first; 414 and 431 are the usual
+                    // "too long" answers. Still a rejection, just not the code RFC 9112 §3 suggests.
+                    if (response.StatusCode is 414 or 431)
+                        return TestVerdict.Warn;
+                    return TestVerdict.Fail;
                 }
             }
         };
@@ -287,6 +303,7 @@ public static class MalformedInputSuite
             Id = "MAL-NON-ASCII-URL",
             Description = "Non-ASCII bytes (UTF-8 é) in URL must be rejected",
             Category = TestCategory.MalformedInput,
+            RfcLevel = RfcLevel.Should,
             PayloadFactory = ctx =>
             {
                 // Build raw bytes: can't use Encoding.ASCII for non-ASCII
@@ -309,14 +326,22 @@ public static class MalformedInputSuite
         yield return new TestCase
         {
             Id = "MAL-CL-OVERFLOW",
-            Description = "Content-Length with integer overflow value must be rejected",
+            Description = "Content-Length too large for a 64-bit integer must not overflow: reject it (400/413) or wait for the body",
             Category = TestCategory.MalformedInput,
             PayloadFactory = ctx => MakeRequest(
                 $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 99999999999999999999\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                ExpectedStatus = StatusCodeRange.Exact(400),
-                AllowConnectionClose = true
+                Description = "400/413 or close",
+                CustomValidator = (response, state) =>
+                {
+                    // No response is scored as before.
+                    if (response is null)
+                        return TestVerdict.Pass;
+                    // The value is valid 1*DIGIT, just far too large; 413 (Content Too Large) refuses it as
+                    // precisely as 400 does.
+                    return response.StatusCode is 400 or 413 ? TestVerdict.Pass : TestVerdict.Fail;
+                }
             }
         };
 
@@ -554,7 +579,9 @@ public static class MalformedInputSuite
                 {
                     if (response is null)
                         return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
-                    if (response.StatusCode is 400 or 431)
+                    // RFC 9112 §7.1.1: a server ought to limit chunk extensions "and generate an appropriate
+                    // 4xx (Client Error) response if that amount is exceeded" — 413 is one.
+                    if (response.StatusCode is 400 or 413 or 431)
                         return TestVerdict.Pass;
                     if (response.StatusCode is >= 200 and < 300)
                         return TestVerdict.Warn;

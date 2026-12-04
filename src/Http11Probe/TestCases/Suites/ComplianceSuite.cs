@@ -37,6 +37,9 @@ public static class ComplianceSuite
                     if (response is null)
                         return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
                     if (response.StatusCode == 400) return TestVerdict.Pass;
+                    // 505 also rejects the request; RFC 9112 §3.2 asks for 400 for an invalid request-line.
+                    if (response.StatusCode == 505)
+                        return TestVerdict.Warn;
                     if (response.StatusCode is >= 200 and < 300) return TestVerdict.Warn;
                     return TestVerdict.Fail;
                 }
@@ -121,6 +124,9 @@ public static class ComplianceSuite
                             ? TestVerdict.Warn : TestVerdict.Fail;
                     if (response.StatusCode == 400)
                         return TestVerdict.Pass;
+                    // 505 also rejects the request; RFC 9112 §3.2 asks for 400 for an invalid request-line.
+                    if (response.StatusCode == 505)
+                        return TestVerdict.Warn;
                     // RFC 9112 §3: recipients MAY parse on whitespace-delimited boundaries
                     if (response.StatusCode is >= 200 and < 300)
                         return TestVerdict.Warn;
@@ -196,6 +202,9 @@ public static class ComplianceSuite
                             ? TestVerdict.Warn : TestVerdict.Fail;
                     if (response.StatusCode == 400)
                         return TestVerdict.Pass;
+                    // 505 also rejects the request; RFC 9112 §3.2 asks for 400 for an invalid request-line.
+                    if (response.StatusCode == 505)
+                        return TestVerdict.Warn;
                     return TestVerdict.Fail;
                 }
             }
@@ -206,6 +215,7 @@ public static class ComplianceSuite
             Id = "RFC9112-3-MISSING-TARGET",
             Description = "Request line with no target (space but no path) must be rejected",
             Category = TestCategory.Compliance,
+            RfcLevel = RfcLevel.Should,
             RfcReference = "RFC 9112 §3",
             PayloadFactory = ctx => MakeRequest($"GET HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n\r\n"),
             Expected = new ExpectedBehavior
@@ -218,6 +228,9 @@ public static class ComplianceSuite
                             ? TestVerdict.Warn : TestVerdict.Fail;
                     if (response.StatusCode == 400)
                         return TestVerdict.Pass;
+                    // 505 also rejects the request; RFC 9112 §3.2 asks for 400 for an invalid request-line.
+                    if (response.StatusCode == 505)
+                        return TestVerdict.Warn;
                     return TestVerdict.Fail;
                 }
             }
@@ -264,9 +277,10 @@ public static class ComplianceSuite
                 Description = "400/close/timeout",
                 CustomValidator = (response, state) =>
                 {
-                    // If server sent a response, only 400 is acceptable
+                    // 505 (HTTP Version Not Supported) is the code RFC 9110 §15.6.6 defines for refusing
+                    // a major version, here HTTP/0.9; 400 is the invalid-request-line answer.
                     if (response is not null)
-                        return response.StatusCode == 400 ? TestVerdict.Pass : TestVerdict.Fail;
+                        return response.StatusCode is 400 or 505 ? TestVerdict.Pass : TestVerdict.Fail;
                     // No response: close or timeout means server correctly rejected
                     if (state is ConnectionState.TimedOut or ConnectionState.ClosedByServer)
                         return TestVerdict.Pass;
@@ -599,8 +613,20 @@ public static class ComplianceSuite
                 $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                ExpectedStatus = StatusCodeRange.Range2xx,
-                AllowConnectionClose = true
+                Description = "2xx or close (pass), 411 (warn)",
+                CustomValidator = (response, state) =>
+                {
+                    // No response is scored as before.
+                    if (response is null)
+                        return TestVerdict.Pass;
+                    if (response.StatusCode is >= 200 and < 300)
+                        return TestVerdict.Pass;
+                    // RFC 9110 §15.5.12: 411 means the server "refuses to accept the request without a
+                    // defined Content-Length". Strict, but a defined way to refuse.
+                    if (response.StatusCode == 411)
+                        return TestVerdict.Warn;
+                    return TestVerdict.Fail;
+                }
             }
         };
 
@@ -714,14 +740,23 @@ public static class ComplianceSuite
                 "CONNECT example.com:443 HTTP/1.1\r\nHost: example.com:443\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                Description = "400/405/501 or close",
+                Description = "refusal or close (pass), 2xx without CL/TE (warn), 2xx with CL/TE (fail)",
                 CustomValidator = (response, state) =>
                 {
                     if (response is null)
                         return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
-                    return response.StatusCode is 400 or 405 or 501
-                        ? TestVerdict.Pass
-                        : TestVerdict.Fail;
+                    // Any refusal is fine; RFC 9110 §9.3.6 names no status code for an origin server
+                    // that does not implement CONNECT.
+                    if (response.StatusCode is 400 or 404 or 405 or 501)
+                        return TestVerdict.Pass;
+                    // "An origin server MAY accept a CONNECT request", but "A server MUST NOT send any
+                    // Transfer-Encoding or Content-Length header fields in a 2xx (Successful) response to
+                    // CONNECT" (RFC 9110 §9.3.6): a 2xx is a tunnel, not a framed response.
+                    if (response.StatusCode is >= 200 and < 300)
+                        return response.Headers.ContainsKey("Content-Length") || response.Headers.ContainsKey("Transfer-Encoding")
+                            ? TestVerdict.Fail
+                            : TestVerdict.Warn;
+                    return TestVerdict.Fail;
                 }
             }
         };
@@ -916,6 +951,10 @@ public static class ComplianceSuite
                             ? TestVerdict.Warn : TestVerdict.Fail;
                     if (response.StatusCode == 400)
                         return TestVerdict.Pass;
+                    // 505 or 501 (the tab made the method unrecognizable) also rejects the request;
+                    // RFC 9112 §3.2 asks for 400 for an invalid request-line.
+                    if (response.StatusCode is 505 or 501)
+                        return TestVerdict.Warn;
                     if (response.StatusCode is >= 200 and < 300)
                         return TestVerdict.Warn;
                     return TestVerdict.Fail;
@@ -928,6 +967,7 @@ public static class ComplianceSuite
             Id = "COMP-VERSION-MISSING-MINOR",
             Description = "HTTP/1 with no minor version digit is invalid",
             Category = TestCategory.Compliance,
+            RfcLevel = RfcLevel.Should,
             RfcReference = "RFC 9112 §2.3",
             PayloadFactory = ctx => MakeRequest($"GET / HTTP/1\r\nHost: {ctx.HostHeader}\r\n\r\n"),
             Expected = new ExpectedBehavior
@@ -940,6 +980,9 @@ public static class ComplianceSuite
                             ? TestVerdict.Warn : TestVerdict.Fail;
                     if (response.StatusCode == 400)
                         return TestVerdict.Pass;
+                    // 505 also rejects the request; RFC 9112 §3.2 asks for 400 for an invalid request-line.
+                    if (response.StatusCode == 505)
+                        return TestVerdict.Warn;
                     return TestVerdict.Fail;
                 }
             }
@@ -950,6 +993,7 @@ public static class ComplianceSuite
             Id = "COMP-VERSION-LEADING-ZEROS",
             Description = "HTTP/01.01 — leading zeros in version digits are invalid",
             Category = TestCategory.Compliance,
+            RfcLevel = RfcLevel.Should,
             RfcReference = "RFC 9112 §2.3",
             PayloadFactory = ctx => MakeRequest($"GET / HTTP/01.01\r\nHost: {ctx.HostHeader}\r\n\r\n"),
             Expected = new ExpectedBehavior
@@ -962,6 +1006,9 @@ public static class ComplianceSuite
                             ? TestVerdict.Warn : TestVerdict.Fail;
                     if (response.StatusCode == 400)
                         return TestVerdict.Pass;
+                    // 505 also rejects the request; RFC 9112 §3.2 asks for 400 for an invalid request-line.
+                    if (response.StatusCode == 505)
+                        return TestVerdict.Warn;
                     return TestVerdict.Fail;
                 }
             }
@@ -972,6 +1019,7 @@ public static class ComplianceSuite
             Id = "COMP-VERSION-WHITESPACE",
             Description = "HTTP/ 1.1 — whitespace inside version token is invalid",
             Category = TestCategory.Compliance,
+            RfcLevel = RfcLevel.Should,
             RfcReference = "RFC 9112 §2.3",
             PayloadFactory = ctx => MakeRequest($"GET / HTTP/ 1.1\r\nHost: {ctx.HostHeader}\r\n\r\n"),
             Expected = new ExpectedBehavior
@@ -984,6 +1032,9 @@ public static class ComplianceSuite
                             ? TestVerdict.Warn : TestVerdict.Fail;
                     if (response.StatusCode == 400)
                         return TestVerdict.Pass;
+                    // 505 also rejects the request; RFC 9112 §3.2 asks for 400 for an invalid request-line.
+                    if (response.StatusCode == 505)
+                        return TestVerdict.Warn;
                     return TestVerdict.Fail;
                 }
             }
@@ -1029,6 +1080,10 @@ public static class ComplianceSuite
                         return TestVerdict.Fail;
                     if (response.StatusCode is >= 200 and < 300)
                         return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Warn;
+                    // The server refuses HTTP/1.0 altogether and closes: no rule requires serving
+                    // HTTP/1.0, and there is no persistence left to check.
+                    if (response.StatusCode is 400 or 426 or 505 && state == ConnectionState.ClosedByServer)
+                        return TestVerdict.Warn;
                     return TestVerdict.Fail;
                 }
             }
@@ -1361,6 +1416,7 @@ public static class ComplianceSuite
             Id = "COMP-VERSION-CASE",
             Description = "HTTP version is case-sensitive — lowercase 'http' must be rejected",
             Category = TestCategory.Compliance,
+            RfcLevel = RfcLevel.Should,
             RfcReference = "RFC 9112 §2.3",
             PayloadFactory = ctx => MakeRequest(
                 $"GET / http/1.1\r\nHost: {ctx.HostHeader}\r\n\r\n"),
@@ -1374,6 +1430,9 @@ public static class ComplianceSuite
                             ? TestVerdict.Warn : TestVerdict.Fail;
                     if (response.StatusCode == 400)
                         return TestVerdict.Pass;
+                    // 505 also rejects the request; RFC 9112 §3.2 asks for 400 for an invalid request-line.
+                    if (response.StatusCode == 505)
+                        return TestVerdict.Warn;
                     return TestVerdict.Fail;
                 }
             }
@@ -1413,6 +1472,7 @@ public static class ComplianceSuite
             Id = "COMP-SPACE-IN-TARGET",
             Description = "Whitespace inside request-target is invalid",
             Category = TestCategory.Compliance,
+            RfcLevel = RfcLevel.Should,
             RfcReference = "RFC 9112 §3.2",
             PayloadFactory = ctx => MakeRequest(
                 $"GET /pa th HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n\r\n"),
@@ -1426,6 +1486,9 @@ public static class ComplianceSuite
                             ? TestVerdict.Warn : TestVerdict.Fail;
                     if (response.StatusCode == 400)
                         return TestVerdict.Pass;
+                    // 505 also rejects the request; RFC 9112 §3.2 asks for 400 for an invalid request-line.
+                    if (response.StatusCode == 505)
+                        return TestVerdict.Warn;
                     return TestVerdict.Fail;
                 }
             }

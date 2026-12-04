@@ -10,7 +10,7 @@ weight: 14
 | **Category** | Compliance |
 | **RFC** | [RFC 9112 §3](https://www.rfc-editor.org/rfc/rfc9112#section-3) |
 | **Requirement** | SHOULD reject, MAY accept |
-| **Expected** | `400` or `2xx` |
+| **Expected** | `400` or `2xx`; `505` or `501` = Warn |
 
 ## What it sends
 
@@ -84,6 +84,10 @@ The security warning applies equally to tab-based parsing differentials:
 ### Scoring Justification
 
 This test is **scored with two valid outcomes**, mirroring the SHOULD/MAY pattern. `400` (strict rejection) = **Pass**, `2xx` (lenient acceptance per the explicit MAY listing of HTAB) = **Warn**. The MAY clause prevents treating lenient acceptance as a failure.
+
+### Other rejection codes
+
+A server that answers `505`, or `501 (Not Implemented)` because the tab made the method unrecognizable, has rejected the request too, just with a different code from the `400` that RFC 9112 asks for: "Recipients of an invalid request-line SHOULD respond with either a 400 (Bad Request) error or a 301 (Moved Permanently) redirect with the request-target properly encoded." Both score **Warn**, not Fail.
 
 ## Sources
 

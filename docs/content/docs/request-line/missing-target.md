@@ -10,7 +10,7 @@ weight: 2
 | **Category** | Compliance |
 | **RFC** | [RFC 9112 Section 3](https://www.rfc-editor.org/rfc/rfc9112#section-3) |
 | **Requirement** | MUST (grammar violation) |
-| **Expected** | `400` or close |
+| **Expected** | `400` or close; `505` = Warn |
 
 ## What it sends
 
@@ -75,6 +75,10 @@ The security rationale for strict rejection is also stated:
 ### Scoring Justification
 
 This test is **scored**. The request-line grammar is a MUST-level requirement (the grammar itself is normative), and a missing component produces an invalid request-line. The RFC's SHOULD recommendation for `400` on invalid request-lines makes rejection the expected behavior. `400` or close = **Pass**, any other response = **Fail**.
+
+### Other rejection codes
+
+A server that answers `505 (HTTP Version Not Supported)` has rejected the request too, just with a different code from the `400` that RFC 9112 asks for: "Recipients of an invalid request-line SHOULD respond with either a 400 (Bad Request) error or a 301 (Moved Permanently) redirect with the request-target properly encoded." A `505` scores **Warn**, not Fail.
 
 ## Sources
 

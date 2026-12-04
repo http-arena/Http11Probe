@@ -8,7 +8,7 @@ weight: 7
 |---|---|
 | **Test ID** | `MAL-NUL-IN-URL` |
 | **Category** | Malformed Input |
-| **Expected** | `400` or close |
+| **Expected** | `400` or close; `505` = Warn |
 
 ## What it sends
 
@@ -77,6 +77,10 @@ sub-delims     = "!" / "$" / "&" / "'" / "(" / ")"
 4. **C-string truncation is the primary exploit vector.** In C and C++, strings are NUL-terminated. A NUL byte at position 1 in `/\x00test` would cause `strlen()` to return 1, making the path appear as just `/`. This can bypass path-based access controls, allow directory listing where only specific files should be served, or truncate filenames to access unintended resources.
 
 5. **No robustness exception applies.** The only robustness exception in RFC 9112 Section 2.2 is ignoring empty CRLF lines before the request-line. NUL bytes receive no such exception.
+
+### Other rejection codes
+
+A server that answers `505 (HTTP Version Not Supported)` has rejected the request too, just with a different code from the `400` that RFC 9112 asks for: "Recipients of an invalid request-line SHOULD respond with either a 400 (Bad Request) error or a 301 (Moved Permanently) redirect with the request-target properly encoded." A `505` scores **Warn**, not Fail.
 
 ## Sources
 

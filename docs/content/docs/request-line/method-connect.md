@@ -10,7 +10,7 @@ weight: 12
 | **Category** | Compliance |
 | **RFC** | [RFC 9110 Section 9.3.6](https://www.rfc-editor.org/rfc/rfc9110#section-9.3.6) |
 | **Requirement** | origin server SHOULD reject |
-| **Expected** | `400`, `405`, `501`, or close |
+| **Expected** | `400`, `405`, `501`, or close; `404` = Pass |
 
 ## What it sends
 
@@ -81,6 +81,10 @@ CONNECT is one of eight standardized HTTP methods. Unlike all other methods, CON
 - **CONNECT to internal networks:** `CONNECT 10.0.0.1:6379 HTTP/1.1` -- if the origin server accepts this, it becomes a gateway to internal Redis instances or other services behind the firewall.
 - **CONNECT with body:** RFC 9110 Section 9.3.6 states that a CONNECT request has no defined body semantics. A server that reads body data from a CONNECT request may misparse the tunnel data.
 - **2xx response:** A `200` response to CONNECT means the server has agreed to establish a tunnel. After sending `200`, the server is expected to blindly forward bytes. This is catastrophic on an origin server.
+
+### Any refusal counts
+
+RFC 9110 §9.3.6 names no status code for an origin server that does not implement CONNECT, so `404 (Not Found)` is as good a refusal as `400`, `405` or `501`. What matters is that the server does not answer `2xx`, which would mean a tunnel was established.
 
 ## Sources
 

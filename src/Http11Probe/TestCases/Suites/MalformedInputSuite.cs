@@ -124,8 +124,19 @@ public static class MalformedInputSuite
             PayloadFactory = ctx => MakeRequest($"GET /\0test HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                ExpectedStatus = StatusCodeRange.Exact(400),
-                AllowConnectionClose = true
+                Description = "400 or close (pass), 505 (warn)",
+                CustomValidator = (response, state) =>
+                {
+                    // No response is scored as before.
+                    if (response is null)
+                        return TestVerdict.Pass;
+                    if (response.StatusCode == 400)
+                        return TestVerdict.Pass;
+                    // 505 also rejects the request; RFC 9112 §3.2 asks for 400 for an invalid request-line.
+                    if (response.StatusCode == 505)
+                        return TestVerdict.Warn;
+                    return TestVerdict.Fail;
+                }
             }
         };
 
@@ -237,9 +248,13 @@ public static class MalformedInputSuite
                     if (response is null)
                         return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
                     // RFC 9112 §3: a method longer than any the server implements SHOULD get 501.
-                    return response.StatusCode is 400 or 501
-                        ? TestVerdict.Pass
-                        : TestVerdict.Fail;
+                    if (response.StatusCode is 400 or 501)
+                        return TestVerdict.Pass;
+                    // A 100 KB method overruns the request-line buffer first; 414 and 431 are the usual
+                    // "too long" answers. Still a rejection, just not the code RFC 9112 §3 suggests.
+                    if (response.StatusCode is 414 or 431)
+                        return TestVerdict.Warn;
+                    return TestVerdict.Fail;
                 }
             }
         };

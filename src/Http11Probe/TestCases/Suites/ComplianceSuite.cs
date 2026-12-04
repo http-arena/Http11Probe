@@ -37,6 +37,9 @@ public static class ComplianceSuite
                     if (response is null)
                         return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
                     if (response.StatusCode == 400) return TestVerdict.Pass;
+                    // 505 also rejects the request; RFC 9112 §3.2 asks for 400 for an invalid request-line.
+                    if (response.StatusCode == 505)
+                        return TestVerdict.Warn;
                     if (response.StatusCode is >= 200 and < 300) return TestVerdict.Warn;
                     return TestVerdict.Fail;
                 }
@@ -109,6 +112,9 @@ public static class ComplianceSuite
                             ? TestVerdict.Warn : TestVerdict.Fail;
                     if (response.StatusCode == 400)
                         return TestVerdict.Pass;
+                    // 505 also rejects the request; RFC 9112 §3.2 asks for 400 for an invalid request-line.
+                    if (response.StatusCode == 505)
+                        return TestVerdict.Warn;
                     // RFC 9112 §3: recipients MAY parse on whitespace-delimited boundaries
                     if (response.StatusCode is >= 200 and < 300)
                         return TestVerdict.Warn;
@@ -184,6 +190,9 @@ public static class ComplianceSuite
                             ? TestVerdict.Warn : TestVerdict.Fail;
                     if (response.StatusCode == 400)
                         return TestVerdict.Pass;
+                    // 505 also rejects the request; RFC 9112 §3.2 asks for 400 for an invalid request-line.
+                    if (response.StatusCode == 505)
+                        return TestVerdict.Warn;
                     return TestVerdict.Fail;
                 }
             }
@@ -206,6 +215,9 @@ public static class ComplianceSuite
                             ? TestVerdict.Warn : TestVerdict.Fail;
                     if (response.StatusCode == 400)
                         return TestVerdict.Pass;
+                    // 505 also rejects the request; RFC 9112 §3.2 asks for 400 for an invalid request-line.
+                    if (response.StatusCode == 505)
+                        return TestVerdict.Warn;
                     return TestVerdict.Fail;
                 }
             }
@@ -252,9 +264,10 @@ public static class ComplianceSuite
                 Description = "400/close/timeout",
                 CustomValidator = (response, state) =>
                 {
-                    // If server sent a response, only 400 is acceptable
+                    // 505 (HTTP Version Not Supported) is the code RFC 9110 §15.6.6 defines for refusing
+                    // a major version, here HTTP/0.9; 400 is the invalid-request-line answer.
                     if (response is not null)
-                        return response.StatusCode == 400 ? TestVerdict.Pass : TestVerdict.Fail;
+                        return response.StatusCode is 400 or 505 ? TestVerdict.Pass : TestVerdict.Fail;
                     // No response: close or timeout means server correctly rejected
                     if (state is ConnectionState.TimedOut or ConnectionState.ClosedByServer)
                         return TestVerdict.Pass;
@@ -571,8 +584,20 @@ public static class ComplianceSuite
                 $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                ExpectedStatus = StatusCodeRange.Range2xx,
-                AllowConnectionClose = true
+                Description = "2xx or close (pass), 411 (warn)",
+                CustomValidator = (response, state) =>
+                {
+                    // No response is scored as before.
+                    if (response is null)
+                        return TestVerdict.Pass;
+                    if (response.StatusCode is >= 200 and < 300)
+                        return TestVerdict.Pass;
+                    // RFC 9110 §15.5.12: 411 means the server "refuses to accept the request without a
+                    // defined Content-Length". Strict, but a defined way to refuse.
+                    if (response.StatusCode == 411)
+                        return TestVerdict.Warn;
+                    return TestVerdict.Fail;
+                }
             }
         };
 
@@ -691,7 +716,9 @@ public static class ComplianceSuite
                 {
                     if (response is null)
                         return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
-                    return response.StatusCode is 400 or 405 or 501
+                    // Any refusal is fine; RFC 9110 §9.3.6 names no status code for an origin server
+                    // that does not implement CONNECT. A 2xx would mean a tunnel was established.
+                    return response.StatusCode is 400 or 404 or 405 or 501
                         ? TestVerdict.Pass
                         : TestVerdict.Fail;
                 }
@@ -843,6 +870,10 @@ public static class ComplianceSuite
                             ? TestVerdict.Warn : TestVerdict.Fail;
                     if (response.StatusCode == 400)
                         return TestVerdict.Pass;
+                    // 505 or 501 (the tab made the method unrecognizable) also rejects the request;
+                    // RFC 9112 §3.2 asks for 400 for an invalid request-line.
+                    if (response.StatusCode is 505 or 501)
+                        return TestVerdict.Warn;
                     if (response.StatusCode is >= 200 and < 300)
                         return TestVerdict.Warn;
                     return TestVerdict.Fail;
@@ -867,6 +898,9 @@ public static class ComplianceSuite
                             ? TestVerdict.Warn : TestVerdict.Fail;
                     if (response.StatusCode == 400)
                         return TestVerdict.Pass;
+                    // 505 also rejects the request; RFC 9112 §3.2 asks for 400 for an invalid request-line.
+                    if (response.StatusCode == 505)
+                        return TestVerdict.Warn;
                     return TestVerdict.Fail;
                 }
             }
@@ -889,6 +923,9 @@ public static class ComplianceSuite
                             ? TestVerdict.Warn : TestVerdict.Fail;
                     if (response.StatusCode == 400)
                         return TestVerdict.Pass;
+                    // 505 also rejects the request; RFC 9112 §3.2 asks for 400 for an invalid request-line.
+                    if (response.StatusCode == 505)
+                        return TestVerdict.Warn;
                     return TestVerdict.Fail;
                 }
             }
@@ -911,6 +948,9 @@ public static class ComplianceSuite
                             ? TestVerdict.Warn : TestVerdict.Fail;
                     if (response.StatusCode == 400)
                         return TestVerdict.Pass;
+                    // 505 also rejects the request; RFC 9112 §3.2 asks for 400 for an invalid request-line.
+                    if (response.StatusCode == 505)
+                        return TestVerdict.Warn;
                     return TestVerdict.Fail;
                 }
             }
@@ -956,6 +996,10 @@ public static class ComplianceSuite
                         return TestVerdict.Fail;
                     if (response.StatusCode is >= 200 and < 300)
                         return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Warn;
+                    // The server refuses HTTP/1.0 altogether and closes: no rule requires serving
+                    // HTTP/1.0, and there is no persistence left to check.
+                    if (response.StatusCode is 400 or 426 or 505 && state == ConnectionState.ClosedByServer)
+                        return TestVerdict.Warn;
                     return TestVerdict.Fail;
                 }
             }
@@ -1301,6 +1345,9 @@ public static class ComplianceSuite
                             ? TestVerdict.Warn : TestVerdict.Fail;
                     if (response.StatusCode == 400)
                         return TestVerdict.Pass;
+                    // 505 also rejects the request; RFC 9112 §3.2 asks for 400 for an invalid request-line.
+                    if (response.StatusCode == 505)
+                        return TestVerdict.Warn;
                     return TestVerdict.Fail;
                 }
             }
@@ -1353,6 +1400,9 @@ public static class ComplianceSuite
                             ? TestVerdict.Warn : TestVerdict.Fail;
                     if (response.StatusCode == 400)
                         return TestVerdict.Pass;
+                    // 505 also rejects the request; RFC 9112 §3.2 asks for 400 for an invalid request-line.
+                    if (response.StatusCode == 505)
+                        return TestVerdict.Warn;
                     return TestVerdict.Fail;
                 }
             }

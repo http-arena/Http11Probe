@@ -10,7 +10,9 @@ RUN mkdir src &&\
     rm -rf src target/release/.fingerprint/trillium-server-*
 
 COPY src/Servers/TrilliumServer/src/ src/
-RUN cargo build --release --locked
+# COPY keeps the sources' original mtimes, which can be older than the dummy build above;
+# touch them so cargo rebuilds instead of shipping the dummy binary.
+RUN find src -name '*.rs' -exec touch {} + && cargo build --release --locked
 
 FROM debian:bookworm-slim
 COPY --from=build /src/target/release/trillium-server /usr/local/bin/

@@ -8,7 +8,7 @@ weight: 5
 |---|---|
 | **Test ID** | `MAL-LONG-METHOD` |
 | **Category** | Malformed Input |
-| **Expected** | `400`/`501` or close |
+| **Expected** | `400`/`501` or close; `414` or `431` = Warn |
 
 ## What it sends
 
@@ -84,6 +84,10 @@ The RFC provides multiple rejection mechanisms: 501 for unrecognized methods, 41
 - **Request-line parsing stall**: The server reads `tchar` bytes looking for the first `SP` delimiter. With 100,000 bytes before the space, the parser spends significant CPU time in the read loop, reducing throughput for legitimate requests.
 - **Log injection and storage exhaustion**: If the server logs the method name (as many access logs do), a 100KB method fills log storage rapidly. At 1,000 requests per second, that is 100MB/s of log data from the method alone.
 - **WAF and IDS evasion**: Security devices that inspect the method field may have their own buffer limits. A 100KB method may cause the security device to truncate or skip inspection, while the backend server processes it differently.
+
+### 414 and 431
+
+A 100 KB method overruns most servers' request-line buffer before the method is even looked at, so they answer with their usual "too long" codes, `414 (URI Too Long)` or `431 (Request Header Fields Too Large)`. That is still a rejection, just not the `501` RFC 9112 §3 suggests or the `400` for an invalid request-line, so it scores **Warn**.
 
 ## Sources
 

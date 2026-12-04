@@ -10,9 +10,9 @@ The request-line is the first line of an HTTP request: `method SP request-target
 
 ## The Rule
 
-> "Recipients of an invalid request-line **SHOULD** respond with either a 400 (Bad Request) error or a 301 (Moved Permanently) redirect with the request-target properly encoded." — RFC 9112 Section 3
+> "Recipients of an invalid request-line **SHOULD** respond with either a 400 (Bad Request) error or a 301 (Moved Permanently) redirect with the request-target properly encoded." — RFC 9112 Section 3.2
 
-Note this is a SHOULD, not a MUST. The RFC recommends 400 but does not mandate it — closing the connection is also acceptable.
+Note this is a SHOULD, not a MUST: the RFC recommends 400 (or a 301 redirect) but does not mandate it. Http11Probe also counts closing the connection as a rejection.
 
 ## Tests
 
@@ -25,10 +25,9 @@ Note this is a SHOULD, not a MUST. The RFC recommends 400 but does not mandate i
   {{< card link="asterisk-with-get" title="ASTERISK-WITH-GET" subtitle="Asterisk-form (*) with non-OPTIONS method." >}}
   {{< card link="options-star" title="OPTIONS-STAR" subtitle="OPTIONS * — valid asterisk-form request." >}}
   {{< card link="unknown-te-501" title="UNKNOWN-TE-501" subtitle="Unknown Transfer-Encoding without CL." >}}
-  {{< card link="method-connect" title="METHOD-CONNECT" subtitle="CONNECT to an origin server must be rejected." >}}
+  {{< card link="method-connect" title="METHOD-CONNECT" subtitle="CONNECT to an origin server. A refusal passes; a 2xx must not carry Content-Length or Transfer-Encoding." >}}
   {{< card link="head-no-body" title="HEAD-NO-BODY" subtitle="HEAD response must not contain a message body." >}}
   {{< card link="unknown-method" title="UNKNOWN-METHOD" subtitle="Unrecognized method should be rejected with 501 or 405." >}}
-  {{< card link="405-allow" title="405-ALLOW" subtitle="405 response must include an Allow header." >}}
   {{< card link="options-allow" title="OPTIONS-ALLOW" subtitle="OPTIONS response should include Allow header." >}}
   {{< card link="absolute-form" title="ABSOLUTE-FORM" subtitle="Absolute-form request-target (http://host/). MUST be accepted." >}}
 {{< /cards >}}

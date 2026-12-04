@@ -10,7 +10,7 @@ weight: 6
 | **Category** | Compliance |
 | **RFC** | [RFC 9112 Section 2.2](https://www.rfc-editor.org/rfc/rfc9112#section-2.2) |
 | **Requirement** | MUST reject or ignore |
-| **Expected** | `400` or close |
+| **Expected** | `400` or close = Pass, `2xx` = Warn |
 
 ## What it sends
 
@@ -75,7 +75,11 @@ The grammar transitions directly from `start-line CRLF` to `*( field-line CRLF )
 
 ### Scoring Justification
 
-**Scored (MUST).** The RFC mandates one of two behaviors at the MUST level: reject or consume. Both 400 (rejection) and connection close are acceptable outcomes. A 2xx response is also acceptable if the server correctly consumed the whitespace-preceded line and processed the remaining headers normally. The `AllowConnectionClose` flag is set because rejection by closing the connection satisfies the "reject the message as invalid" alternative.
+**Scored (MUST).** The RFC allows two behaviors: reject the message, or consume the whitespace-preceded line without processing it.
+
+- **Pass:** `400` or connection close. Closing satisfies "reject the message as invalid", which names no status code.
+- **Warn:** `2xx`. The server consumed the line and processed the rest of the request, the permitted alternative. The line in this test carries no field, so a `2xx` cannot hide a violation; [`WHITESPACE-BEFORE-HEADERS-ECHO`](/docs/headers/whitespace-before-headers-echo.html) sends a line that does, to `/echo`.
+- **Fail:** any other status, or a timeout.
 
 ## Sources
 

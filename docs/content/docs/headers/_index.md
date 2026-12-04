@@ -33,4 +33,11 @@ HTTP header fields follow a strict grammar: `field-name ":" OWS field-value OWS`
   {{< card link="date-header" title="DATE-HEADER" subtitle="Origin server must include Date header in responses." >}}
   {{< card link="no-1xx-http10" title="NO-1XX-HTTP10" subtitle="Server must not send 1xx to HTTP/1.0 client." >}}
   {{< card link="content-type-presence" title="CONTENT-TYPE" subtitle="Response with content should include Content-Type." >}}
+  {{< card link="obs-fold-echo" title="OBS-FOLD-ECHO" subtitle="Obs-fold sent to /echo: MUST be rejected with 400 or unfolded with SP." >}}
+  {{< card link="whitespace-before-headers-echo" title="WHITESPACE-BEFORE-HEADERS-ECHO" subtitle="Whitespace-preceded line sent to /echo: MUST be rejected or ignored, never processed." >}}
+  {{< card link="nul-in-value-echo" title="NUL-IN-VALUE-ECHO" subtitle="NUL in a field value: MUST be rejected or replaced with SP." >}}
+  {{< card link="bare-cr-in-value-echo" title="BARE-CR-IN-VALUE-ECHO" subtitle="Bare CR in a field value: MUST be rejected or replaced with SP." >}}
+  {{< card link="http10-no-chunked-response" title="HTTP10-NO-CHUNKED-RESPONSE" subtitle="No Transfer-Encoding in a response to an HTTP/1.0 request." >}}
+  {{< card link="connection-close-pipelined" title="CONNECTION-CLOSE-PIPELINED" subtitle="No request processed after one carrying Connection: close." >}}
+  {{< card link="expect-100-no-wait" title="EXPECT-100-NO-WAIT" subtitle="Expect: 100-continue answered without waiting for the body." >}}
 {{< /cards >}}

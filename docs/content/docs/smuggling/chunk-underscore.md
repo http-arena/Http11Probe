@@ -9,7 +9,7 @@ weight: 21
 | **Test ID** | `SMUG-CHUNK-UNDERSCORE` |
 | **Category** | Smuggling |
 | **RFC** | [RFC 9112 §7.1](https://www.rfc-editor.org/rfc/rfc9112#section-7.1) |
-| **Requirement** | MUST reject |
+| **Requirement** | No RFC keyword; rejecting is the defensive choice |
 | **Expected** | `400` or close |
 
 ## What it sends
@@ -101,6 +101,10 @@ After `chunk-size`, only a `chunk-ext` (starting with `;`) or `CRLF` is valid. A
 - A parser that reads `1` and then tolerates `_0` as a chunk-ext or ignores it reads only 1 byte of chunk data (`h`), then expects CRLF where `e` is -- causing further cascading misparse.
 
 The underscore-as-digit-separator pattern is particularly insidious because it is valid syntax in Python (`0x1_0`), Rust (`0x1_0`), Java (`0x1_0`), C# (`0x1_0`), Ruby (`0x1_0`), and modern JavaScript (`0x1_0`). Any server that delegates chunk-size parsing to a standard library integer parser in these languages may silently accept `1_0` as 16. This was identified as a risk in HTTP parser security audits, where the recommendation is to use a purpose-built HEXDIG-only parser rather than general-purpose `parseInt()`-style functions.
+
+### Requirement level
+
+RFC 9112 §7.1 defines the chunked grammar, but no rule says what a recipient must do with a chunk that breaks it, and RFC 9110 §2.4 lets a recipient recover from an invalid construct unless noted otherwise. Rejecting is still the defensive choice: a parser that recovers can disagree with another parser about where the chunk ends, which is how chunked request smuggling works. The test is labelled N/A (no RFC keyword), like the other defensive tests; its verdicts are unchanged.
 
 ## Sources
 

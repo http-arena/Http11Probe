@@ -464,14 +464,18 @@ public static class ComplianceSuite
             PayloadFactory = ctx => MakeRequest($"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: gzip\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                Description = "400/501 or close",
+                Description = "400 or close (pass), 501 (warn)",
                 CustomValidator = (response, state) =>
                 {
                     if (response is null)
                         return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
-                    return response.StatusCode is 400 or 501
-                        ? TestVerdict.Pass
-                        : TestVerdict.Fail;
+                    // "Transfer-Encoding: gzip" leaves chunked out of the final position, so RFC 9112 §6.3
+                    // requires 400. 501 (the RFC 9112 §6.1 answer for an unknown coding) still rejects.
+                    if (response.StatusCode == 400)
+                        return TestVerdict.Pass;
+                    if (response.StatusCode == 501)
+                        return TestVerdict.Warn;
+                    return TestVerdict.Fail;
                 }
             }
         };

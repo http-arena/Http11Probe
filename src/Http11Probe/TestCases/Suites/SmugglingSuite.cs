@@ -17,10 +17,10 @@ public static class SmugglingSuite
     private static string? AnalyzeClTeBoth(HttpResponse? r)
     {
         if (r is null || r.StatusCode is < 200 or >= 300) return null;
-        var body = (r.Body ?? "").TrimEnd('\r', '\n');
+        var body = DechunkedBody(r).TrimEnd('\r', '\n');
         if (IsStaticResponse(body)) return StaticNote;
         if (body == "hello-bananas") return "Used TE (decoded chunked body)";
-        if (body.StartsWith("D\r\nhello-bananas", StringComparison.Ordinal)) return "Used CL (read raw chunked framing as body)";
+        if (EchoedRawChunkedBody(r)) return "Used CL (read raw chunked framing as body)";
         if (body.Length == 0) return "Empty body (server consumed no body)";
         return $"Body: {Truncate(body)}";
     }
@@ -40,14 +40,100 @@ public static class SmugglingSuite
 
     private static string? AnalyzeTeWithClFallback(HttpResponse? r)
     {
-        // Tests with TE variant + CL:5 + body "hello"
-        // If server used CL → body is "hello"; if TE recognized → empty (chunked parse of "hello")
+        // Tests with TE variant + CL:5 + body "hello". If the server framed by CL, it echoes "hello".
+        // "hello" is not valid chunked data, so a server that framed by TE either rejects the body or
+        // keeps waiting for a chunk-size line (no response at all).
         if (r is null || r.StatusCode is < 200 or >= 300) return null;
-        var body = (r.Body ?? "").TrimEnd('\r', '\n');
+        var body = DechunkedBody(r).TrimEnd('\r', '\n');
         if (IsStaticResponse(body)) return StaticNote;
         if (body == "hello") return "Used CL (ignored TE variant)";
-        if (body.Length == 0) return "Used TE (treated as chunked)";
+        if (body.Length == 0) return "Empty body";
         return $"Body: {Truncate(body)}";
+    }
+
+    /// <summary>
+    /// Verdicts for the TE+CL tests that send <c>Content-Length: 23</c> and the body
+    /// <c>D\r\nhello-bananas\r\n0\r\n\r\n</c>, which is complete under both framings: chunked decoding
+    /// gives "hello-bananas", reading 23 octets by Content-Length gives the raw chunked bytes. So the echo
+    /// shows which framing the server used, and no compliant server is left waiting.
+    /// <list type="bullet">
+    /// <item>400 or close: rejected the ambiguous request — Pass. 501: <paramref name="on501"/>.</item>
+    /// <item>2xx echoing the raw chunked bytes: framed by Content-Length, ignoring Transfer-Encoding — Fail.</item>
+    /// <item>Other 2xx (chunked framing, or a static body): allowed by RFC 9112 §6.1, but the connection
+    /// MUST close after the response — Warn if it did, Fail if not.</item>
+    /// </list>
+    /// </summary>
+    private static Func<HttpResponse?, ConnectionState, TestVerdict> TeClFramingValidator(TestVerdict on501)
+    {
+        return (response, state) =>
+        {
+            if (response is null)
+                return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
+            if (response.StatusCode == 400)
+                return TestVerdict.Pass;
+            if (response.StatusCode == 501)
+                return on501;
+            if (response.StatusCode is >= 200 and < 300)
+            {
+                if (EchoedRawChunkedBody(response))
+                    return TestVerdict.Fail;
+                return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
+            }
+            return TestVerdict.Fail;
+        };
+    }
+
+    /// <summary>
+    /// RFC 9112 §6.3: when chunked is not the final transfer coding, "the server MUST respond with the 400
+    /// (Bad Request) status code and then close the connection". A 501 — what RFC 9112 §6.1 recommends
+    /// for a transfer coding the server does not understand — still rejects the request: Warn, not Fail.
+    /// No response is scored as before (close or timeout passes).
+    /// </summary>
+    private static TestVerdict ChunkedNotFinalValidator(HttpResponse? response, ConnectionState state)
+    {
+        // Closing is a rejection. Waiting is not: every payload here is complete unless the server applied
+        // chunked framing, which is exactly what a Transfer-Encoding without chunked last forbids.
+        if (response is null)
+            return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
+        if (response.StatusCode == 400)
+            return TestVerdict.Pass;
+        if (response.StatusCode == 501)
+            return TestVerdict.Warn;
+        return TestVerdict.Fail;
+    }
+
+    /// <summary>
+    /// True when the echoed body is the raw chunked bytes "D\r\nhello-bananas\r\n0..." — the request body was
+    /// framed by Content-Length. Line endings are normalized because some echo apps rewrite CRLF as LF.
+    /// </summary>
+    private static bool EchoedRawChunkedBody(HttpResponse r) =>
+        DechunkedBody(r).Replace("\r\n", "\n").StartsWith("D\nhello-bananas", StringComparison.Ordinal);
+
+    /// <summary>The response body, with chunked transfer coding removed when the response uses it.</summary>
+    private static string DechunkedBody(HttpResponse r)
+    {
+        var body = r.Body ?? "";
+        if (!r.Headers.TryGetValue("Transfer-Encoding", out var te)
+            || !te.Contains("chunked", StringComparison.OrdinalIgnoreCase))
+            return body;
+        var sb = new StringBuilder();
+        var pos = 0;
+        while (pos < body.Length)
+        {
+            var lineEnd = body.IndexOf("\r\n", pos, StringComparison.Ordinal);
+            if (lineEnd < 0) return body;
+            var sizeText = body[pos..lineEnd];
+            var semi = sizeText.IndexOf(';');
+            if (semi >= 0) sizeText = sizeText[..semi];
+            if (!int.TryParse(sizeText.Trim(), System.Globalization.NumberStyles.HexNumber, null, out var size))
+                return body;
+            if (size == 0) break;
+            var start = lineEnd + 2;
+            if (start + size > body.Length) return body;
+            sb.Append(body, start, size);
+            pos = start + size + 2;
+        }
+        return sb.ToString();
     }
 
     private static string Truncate(string s) => s.Length > 40 ? s[..40] + "..." : s;
@@ -108,16 +194,23 @@ public static class SmugglingSuite
             BehavioralAnalyzer = AnalyzeClTeBoth,
             Expected = new ExpectedBehavior
             {
-                Description = "400 or 2xx",
+                Description = "400 or close (pass), 2xx framed by TE (warn), framed by CL or body left unread (fail)",
                 CustomValidator = (response, state) =>
                 {
                     if (response is null)
                         return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
                     if (response.StatusCode == 400)
                         return TestVerdict.Pass;
-                    // RFC 9112 §6.3: server MAY process with TE alone
                     if (response.StatusCode is >= 200 and < 300)
+                    {
+                        // RFC 9112 §6.3: "the Transfer-Encoding overrides the Content-Length". Echoing the raw
+                        // chunked bytes means the server framed by Content-Length; an empty echo means it read
+                        // no body at all. Either way the two framings disagree (#80).
+                        if (EchoedRawChunkedBody(response) || DechunkedBody(response).Length == 0)
+                            return TestVerdict.Fail;
+                        // RFC 9112 §6.1: a server MAY process the request by Transfer-Encoding alone.
                         return TestVerdict.Warn;
+                    }
                     return TestVerdict.Fail;
                 }
             }
@@ -194,26 +287,12 @@ public static class SmugglingSuite
             Category = TestCategory.Smuggling,
             RfcReference = "RFC 9112 §6.1",
             PayloadFactory = ctx => MakeRequest(
-                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked \r\nContent-Length: 5\r\n\r\nhello"),
-            BehavioralAnalyzer = AnalyzeTeWithClFallback,
+                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked \r\nContent-Length: 23\r\n\r\nD\r\nhello-bananas\r\n0\r\n\r\n"),
+            BehavioralAnalyzer = AnalyzeClTeBoth,
             Expected = new ExpectedBehavior
             {
-                Description = "400/501 or 2xx+close",
-                CustomValidator = (response, state) =>
-                {
-                    if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
-
-                    if (response.StatusCode is 400 or 501)
-                        return TestVerdict.Pass;
-
-                    // If recipient trims OWS and recognizes chunked, RFC allows processing;
-                    // with CL+TE present, connection should be closed after response.
-                    if (response.StatusCode is >= 200 and < 300)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
-
-                    return TestVerdict.Fail;
-                }
+                Description = "400 or close (pass), 501 (warn), chunked framing + close (warn), CL framing or kept open (fail)",
+                CustomValidator = TeClFramingValidator(TestVerdict.Warn)
             }
         };
 
@@ -339,21 +418,12 @@ public static class SmugglingSuite
             RfcLevel = RfcLevel.Should,
             RfcReference = "RFC 9112 §6.1",
             PayloadFactory = ctx => MakeRequest(
-                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked, chunked\r\nContent-Length: 5\r\n\r\nhello"),
-            BehavioralAnalyzer = AnalyzeTeWithClFallback,
+                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked, chunked\r\nContent-Length: 23\r\n\r\nD\r\nhello-bananas\r\n0\r\n\r\n"),
+            BehavioralAnalyzer = AnalyzeClTeBoth,
             Expected = new ExpectedBehavior
             {
-                Description = "400 or 2xx",
-                CustomValidator = (response, state) =>
-                {
-                    if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
-                    if (response.StatusCode == 400)
-                        return TestVerdict.Pass;
-                    if (response.StatusCode is >= 200 and < 300)
-                        return TestVerdict.Warn;
-                    return TestVerdict.Fail;
-                }
+                Description = "400 or close (pass), 501 (pass), chunked framing + close (warn), CL framing or kept open (fail)",
+                CustomValidator = TeClFramingValidator(TestVerdict.Pass)
             }
         };
 
@@ -390,21 +460,12 @@ public static class SmugglingSuite
             RfcLevel = RfcLevel.Should,
             RfcReference = "RFC 9112 §6.1",
             PayloadFactory = ctx => MakeRequest(
-                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: Chunked\r\nContent-Length: 5\r\n\r\nhello"),
-            BehavioralAnalyzer = AnalyzeTeWithClFallback,
+                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: Chunked\r\nContent-Length: 23\r\n\r\nD\r\nhello-bananas\r\n0\r\n\r\n"),
+            BehavioralAnalyzer = AnalyzeClTeBoth,
             Expected = new ExpectedBehavior
             {
-                Description = "400 or 2xx",
-                CustomValidator = (response, state) =>
-                {
-                    if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
-                    if (response.StatusCode == 400)
-                        return TestVerdict.Pass;
-                    if (response.StatusCode is >= 200 and < 300)
-                        return TestVerdict.Warn;
-                    return TestVerdict.Fail;
-                }
+                Description = "400 or close (pass), 501 (warn), chunked framing + close (warn), CL framing or kept open (fail)",
+                CustomValidator = TeClFramingValidator(TestVerdict.Warn)
             }
         };
 
@@ -435,8 +496,8 @@ public static class SmugglingSuite
                 $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked, gzip\r\n\r\n0\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                ExpectedStatus = StatusCodeRange.Exact(400),
-                AllowConnectionClose = true
+                Description = "400 or close (pass), 501 (warn)",
+                CustomValidator = ChunkedNotFinalValidator
             }
         };
 
@@ -558,8 +619,8 @@ public static class SmugglingSuite
             BehavioralAnalyzer = AnalyzeTeWithClFallback,
             Expected = new ExpectedBehavior
             {
-                ExpectedStatus = StatusCodeRange.Exact(400),
-                AllowConnectionClose = true
+                Description = "400 or close (pass), 501 (warn)",
+                CustomValidator = ChunkedNotFinalValidator
             }
         };
 
@@ -571,22 +632,12 @@ public static class SmugglingSuite
             RfcLevel = RfcLevel.Should,
             RfcReference = "RFC 9110 §5.6.1",
             PayloadFactory = ctx => MakeRequest(
-                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: , chunked\r\nContent-Length: 5\r\n\r\nhello"),
-            BehavioralAnalyzer = AnalyzeTeWithClFallback,
+                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: , chunked\r\nContent-Length: 23\r\n\r\nD\r\nhello-bananas\r\n0\r\n\r\n"),
+            BehavioralAnalyzer = AnalyzeClTeBoth,
             Expected = new ExpectedBehavior
             {
-                Description = "400 or 2xx",
-                CustomValidator = (response, state) =>
-                {
-                    if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
-                    if (response.StatusCode == 400)
-                        return TestVerdict.Pass;
-                    // RFC 9110 §5.6.1: MUST ignore empty list elements — 2xx is compliant
-                    if (response.StatusCode is >= 200 and < 300)
-                        return TestVerdict.Warn;
-                    return TestVerdict.Fail;
-                }
+                Description = "400 or close (pass), 501 (warn), chunked framing + close (warn), CL framing or kept open (fail)",
+                CustomValidator = TeClFramingValidator(TestVerdict.Warn)
             }
         };
 
@@ -601,8 +652,8 @@ public static class SmugglingSuite
             BehavioralAnalyzer = AnalyzeTeWithClFallback,
             Expected = new ExpectedBehavior
             {
-                ExpectedStatus = StatusCodeRange.Exact(400),
-                AllowConnectionClose = true
+                Description = "400 or close (pass), 501 (warn)",
+                CustomValidator = ChunkedNotFinalValidator
             }
         };
 
@@ -722,22 +773,38 @@ public static class SmugglingSuite
             RfcReference = "RFC 9112 §7.1.1",
             PayloadFactory = ctx =>
             {
-                // Chunk line: "5;\n" — bare LF in extension area
-                var request = $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked\r\n\r\n5;\nhello\r\n0\r\n\r\n";
+                // Chunk line "5;x\n": a bare LF inside the chunk extension. The bytes complete the message
+                // under both readings, so nothing waits:
+                //   LF ends the chunk line  -> data "ABCDE", then the last chunk (body "ABCDE");
+                //   LF stays in the extension, the line ends at the next CRLF -> data "0\r\n\r\n",
+                //   then the last chunk (body "0\r\n\r\n").
+                var request = $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked\r\n\r\n" +
+                              "5;x\nABCDE\r\n0\r\n\r\n\r\n0\r\n\r\n";
                 return Encoding.ASCII.GetBytes(request);
             },
             Expected = new ExpectedBehavior
             {
-                Description = "400 or 2xx",
+                Description = "400 or close (pass); LF read as the line end, \"ABCDE\" (warn); LF kept inside the extension, \"0\" (fail)",
                 CustomValidator = (response, state) =>
                 {
                     if (response is null)
                         return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
                     if (response.StatusCode == 400)
                         return TestVerdict.Pass;
-                    // RFC 9112 §2.2: MAY recognize bare LF as line terminator
                     if (response.StatusCode is >= 200 and < 300)
-                        return TestVerdict.Warn;
+                    {
+                        var body = DechunkedBody(response);
+                        // RFC 9112 §2.2: a recipient MAY recognize a single LF as a line terminator.
+                        if (body.StartsWith("ABCDE", StringComparison.Ordinal) || IsStaticResponse(body))
+                            return TestVerdict.Warn;
+                        // An empty echo on a closed connection: the server refused the chunk line while
+                        // reading the body, and the application ignored the error (Go's net/http).
+                        if (body.Length == 0 && state == ConnectionState.ClosedByServer)
+                            return TestVerdict.Warn;
+                        // "0\r\n\r\n" as the body: the LF was kept inside the extension and the chunk line ended
+                        // at the next CRLF, a boundary that disagrees with every parser that reads LF as a line end.
+                        return TestVerdict.Fail;
+                    }
                     return TestVerdict.Fail;
                 }
             }
@@ -857,8 +924,8 @@ public static class SmugglingSuite
             BehavioralAnalyzer = AnalyzeTeWithClFallback,
             Expected = new ExpectedBehavior
             {
-                ExpectedStatus = StatusCodeRange.Exact(400),
-                AllowConnectionClose = true
+                Description = "400 or close (pass), 501 (warn)",
+                CustomValidator = ChunkedNotFinalValidator
             }
         };
 
@@ -882,8 +949,8 @@ public static class SmugglingSuite
             BehavioralAnalyzer = AnalyzeTeWithClFallback,
             Expected = new ExpectedBehavior
             {
-                ExpectedStatus = StatusCodeRange.Exact(400),
-                AllowConnectionClose = true
+                Description = "400 or close (pass), 501 (warn)",
+                CustomValidator = ChunkedNotFinalValidator
             }
         };
 
@@ -921,8 +988,11 @@ public static class SmugglingSuite
             RfcReference = "RFC 9112 §7.1",
             PayloadFactory = ctx =>
             {
-                // Last CRLF of trailer replaced with bare LF: "0\r\n\n"
-                var request = $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\n";
+                // The trailer section ends with a bare LF. "\n\r\n\r\n" completes the message under every
+                // reading: a parser that accepts bare LF ends at the "\n"; a CRLF-only parser sees one invalid
+                // trailer line ("\n") and then the empty line. Ending at "\n" alone left CRLF-only parsers
+                // waiting for a message that never completes.
+                var request = $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\n\r\n\r\n";
                 return Encoding.ASCII.GetBytes(request);
             },
             Expected = new ExpectedBehavior
@@ -1356,26 +1426,12 @@ public static class SmugglingSuite
             Category = TestCategory.Smuggling,
             RfcReference = "RFC 9112 §5.2",
             PayloadFactory = ctx => MakeRequest(
-                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding:\r\n chunked\r\nContent-Length: 5\r\n\r\nhello"),
-            BehavioralAnalyzer = AnalyzeTeWithClFallback,
+                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding:\r\n chunked\r\nContent-Length: 23\r\n\r\nD\r\nhello-bananas\r\n0\r\n\r\n"),
+            BehavioralAnalyzer = AnalyzeClTeBoth,
             Expected = new ExpectedBehavior
             {
-                Description = "400 or 2xx+close",
-                CustomValidator = (response, state) =>
-                {
-                    if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
-
-                    if (response.StatusCode == 400)
-                        return TestVerdict.Pass;
-
-                    // RFC 9112 §5.2 permits unfolding obs-fold; if unfolded to TE+CL,
-                    // RFC 9112 §6.1 requires closing the connection after responding.
-                    if (response.StatusCode is >= 200 and < 300)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
-
-                    return TestVerdict.Fail;
-                }
+                Description = "400 or close (pass), 501 (warn), chunked framing + close (warn), CL framing or kept open (fail)",
+                CustomValidator = TeClFramingValidator(TestVerdict.Warn)
             }
         };
 
@@ -1387,21 +1443,12 @@ public static class SmugglingSuite
             RfcLevel = RfcLevel.Should,
             RfcReference = "RFC 9110 §5.6.1",
             PayloadFactory = ctx => MakeRequest(
-                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked,\r\nContent-Length: 5\r\n\r\nhello"),
-            BehavioralAnalyzer = AnalyzeTeWithClFallback,
+                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked,\r\nContent-Length: 23\r\n\r\nD\r\nhello-bananas\r\n0\r\n\r\n"),
+            BehavioralAnalyzer = AnalyzeClTeBoth,
             Expected = new ExpectedBehavior
             {
-                Description = "400 or 2xx",
-                CustomValidator = (response, state) =>
-                {
-                    if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
-                    if (response.StatusCode == 400)
-                        return TestVerdict.Pass;
-                    if (response.StatusCode is >= 200 and < 300)
-                        return TestVerdict.Warn;
-                    return TestVerdict.Fail;
-                }
+                Description = "400 or close (pass), 501 (warn), chunked framing + close (warn), CL framing or kept open (fail)",
+                CustomValidator = TeClFramingValidator(TestVerdict.Warn)
             }
         };
 
@@ -2858,7 +2905,7 @@ public static class SmugglingSuite
                 {
                     Label = "OPTIONS with folded TE and CL",
                     PayloadFactory = ctx => MakeRequest(
-                        $"OPTIONS / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding:\r\n chunked\r\nContent-Length: 5\r\n\r\nhello")
+                        $"OPTIONS / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding:\r\n chunked\r\nContent-Length: 23\r\n\r\nD\r\nhello-bananas\r\n0\r\n\r\n")
                 },
                 new SequenceStep
                 {

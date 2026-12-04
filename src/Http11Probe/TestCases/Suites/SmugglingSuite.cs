@@ -20,7 +20,7 @@ public static class SmugglingSuite
         var body = DechunkedBody(r).TrimEnd('\r', '\n');
         if (IsStaticResponse(body)) return StaticNote;
         if (body == "hello-bananas") return "Used TE (decoded chunked body)";
-        if (body.StartsWith("D\r\nhello-bananas", StringComparison.Ordinal)) return "Used CL (read raw chunked framing as body)";
+        if (EchoedRawChunkedBody(r)) return "Used CL (read raw chunked framing as body)";
         if (body.Length == 0) return "Empty body (server consumed no body)";
         return $"Body: {Truncate(body)}";
     }
@@ -75,7 +75,7 @@ public static class SmugglingSuite
                 return on501;
             if (response.StatusCode is >= 200 and < 300)
             {
-                if (DechunkedBody(response).StartsWith("D\r\nhello-bananas", StringComparison.Ordinal))
+                if (EchoedRawChunkedBody(response))
                     return TestVerdict.Fail;
                 return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
             }
@@ -99,6 +99,13 @@ public static class SmugglingSuite
             return TestVerdict.Warn;
         return TestVerdict.Fail;
     }
+
+    /// <summary>
+    /// True when the echoed body is the raw chunked bytes "D\r\nhello-bananas\r\n0..." — the request body was
+    /// framed by Content-Length. Line endings are normalized because some echo apps rewrite CRLF as LF.
+    /// </summary>
+    private static bool EchoedRawChunkedBody(HttpResponse r) =>
+        DechunkedBody(r).Replace("\r\n", "\n").StartsWith("D\nhello-bananas", StringComparison.Ordinal);
 
     /// <summary>The response body, with chunked transfer coding removed when the response uses it.</summary>
     private static string DechunkedBody(HttpResponse r)
@@ -185,16 +192,23 @@ public static class SmugglingSuite
             BehavioralAnalyzer = AnalyzeClTeBoth,
             Expected = new ExpectedBehavior
             {
-                Description = "400 or 2xx",
+                Description = "400 or close (pass), 2xx framed by TE (warn), framed by CL or body left unread (fail)",
                 CustomValidator = (response, state) =>
                 {
                     if (response is null)
                         return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
                     if (response.StatusCode == 400)
                         return TestVerdict.Pass;
-                    // RFC 9112 §6.3: server MAY process with TE alone
                     if (response.StatusCode is >= 200 and < 300)
+                    {
+                        // RFC 9112 §6.3: "the Transfer-Encoding overrides the Content-Length". Echoing the raw
+                        // chunked bytes means the server framed by Content-Length; an empty echo means it read
+                        // no body at all. Either way the two framings disagree (#80).
+                        if (EchoedRawChunkedBody(response) || DechunkedBody(response).Length == 0)
+                            return TestVerdict.Fail;
+                        // RFC 9112 §6.1: a server MAY process the request by Transfer-Encoding alone.
                         return TestVerdict.Warn;
+                    }
                     return TestVerdict.Fail;
                 }
             }
@@ -943,8 +957,11 @@ public static class SmugglingSuite
             RfcReference = "RFC 9112 §7.1",
             PayloadFactory = ctx =>
             {
-                // Last CRLF of trailer replaced with bare LF: "0\r\n\n"
-                var request = $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\n";
+                // The trailer section ends with a bare LF. "\n\r\n\r\n" completes the message under every
+                // reading: a parser that accepts bare LF ends at the "\n"; a CRLF-only parser sees one invalid
+                // trailer line ("\n") and then the empty line. Ending at "\n" alone left CRLF-only parsers
+                // waiting for a message that never completes.
+                var request = $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\n\r\n\r\n";
                 return Encoding.ASCII.GetBytes(request);
             },
             Expected = new ExpectedBehavior

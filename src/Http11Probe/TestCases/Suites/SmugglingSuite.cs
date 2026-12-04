@@ -136,6 +136,23 @@ public static class SmugglingSuite
         return sb.ToString();
     }
 
+    /// <summary>
+    /// Status of the first final (non-1xx) response in the read buffer: a "100 Continue" is interim and is
+    /// followed by the real answer. Falls back to the parsed status when no final response was read.
+    /// </summary>
+    private static int? FinalStatus(HttpResponse? r)
+    {
+        if (r is null) return null;
+        if (r.StatusCode >= 200) return r.StatusCode;
+        foreach (System.Text.RegularExpressions.Match m in
+                 System.Text.RegularExpressions.Regex.Matches(r.RawResponse ?? "", @"HTTP/\d\.\d (\d{3})"))
+        {
+            var code = int.Parse(m.Groups[1].Value);
+            if (code >= 200) return code;
+        }
+        return r.StatusCode;
+    }
+
     private static string Truncate(string s) => s.Length > 40 ? s[..40] + "..." : s;
 
     private static bool IsDigit(char c) => c is >= '0' and <= '9';
@@ -396,14 +413,16 @@ public static class SmugglingSuite
                 $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 5 \r\n\r\nhello"),
             Expected = new ExpectedBehavior
             {
-                Description = "400 or 2xx",
+                Description = "2xx (pass), 400 or close (warn)",
                 CustomValidator = (response, state) =>
                 {
+                    // The value is valid: RFC 9110 §5.5 says a parser MUST exclude leading and trailing whitespace
+                    // before evaluating it. Accepting is correct; rejecting is strict but harmless.
                     if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
-                    if (response.StatusCode == 400)
-                        return TestVerdict.Pass;
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
                     if (response.StatusCode is >= 200 and < 300)
+                        return TestVerdict.Pass;
+                    if (response.StatusCode == 400)
                         return TestVerdict.Warn;
                     return TestVerdict.Fail;
                 }
@@ -438,14 +457,16 @@ public static class SmugglingSuite
                 $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length:  5\r\n\r\nhello"),
             Expected = new ExpectedBehavior
             {
-                Description = "400 or 2xx",
+                Description = "2xx (pass), 400 or close (warn)",
                 CustomValidator = (response, state) =>
                 {
+                    // The value is valid: RFC 9110 §5.5 says a parser MUST exclude leading and trailing whitespace
+                    // before evaluating it. Accepting is correct; rejecting is strict but harmless.
                     if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
-                    if (response.StatusCode == 400)
-                        return TestVerdict.Pass;
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
                     if (response.StatusCode is >= 200 and < 300)
+                        return TestVerdict.Pass;
+                    if (response.StatusCode == 400)
                         return TestVerdict.Warn;
                     return TestVerdict.Fail;
                 }
@@ -1423,6 +1444,9 @@ public static class SmugglingSuite
                         return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
                     if (response.StatusCode == 400)
                         return TestVerdict.Pass;
+                    // Reading "0200" as octal 128 leaves 72 body bytes to be parsed as a second request.
+                    if (CountHttpStatusLines(response.RawResponse ?? "") >= 2)
+                        return TestVerdict.Fail;
                     if (response.StatusCode is >= 200 and < 300)
                         return TestVerdict.Warn;
                     return TestVerdict.Fail;
@@ -2866,12 +2890,14 @@ public static class SmugglingSuite
             {
                 var step1 = steps[0];
                 var step2 = steps[1];
+                // A 100 (Continue) is interim; judge the final response that follows it.
+                var final1 = FinalStatus(step1.Response);
 
-                if (step1.Response?.StatusCode is 400 or 417)
+                if (final1 is 400 or 417)
                     return TestVerdict.Pass;
                 if (!step1.Executed || step1.ConnectionState == ConnectionState.ClosedByServer)
                     return TestVerdict.Pass;
-                if (step1.Response?.StatusCode is >= 200 and < 300)
+                if (final1 is >= 200 and < 300)
                 {
                     if (!step2.Executed)
                         return TestVerdict.Pass;
@@ -2887,16 +2913,18 @@ public static class SmugglingSuite
             {
                 var step1 = steps[0];
                 var step2 = steps[1];
+                // A 100 (Continue) is interim; judge the final response that follows it.
+                var final1 = FinalStatus(step1.Response);
 
-                if (step1.Response?.StatusCode is 400 or 417)
-                    return $"Rejected Expect workflow with {step1.Response.StatusCode}";
+                if (final1 is 400 or 417)
+                    return $"Rejected Expect workflow with {final1}";
                 if (!step1.Executed || step1.ConnectionState == ConnectionState.ClosedByServer)
                     return "Connection closed after Expect request";
                 if (!step2.Executed)
-                    return $"Step 1 returned {step1.Response?.StatusCode}; connection then closed";
+                    return $"Step 1 returned {final1}; connection then closed";
                 if (step2.Response?.StatusCode == 400)
-                    return $"Possible desync: follow-up GET returned 400 after Expect acceptance ({step1.Response?.StatusCode})";
-                return $"Step 1: {step1.Response?.StatusCode}, step 2: {step2.Response?.StatusCode}";
+                    return $"Possible desync: follow-up GET returned 400 after Expect acceptance ({final1})";
+                return $"Step 1: {final1}, step 2: {step2.Response?.StatusCode}";
             }
         };
 

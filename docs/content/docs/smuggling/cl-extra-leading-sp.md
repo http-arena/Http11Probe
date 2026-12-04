@@ -9,8 +9,8 @@ weight: 11
 | **Test ID** | `SMUG-CL-EXTRA-LEADING-SP` |
 | **Category** | Smuggling |
 | **RFC** | [RFC 9112 §5](https://www.rfc-editor.org/rfc/rfc9112#section-5) |
-| **Requirement** | SHOULD |
-| **Expected** | `400` or `2xx` |
+| **Requirement** | MUST parse the value (it is valid) |
+| **Expected** | `2xx` = Pass, `400` or close = Warn |
 
 ## What it sends
 
@@ -85,13 +85,13 @@ Since the extracted value `5` is valid, no MUST-reject obligation arises.
 
 A server that correctly strips OWS and processes the request normally (2xx) is following RFC 9112 §5 precisely. A server that rejects with 400 is being stricter than required but not violating any RFC rule.
 
-### Scored / SHOULD Justification
+### Scoring
 
-This test is scored as **SHOULD** reject. The extra leading space is explicitly allowed by RFC 9112 §5's OWS rule. Both `400` (strict rejection) and `2xx` (standard OWS trimming) are compliant behaviors, but rejection is the safer choice in proxy chains.
+The value is valid. `field-line = field-name ":" OWS field-value OWS`, and RFC 9110 §5.5 is explicit: "A field value does not include leading or trailing whitespace. When a specific version of HTTP allows such whitespace to appear in a message, a field parsing implementation MUST exclude such whitespace prior to evaluating the field value."
 
-### Real-World Smuggling Scenario
-
-If a front-end proxy fails to strip OWS correctly and passes the raw value `  5` (with spaces) to its integer parser, the parse may fail or return 0. Meanwhile the back-end correctly strips OWS and reads 5 bytes of body. This disagreement on body length -- 0 vs. 5 -- means the front-end treats the body bytes as the start of the next request, enabling request smuggling. While the RFC is clear about OWS stripping, implementation bugs in this area are common.
+- **Pass:** `2xx`. The server excluded the whitespace and read `Content-Length: 5`.
+- **Warn:** `400` or connection close. Rejecting a valid value is stricter than the RFC asks, but it cannot cause a framing disagreement.
+- **Fail:** any other status, or a timeout.
 
 ## Sources
 

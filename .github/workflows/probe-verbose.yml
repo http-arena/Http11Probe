@@ -47,7 +47,7 @@ jobs:
     - name: Start server
       run: |
         tag=$(echo "probe-${{ inputs.server }}" | tr '[:upper:]' '[:lower:]')
-        docker run -d --name probe-target --network host "$tag"
+        docker run -d --name probe-target --network host --restart on-failure "$tag"
 
     - name: Wait for server
       run: |

@@ -61,7 +61,7 @@ The Host header is defined as a singleton field -- it is not a list-based header
 
 **RFC 9110 Section 7.2** reinforces the requirement:
 
-> "A client MUST send the Host header field in an HTTP/1.1 request message, unless the request target is a URI whose origin is undefined." -- RFC 9110 Section 7.2
+> "A user agent MUST generate a Host header field in a request unless it sends that information as an ":authority" pseudo-header field." -- RFC 9110 Section 7.2
 
 ### Chain of Reasoning
 

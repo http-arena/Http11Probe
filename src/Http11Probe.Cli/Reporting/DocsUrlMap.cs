@@ -24,7 +24,6 @@ internal static class DocsUrlMap
         // content-length
         ["RFC9112-6.1-CL-NON-NUMERIC"] = "content-length/cl-non-numeric",
         ["RFC9112-6.1-CL-PLUS-SIGN"] = "content-length/cl-plus-sign",
-        ["COMP-NO-CL-IN-204"] = "content-length/no-cl-in-204",
 
         // headers
         ["COMP-ACCEPT-NONSENSE"] = "headers/accept-nonsense",
@@ -59,7 +58,6 @@ internal static class DocsUrlMap
         ["COMP-LEADING-CRLF"] = "line-endings/leading-crlf",
 
         // request-line
-        ["COMP-405-ALLOW"] = "request-line/405-allow",
         ["COMP-ABSOLUTE-FORM"] = "request-line/absolute-form",
         ["COMP-ASTERISK-WITH-GET"] = "request-line/asterisk-with-get",
         ["RFC9112-3.2-FRAGMENT-IN-TARGET"] = "request-line/fragment-in-target",

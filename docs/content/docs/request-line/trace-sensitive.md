@@ -28,9 +28,9 @@ The test checks whether the echoed response body contains the sensitive token va
 
 ## What the RFC says
 
-> "A client MUST NOT generate header fields in a TRACE request containing sensitive data that might be disclosed by the response. For example, it would be foolish for a user agent to send stored credentials [RFC2617] in a TRACE request." — RFC 9110 §9.3.8
+> "A client MUST NOT generate fields in a TRACE request containing sensitive data that might be disclosed by the response. For example, it would be foolish for a user agent to send stored user credentials (Section 11) or cookies [COOKIE] in a TRACE request." — RFC 9110 §9.3.8
 
-> "A server SHOULD exclude any request header fields that are likely to contain sensitive data when that server generates the response to a TRACE request." — RFC 9110 §9.3.8
+> "The final recipient of the request SHOULD exclude any request fields that are likely to contain sensitive data when that recipient generates the response content." — RFC 9110 §9.3.8
 
 ## Why it matters
 

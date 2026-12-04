@@ -53,7 +53,7 @@ This test checks whether the server properly handles the body stream when `Expec
 
 > "A server MAY omit sending a 100 (Continue) response if it has already received some or all of the content for the corresponding request, or if the framing indicates that there is no content." -- RFC 9110 Section 10.1.1
 
-> "A server that responds with a final status code before reading the entire request content SHOULD indicate in that response whether it intends to close the connection or continue reading and discarding the request content." -- RFC 9110 Section 10.1.1
+> "A server that responds with a final status code before reading the entire request content SHOULD indicate whether it intends to close the connection (e.g., see Section 9.6 of [HTTP/1.1]) or continue reading the request content." -- RFC 9110 Section 10.1.1
 
 ### Chain of Reasoning
 

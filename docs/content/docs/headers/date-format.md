@@ -31,7 +31,7 @@ The test inspects the `Date` header value in the response.
 
 > "HTTP-date = IMF-fixdate / obs-date" -- RFC 9110 §5.6.7
 
-> "A sender MUST generate timestamps in the IMF-fixdate format." -- RFC 9110 §5.6.7 (quoted from RFC 7231 §7.1.1.1, carried forward)
+> "When a sender generates a field that contains one or more timestamps defined as HTTP-date, the sender MUST generate those timestamps in the IMF-fixdate format." -- RFC 9110 §5.6.7
 
 The preferred format is **IMF-fixdate**:
 

@@ -144,6 +144,13 @@ internal static class DocsUrlMap
             return BaseUrl + "cookies/" + suffix;
         }
 
+        // CAP-* → caching/{suffix}
+        if (testId.StartsWith("CAP-", StringComparison.OrdinalIgnoreCase))
+        {
+            var suffix = testId[4..].ToLowerInvariant();
+            return BaseUrl + "caching/" + suffix;
+        }
+
         // WS-* → websockets/{suffix}
         if (testId.StartsWith("WS-", StringComparison.OrdinalIgnoreCase))
         {

@@ -12,7 +12,7 @@ The request-line is the first line of an HTTP request: `method SP request-target
 
 > "Recipients of an invalid request-line **SHOULD** respond with either a 400 (Bad Request) error or a 301 (Moved Permanently) redirect with the request-target properly encoded." — RFC 9112 Section 3.2
 
-Note this is a SHOULD, not a MUST. The RFC recommends 400 but does not mandate it — closing the connection is also acceptable.
+Note this is a SHOULD, not a MUST: the RFC recommends 400 (or a 301 redirect) but does not mandate it. Http11Probe also counts closing the connection as a rejection.
 
 ## Tests
 

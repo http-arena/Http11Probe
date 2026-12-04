@@ -312,7 +312,7 @@ public static class MalformedInputSuite
         yield return new TestCase
         {
             Id = "MAL-CL-OVERFLOW",
-            Description = "Content-Length with integer overflow value must be rejected",
+            Description = "Content-Length too large for a 64-bit integer must not overflow: reject it (400/413) or wait for the body",
             Category = TestCategory.MalformedInput,
             PayloadFactory = ctx => MakeRequest(
                 $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 99999999999999999999\r\n\r\n"),

@@ -2,7 +2,7 @@ namespace Http11Probe.Cli.Reporting;
 
 internal static class DocsUrlMap
 {
-    private const string BaseUrl = "https://mda2av.github.io/Http11Probe/docs/";
+    private const string BaseUrl = "https://www.http-probe.com/docs/";
 
     private static readonly Dictionary<string, string> ComplianceSlugs = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -96,6 +96,7 @@ internal static class DocsUrlMap
     private static readonly Dictionary<string, string> SpecialSlugs = new(StringComparer.OrdinalIgnoreCase)
     {
         ["COMP-BASELINE"] = "baseline",
+        ["COOK-NUL"] = "cookies/null",
         ["MAL-CHUNK-EXT-64K"] = "malformed-input/chunk-extension-long",
         ["SMUG-TRANSFER_ENCODING"] = "smuggling/transfer-encoding-underscore",
     };

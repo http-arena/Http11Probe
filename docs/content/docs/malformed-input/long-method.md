@@ -8,7 +8,7 @@ weight: 5
 |---|---|
 | **Test ID** | `MAL-LONG-METHOD` |
 | **Category** | Malformed Input |
-| **Expected** | `400`/`501` or close; `414` or `431` = Warn |
+| **Expected** | `400`/`501` or close; `414` or `431` = Warn; `2xx` = Warn |
 
 ## What it sends
 

@@ -10,7 +10,7 @@ weight: 4
 | **Category** | Compliance |
 | **RFC** | [RFC 9112 Section 5](https://www.rfc-editor.org/rfc/rfc9112#section-5) |
 | **Requirement** | SHOULD reject (RFC 9112 §2.2); no MUST applies |
-| **Expected** | `400` or close |
+| **Expected** | `400` or close; `2xx` = Warn |
 
 ## What it sends
 
@@ -78,7 +78,7 @@ The `tchar` set is a closed enumeration. Characters outside this set -- includin
 
 ### Scoring Justification
 
-**Scored (SHOULD).** Like EMPTY-HEADER-NAME, this is a grammar violation rather than an explicitly stated MUST. The ABNF is unambiguous -- `[` is not a `tchar` -- but no specific status code is mandated for this class of error. Both 400 and connection close are acceptable, so `AllowConnectionClose` is set. A server that processes the request normally (2xx) is accepting input that violates the grammar, which is a compliance failure.
+**Scored (SHOULD).** Like EMPTY-HEADER-NAME, this is a grammar violation rather than an explicitly stated MUST. The ABNF is unambiguous -- `[` is not a `tchar` -- but no specific status code is mandated for this class of error. Both 400 and connection close are acceptable, so `AllowConnectionClose` is set. A server that processes the request normally (2xx) is accepting input that violates the grammar. The rule that applies (RFC 9112 §2.2) asks for a 400 at SHOULD level, and RFC 9110 §2.4 lets a recipient recover from an invalid construct, so that is a Warn, not a Fail.
 
 ### Requirement level
 

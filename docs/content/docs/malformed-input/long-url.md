@@ -9,7 +9,7 @@ weight: 2
 | **Test ID** | `MAL-LONG-URL` |
 | **Category** | Malformed Input |
 | **RFC** | [RFC 9112 Section 3](https://www.rfc-editor.org/rfc/rfc9112#section-3) |
-| **Expected** | `400`, `414`, `431`, or close |
+| **Expected** | `400`, `414`, `431`, or close; `2xx` = Warn |
 
 ## What it sends
 

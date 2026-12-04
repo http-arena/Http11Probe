@@ -10,7 +10,7 @@ weight: 2
 | **Category** | Compliance |
 | **RFC** | [RFC 9112 Section 3](https://www.rfc-editor.org/rfc/rfc9112#section-3) |
 | **Requirement** | SHOULD reject (RFC 9112 §3.2); no MUST applies |
-| **Expected** | `400` or close; `505` = Warn |
+| **Expected** | `400` or close; `505` = Warn; `301` = Pass; `2xx` = Warn |
 
 ## What it sends
 
@@ -74,7 +74,7 @@ The security rationale for strict rejection is also stated:
 
 ### Scoring Justification
 
-This test is **scored** (SHOULD). A missing component produces an invalid request-line. The RFC's SHOULD recommendation for `400` on invalid request-lines makes rejection the expected behavior. `400` or close = **Pass**, any other response = **Fail**.
+This test is **scored** (SHOULD). A missing component produces an invalid request-line. The RFC's SHOULD recommendation for `400` on invalid request-lines makes rejection the expected behavior. `400`, `301` or close = **Pass**; `2xx` = **Warn**: RFC 9112 §3.2 asks recipients to reject an invalid request-line at SHOULD level ("A recipient SHOULD NOT attempt to autocorrect and then process the request without a redirect"), so accepting it is a deviation rather than a violation. Any other response = **Fail**.
 
 ### Other rejection codes
 

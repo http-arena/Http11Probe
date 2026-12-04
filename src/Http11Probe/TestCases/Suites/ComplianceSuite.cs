@@ -160,6 +160,7 @@ public static class ComplianceSuite
             PayloadFactory = ctx => MakeRequest($"GET / HTTP/9.9\r\nHost: {ctx.HostHeader}\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
+                InvalidRequestLine = true,
                 Description = "400/505, close, or timeout = warn",
                 CustomValidator = (response, state) =>
                 {
@@ -183,6 +184,7 @@ public static class ComplianceSuite
             PayloadFactory = ctx => MakeRequest($"GET / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n: empty-name\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
+                AcceptIsWarn = true,
                 ExpectedStatus = StatusCodeRange.Exact(400),
                 AllowConnectionClose = true
             }
@@ -223,6 +225,7 @@ public static class ComplianceSuite
             PayloadFactory = ctx => MakeRequest($"GET HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
+                InvalidRequestLine = true,
                 Description = "400, close, or timeout = warn",
                 CustomValidator = (response, state) =>
                 {
@@ -304,6 +307,7 @@ public static class ComplianceSuite
             PayloadFactory = ctx => MakeRequest($"GET / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nBad[Name: value\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
+                AcceptIsWarn = true,
                 ExpectedStatus = StatusCodeRange.Exact(400),
                 AllowConnectionClose = true
             }
@@ -319,6 +323,7 @@ public static class ComplianceSuite
             PayloadFactory = ctx => MakeRequest($"GET / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nNoColonHere\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
+                AcceptIsWarn = true,
                 ExpectedStatus = StatusCodeRange.Exact(400),
                 AllowConnectionClose = true
             }
@@ -998,6 +1003,7 @@ public static class ComplianceSuite
             PayloadFactory = ctx => MakeRequest($"GET / HTTP/1\r\nHost: {ctx.HostHeader}\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
+                InvalidRequestLine = true,
                 Description = "400, close, or timeout = warn",
                 CustomValidator = (response, state) =>
                 {
@@ -1024,6 +1030,7 @@ public static class ComplianceSuite
             PayloadFactory = ctx => MakeRequest($"GET / HTTP/01.01\r\nHost: {ctx.HostHeader}\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
+                InvalidRequestLine = true,
                 Description = "400, close, or timeout = warn",
                 CustomValidator = (response, state) =>
                 {
@@ -1050,6 +1057,7 @@ public static class ComplianceSuite
             PayloadFactory = ctx => MakeRequest($"GET / HTTP/ 1.1\r\nHost: {ctx.HostHeader}\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
+                InvalidRequestLine = true,
                 Description = "400, close, or timeout = warn",
                 CustomValidator = (response, state) =>
                 {
@@ -1453,6 +1461,7 @@ public static class ComplianceSuite
                 $"GET / http/1.1\r\nHost: {ctx.HostHeader}\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
+                InvalidRequestLine = true,
                 Description = "400, close, or timeout = warn",
                 CustomValidator = (response, state) =>
                 {
@@ -1509,6 +1518,7 @@ public static class ComplianceSuite
                 $"GET /pa th HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
+                InvalidRequestLine = true,
                 Description = "400, close, or timeout = warn",
                 CustomValidator = (response, state) =>
                 {

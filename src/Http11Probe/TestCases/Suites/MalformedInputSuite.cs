@@ -51,6 +51,7 @@ public static class MalformedInputSuite
             },
             Expected = new ExpectedBehavior
             {
+                AcceptIsWarn = true,
                 Description = "400/414/431 or close",
                 CustomValidator = (response, state) =>
                 {
@@ -77,6 +78,7 @@ public static class MalformedInputSuite
             },
             Expected = new ExpectedBehavior
             {
+                AcceptIsWarn = true,
                 Description = "400/431 or close",
                 CustomValidator = (response, state) =>
                 {
@@ -127,10 +129,11 @@ public static class MalformedInputSuite
             PayloadFactory = ctx => MakeRequest($"GET /\0test HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
+                InvalidRequestLine = true,
                 Description = "400 or close (pass), 505 (warn)",
                 CustomValidator = (response, state) =>
                 {
-                    // No response is scored as before.
+                    // A close rejects the request (a timeout has already failed in Evaluate).
                     if (response is null)
                         return TestVerdict.Pass;
                     if (response.StatusCode == 400)
@@ -238,6 +241,7 @@ public static class MalformedInputSuite
             },
             Expected = new ExpectedBehavior
             {
+                AcceptIsWarn = true,
                 Description = "400/431 or close",
                 CustomValidator = (response, state) =>
                 {
@@ -263,6 +267,7 @@ public static class MalformedInputSuite
             },
             Expected = new ExpectedBehavior
             {
+                AcceptIsWarn = true,
                 Description = "400, 501 or close",
                 CustomValidator = (response, state) =>
                 {
@@ -300,6 +305,7 @@ public static class MalformedInputSuite
             },
             Expected = new ExpectedBehavior
             {
+                AcceptIsWarn = true,
                 ExpectedStatus = StatusCodeRange.Exact(400),
                 AllowConnectionClose = true
             }
@@ -325,6 +331,7 @@ public static class MalformedInputSuite
             },
             Expected = new ExpectedBehavior
             {
+                InvalidRequestLine = true,
                 ExpectedStatus = StatusCodeRange.Exact(400),
                 AllowConnectionClose = true
             }

@@ -10,7 +10,7 @@ weight: 17
 | **Category** | Compliance |
 | **RFC** | [RFC 9112 §2.3](https://www.rfc-editor.org/rfc/rfc9112#section-2.3) |
 | **Requirement** | SHOULD reject (RFC 9112 §3.2); no MUST applies |
-| **Expected** | `400` or close; `505` = Warn |
+| **Expected** | `400` or close; `505` = Warn; `301` = Pass; `2xx` = Warn |
 
 ## What it sends
 
@@ -70,7 +70,7 @@ The lenient whitespace parsing clause in Section 3 applies to the separators bet
 
 ### Scoring Justification
 
-This test is **scored** (SHOULD). The `HTTP-version` ABNF requires a contiguous token with no internal whitespace, so the request-line is invalid (RFC 9112 §3.2 asks for a 400 at SHOULD level). The lenient parsing clause in Section 3 does not extend to whitespace within individual request-line components. `400` or close = **Pass**, `2xx` = **Fail**.
+This test is **scored** (SHOULD). The `HTTP-version` ABNF requires a contiguous token with no internal whitespace, so the request-line is invalid (RFC 9112 §3.2 asks for a 400 at SHOULD level). The lenient parsing clause in Section 3 does not extend to whitespace within individual request-line components. `400`, `301` or close = **Pass**; `2xx` = **Warn**: RFC 9112 §3.2 asks recipients to reject an invalid request-line at SHOULD level ("A recipient SHOULD NOT attempt to autocorrect and then process the request without a redirect"), so accepting it is a deviation rather than a violation.
 
 ### Other rejection codes
 

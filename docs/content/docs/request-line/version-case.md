@@ -11,7 +11,7 @@ weight: 30
 | **Scored** | Yes |
 | **RFC** | [RFC 9112 §2.3](https://www.rfc-editor.org/rfc/rfc9112#section-2.3) |
 | **RFC Level** | SHOULD |
-| **Expected** | `400` or connection close; `505` = Warn |
+| **Expected** | `400` or connection close; `505` = Warn; `301` = Pass; `2xx` = Warn |
 
 ## What it sends
 
@@ -40,7 +40,8 @@ A server that accepts `http/1.1` as valid is performing case-insensitive compari
 ## Verdicts
 
 - **Pass** — Server rejects with `400` or closes the connection
-- **Fail** — Server accepts the request
+- **Pass** — Server answers `301` with the request-target properly encoded, the RFC's other recommended answer
+- **Warn** — Server accepts the request: RFC 9112 §3.2 asks recipients to reject an invalid request-line at SHOULD level ("A recipient SHOULD NOT attempt to autocorrect and then process the request without a redirect"), so accepting it is a deviation rather than a violation
 
 ### Other rejection codes
 

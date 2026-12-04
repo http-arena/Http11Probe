@@ -9,7 +9,7 @@ weight: 10
 | **Test ID** | `MAL-NON-ASCII-URL` |
 | **Category** | Malformed Input |
 | **Requirement** | SHOULD reject (RFC 9112 §3.2); no MUST applies |
-| **Expected** | `400` or close |
+| **Expected** | `400` or close; `301` = Pass; `2xx` = Warn |
 
 ## What it sends
 

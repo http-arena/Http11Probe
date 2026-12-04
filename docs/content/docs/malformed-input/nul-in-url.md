@@ -9,7 +9,7 @@ weight: 7
 | **Test ID** | `MAL-NUL-IN-URL` |
 | **Category** | Malformed Input |
 | **Requirement** | SHOULD reject (RFC 9112 §3.2); no MUST applies |
-| **Expected** | `400` or close; `505` = Warn |
+| **Expected** | `400` or close; `505` = Warn; `301` = Pass; `2xx` = Warn |
 
 ## What it sends
 

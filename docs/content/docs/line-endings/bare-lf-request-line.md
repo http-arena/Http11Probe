@@ -10,7 +10,7 @@ weight: 1
 | **Category** | Compliance |
 | **RFC** | [RFC 9112 Section 2.2](https://www.rfc-editor.org/rfc/rfc9112#section-2.2) |
 | **Requirement** | MAY |
-| **Expected** | `400` or close (pass), `2xx` (warn) |
+| **Expected** | `400` or close (pass), `2xx` (warn); `505` = Warn |
 
 ## What it sends
 
@@ -100,6 +100,10 @@ This test is **scored (Pass/Warn)**:
 - **Warn** for `2xx` --- the server accepted bare LF as a line terminator. This is permitted by the RFC (MAY) but introduces a smuggling vector in multi-hop architectures.
 
 The strict posture is rewarded because bare LF acceptance is a well-known source of parser disagreements that enable request smuggling.
+
+### Other rejection codes
+
+A server that answers `505 (HTTP Version Not Supported)` has rejected the request too, just with a different code from the `400` that RFC 9112 asks for: "Recipients of an invalid request-line SHOULD respond with either a 400 (Bad Request) error or a 301 (Moved Permanently) redirect with the request-target properly encoded." A `505` scores **Warn**, not Fail.
 
 ## Sources
 

@@ -104,6 +104,15 @@ public sealed class TestRunner
             var verdict = testCase.Expected.Evaluate(response, connectionState);
             var behavioralNote = testCase.BehavioralAnalyzer?.Invoke(response);
 
+            // Many tests accept a close with no response as a rejection, and a crash looks the same on the wire.
+            // If the server no longer accepts connections, this request took it down: that is a failure.
+            if (response is null && connectionState == ConnectionState.ClosedByServer && !await IsServerAliveAsync())
+            {
+                verdict = TestVerdict.Fail;
+                behavioralNote = "Server stopped accepting connections after this request (crashed)";
+                await WaitForServerAsync();
+            }
+
             return new TestResult
             {
                 TestCase = testCase,
@@ -126,6 +135,33 @@ public sealed class TestRunner
                 ErrorMessage = ex.Message,
                 Duration = sw.Elapsed
             };
+        }
+    }
+
+    /// <summary>
+    /// True unless the server refuses a new connection. A busy server still completes the TCP handshake (the kernel
+    /// queues the connection), so a refusal right after the close means the process is gone. Checked once, at once:
+    /// a restart policy can bring a crashed server back within half a second.
+    /// </summary>
+    private async Task<bool> IsServerAliveAsync()
+    {
+        await using var probe = new RawTcpClient(_options.ConnectTimeout, _options.ReadTimeout);
+        return await probe.ConnectAsync(_options.Host, _options.Port) != ConnectionState.Error;
+    }
+
+    /// <summary>
+    /// After a crash, waits up to 20 s for the server to accept connections again (a restart policy can bring it
+    /// back), so the remaining tests measure the server rather than its absence.
+    /// </summary>
+    private async Task WaitForServerAsync()
+    {
+        var sw = Stopwatch.StartNew();
+        while (sw.Elapsed < TimeSpan.FromSeconds(20))
+        {
+            await Task.Delay(500);
+            await using var probe = new RawTcpClient(_options.ConnectTimeout, _options.ReadTimeout);
+            if (await probe.ConnectAsync(_options.Host, _options.Port) == ConnectionState.Open)
+                return;
         }
     }
 

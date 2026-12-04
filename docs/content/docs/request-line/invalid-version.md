@@ -10,7 +10,7 @@ weight: 4
 | **Category** | Compliance |
 | **RFC** | [RFC 9112 Section 2.3](https://www.rfc-editor.org/rfc/rfc9112#section-2.3) |
 | **Requirement** | No MUST |
-| **Expected** | `400`, `505`, or close |
+| **Expected** | `400`, `505`, or close; `301` = Pass; `2xx` = Warn |
 
 ## What it sends
 

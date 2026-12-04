@@ -10,35 +10,35 @@ weight: 4
 | **Category** | Compliance |
 | **RFC** | [RFC 9112 Section 2.2](https://www.rfc-editor.org/rfc/rfc9112#section-2.2) |
 | **Requirement** | SHOULD ignore |
-| **Expected** | `400` or `2xx` |
+| **Expected** | `2xx` = Pass; `400` or close = Warn |
 
 ## What it sends
 
-Two leading CRLF sequences before the request-line.
+One empty line (CRLF) before the request-line.
 
 ```http
-\r\n
 \r\n
 GET / HTTP/1.1\r\n
 Host: localhost:8080\r\n
 \r\n
 ```
 
-Two leading CRLF pairs precede the actual request-line.
+Exactly one CRLF precedes the request-line, the case the RFC's SHOULD covers. (The test used to send two. A server that ignores one and then rejects the second is still within "at least one", so a `400` to two CRLFs could not be scored as a deviation.)
 
 
 ## What the RFC says
 
 > "In the interest of robustness, a server that is expecting to receive and parse a request-line SHOULD ignore at least one empty line (CRLF) received prior to the request-line." — RFC 9112 Section 2.2
 
-This is a SHOULD, not a MUST. The RFC recommends tolerance for robustness, but strict rejection is also acceptable.
+This is a SHOULD, not a MUST: ignoring the empty line is the recommended behavior, and rejecting it is a deviation from the recommendation, not a violation.
 
 ## Pass / Warn explanation
 
 | Response | Verdict | Reasoning |
 |---|---|---|
-| `400` or close | Pass | Strict rejection — valid because SHOULD is not MUST |
-| `2xx` | Warn | Tolerant behavior — matches the RFC recommendation but flagged for awareness |
+| `2xx` | Pass | The server ignored the empty line, as the RFC recommends |
+| `400` or close | Warn | The server rejected a request the RFC says it should accept |
+| Anything else, or no response | Fail | The request is complete, so waiting answers nothing |
 
 ## Why it matters
 
@@ -91,22 +91,20 @@ Even though the RFC recommends tolerance for leading CRLFs, the broader security
 
 ### Chain of reasoning
 
-1. **The payload:** The test sends `\r\n\r\nGET / HTTP/1.1\r\nHost: localhost:8080\r\n\r\n`. Two CRLF pairs precede the actual request-line.
+1. **The payload:** The test sends `\r\nGET / HTTP/1.1\r\nHost: localhost:8080\r\n\r\n`. One CRLF precedes the actual request-line.
 2. **The ABNF mismatch:** The `HTTP-message` grammar starts with `start-line`. Leading CRLFs are not part of the grammar, so a strict parser would not expect them.
-3. **The SHOULD recommendation:** RFC 9112 Section 2.2 says the server SHOULD ignore "at least one empty line (CRLF) received prior to the request-line." This payload has two leading CRLFs, which falls within "at least one."
+3. **The SHOULD recommendation:** RFC 9112 Section 2.2 says the server SHOULD ignore "at least one empty line (CRLF) received prior to the request-line." This payload has exactly one leading CRLF, the case the recommendation covers.
 4. **Why tolerance exists:** On persistent (keep-alive) connections, extra bytes after a previous response can manifest as leading CRLFs before the next request. The RFC accounts for this real-world artifact with the SHOULD recommendation.
 5. **Why rejection is also valid:** SHOULD is not MUST. A server that rejects with `400` is non-conforming to the recommendation but not violating a requirement. Some security-focused servers may reject to avoid any ambiguity about message boundaries.
-6. **Conclusion:** Both behaviors --- ignoring the leading CRLFs and processing the request normally (`2xx`), or rejecting with `400` --- are acceptable. Neither is a failure.
+6. **Conclusion:** Ignoring the empty line and processing the request (`2xx`) is the recommended behavior. Rejecting with `400` is an acceptable deviation. Neither is a failure.
 
 ### Scored / Unscored justification
 
-This test is **unscored (Pass/Warn, no Fail)**. The requirement level is SHOULD, and both acceptance and rejection are valid:
+This test is scored at the SHOULD level.
 
-- **Pass** for `400` or connection close --- strict rejection is valid because SHOULD is not MUST. The server is declining the robustness recommendation, which is its prerogative.
-- **Warn** for `2xx` --- the server is following the RFC's SHOULD recommendation, which is the intended behavior. It receives a Warn (not a Pass) because Http11Probe flags tolerant behaviors for awareness, even when they match the RFC recommendation.
-- The test **cannot produce a Fail** because no MUST requirement is at stake.
-
-The Pass/Warn asymmetry (strict = Pass, tolerant = Warn) may seem counterintuitive since the RFC recommends tolerance. The rationale is that Http11Probe prioritizes security awareness: any leniency in parsing, even RFC-recommended leniency, is worth flagging so operators can make informed decisions about their server's posture.
+- **Pass** for `2xx`: the server ignored the empty line, which is what RFC 9112 §2.2 recommends.
+- **Warn** for `400` or connection close: SHOULD is not MUST, so rejecting is a deviation from the recommendation rather than a violation.
+- **Fail** for any other status, or when the server sends nothing and keeps the connection open: the request is complete, so waiting answers nothing.
 
 ## Sources
 

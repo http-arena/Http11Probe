@@ -10,7 +10,7 @@ weight: 16
 | **Category** | Compliance |
 | **RFC** | [RFC 9110 §9.1](https://www.rfc-editor.org/rfc/rfc9110#section-9.1) |
 | **Requirement** | SHOULD |
-| **Expected** | `501`, `405`, or `400` |
+| **Expected** | `501` = Pass; `405`, `400`, close or `2xx` = Warn |
 
 ## What it sends
 
@@ -30,7 +30,12 @@ The RFC also states:
 
 > "An origin server that receives a request method that is recognized and implemented, but not allowed for the target resource, SHOULD respond with the 405 (Method Not Allowed) status code." -- RFC 9110 Section 9.1
 
-Since `FOOBAR` is not a recognized method, 501 is the most appropriate response. 405 and 400 are also acceptable alternatives.
+Since `FOOBAR` is not a recognized method, 501 is the recommended response and scores Pass.
+
+- **Warn** for `405`: 405 means the method "is known by the origin server but not supported by the target resource" (RFC 9110 §15.5.6), which is not the case here. Routers that answer every unmatched method with 405 land here.
+- **Warn** for `400`: `FOOBAR` is a valid method token, so the request is not malformed.
+- **Warn** for closing the connection without a response, and for `2xx` (the server treated the unknown method as a known one).
+- **Fail** for any other status.
 
 ## Why it matters
 

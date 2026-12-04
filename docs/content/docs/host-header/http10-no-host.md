@@ -10,7 +10,7 @@ weight: 7
 | **Category** | Compliance |
 | **RFC** | [RFC 9112 §3.2](https://www.rfc-editor.org/rfc/rfc9112#section-3.2) |
 | **Requirement** | MAY (unscored) |
-| **Expected** | `200` = Warn, `400` = Pass |
+| **Expected** | `2xx` = Pass; `400` or close = Warn |
 
 ## What it sends
 
@@ -33,8 +33,8 @@ The `Host` header requirement was introduced in HTTP/1.1. HTTP/1.0 predates this
 
 Note the MUST-400 requirement explicitly says "HTTP/1.1 request message." For HTTP/1.0, the server may choose to accept the request (routing to a default virtual host) or reject it.
 
-**Pass:** Server rejects with `400` (strict -- good security practice).
-**Warn:** Server accepts with `200` (valid -- HTTP/1.0 did not require Host).
+**Pass:** Server serves the request with `2xx` (the request is valid; HTTP/1.0 did not require Host).
+**Warn:** Server rejects with `400` or closes the connection (stricter than the RFC requires, but no rule is broken).
 
 ## Why this test is unscored
 
@@ -79,7 +79,7 @@ The request uses `HTTP/1.0` as its version. The Host header grammar is unchanged
 
 ### Scoring Justification
 
-**Unscored (MAY).** The RFC's MUST-400 for missing Host applies only to HTTP/1.1. Since this is an HTTP/1.0 request, no normative requirement exists to reject it. The test records 400 as Pass (the server applied the stricter, safer behavior) and 200 as Warn (the server accepted the request, which is valid but less secure). No result is recorded as Fail because neither behavior violates the specification.
+**Unscored (MAY).** The RFC's MUST-400 for missing Host applies only to HTTP/1.1. Since this is an HTTP/1.0 request, no normative requirement exists to reject it. The test records `2xx` as Pass (the request is valid, so serving it is the expected behavior) and `400` or close as Warn (refusing a valid request is stricter than required, though no rule forbids it). Another status, or no response at all, is Fail.
 
 ## Sources
 

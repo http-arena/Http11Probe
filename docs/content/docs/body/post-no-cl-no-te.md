@@ -10,7 +10,7 @@ weight: 3
 | **Category** | Compliance |
 | **RFC** | [RFC 9112 Section 6.3](https://www.rfc-editor.org/rfc/rfc9112#section-6.3) |
 | **Requirement** | MUST treat as zero-length |
-| **Expected** | `2xx` or close |
+| **Expected** | `2xx` or close; `411` = Warn |
 
 ## What it sends
 
@@ -89,6 +89,10 @@ The complete precedence list for determining message body length:
 - A server that blocks waiting for a body on this request has confused "POST method" with "POST must have a body." POST does not require a body.
 - The third RFC quote ("A user agent that sends a request that contains a message body MUST send either a valid Content-Length header field or use the chunked transfer coding") places the MUST on the *client*. This test verifies the server correctly handles a client that has no body to send and therefore omits both headers.
 - Some frameworks (e.g., Express.js, Flask) automatically set `Content-Length: 0` on empty POST bodies, so servers may rarely encounter this in practice. However, raw TCP clients and proxies can produce this pattern.
+
+### 411 Length Required
+
+RFC 9110 defines a status code for a server that will not take a request without a length: "The 411 (Length Required) status code indicates that the server refuses to accept the request without a defined Content-Length (Section 8.6)." The request is valid, with a zero-length body, so serving it is the expected answer; a `411` is a strict but defined refusal and scores **Warn**.
 
 ## Sources
 

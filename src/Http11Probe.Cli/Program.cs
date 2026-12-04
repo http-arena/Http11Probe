@@ -60,6 +60,7 @@ rootCommand.SetAction(async (parseResult, cancellationToken) =>
 
     var testCases = new List<ITestCase>();
     testCases.AddRange(ComplianceSuite.GetTestCases());
+    testCases.AddRange(ComplianceSuite.GetSequenceTestCases());
     testCases.AddRange(SmugglingSuite.GetTestCases());
     testCases.AddRange(SmugglingSuite.GetSequenceTestCases());
     testCases.AddRange(MalformedInputSuite.GetTestCases());

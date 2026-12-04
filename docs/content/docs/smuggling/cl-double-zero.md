@@ -9,8 +9,8 @@ weight: 48
 | **Test ID** | `SMUG-CL-DOUBLE-ZERO` |
 | **Category** | Smuggling |
 | **RFC** | [RFC 9110 §8.6](https://www.rfc-editor.org/rfc/rfc9110#section-8.6) |
-| **Requirement** | SHOULD |
-| **Expected** | `400` or `2xx` |
+| **Requirement** | MUST parse the value (it is valid) |
+| **Expected** | `2xx` = Pass, `400` or close = Warn |
 
 ## What it sends
 
@@ -79,13 +79,13 @@ Since `00` is valid per `1*DIGIT`, this MUST does not trigger.
 
 Since `00` does match the ABNF, this rule does not prohibit forwarding it either.
 
-### Scored / SHOULD Justification
+### Scoring
 
-This test is scored as **SHOULD** reject. While `00` is grammatically valid, rejecting it is the safer behavior because accepting leading zeros opens the door to octal interpretation ambiguity. The test awards Pass for 400 (strict) and Warn for 2xx (technically valid but risky). It is not scored as MUST because the RFC grammar explicitly permits it.
+The value is valid. `Content-Length = 1*DIGIT` allows leading zeros, and the value is a decimal number of octets (RFC 9110 §8.6).
 
-### Real-World Smuggling Scenario
-
-The value `00` is a degenerate case where decimal (0) and octal (0) agree. However, accepting `00` reveals that the server's parser tolerates leading zeros. An attacker can escalate: if `00` is accepted, the server likely accepts `010` (decimal 10 vs. octal 8) or `0200` (decimal 200 vs. octal 128). In a proxy chain where the front-end interprets leading zeros as decimal and the back-end as octal, the body length disagreement enables request smuggling. Rejecting `00` eliminates the entire class of octal ambiguity attacks at the root.
+- **Pass:** `2xx`. The server read the value as decimal.
+- **Warn:** `400` or connection close. Rejecting a valid value is stricter than the RFC asks, but it cannot cause a framing disagreement.
+- **Fail:** any other status, or a timeout.
 
 ## Sources
 

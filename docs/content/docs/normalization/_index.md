@@ -27,7 +27,8 @@ Http11Probe then parses the echo response to determine what happened to the malf
 | Standard header name with probe value | **Fail** | Server normalized the name (smuggling risk) |
 | Original malformed name with probe value | **Warn** | Server preserved the name (mild proxy-chain risk) |
 | Neither found | **Pass** | Server dropped or rejected the header |
-| 400 / 4xx / 5xx | **Pass** | Server rejected the request |
+| 400 | **Pass** | Server rejected the request |
+| Other 4xx / 5xx | **Fail** | The error is about something else (a method or route the server does not support, a crash) and says nothing about how the header was handled ([#88](https://github.com/MDA2AV/Http11Probe/issues/88)) |
 | Connection closed | **Pass** | Server refused the connection |
 
 ## Tests

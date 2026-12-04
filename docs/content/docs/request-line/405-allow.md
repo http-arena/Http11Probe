@@ -12,6 +12,10 @@ weight: 17
 | **Requirement** | MUST |
 | **Expected** | `405` with `Allow` header |
 
+{{< callout type="warning" >}}
+**Retired.** This test was removed in [#143](https://github.com/MDA2AV/Http11Probe/pull/143): the probe's endpoints never reliably produce a `405` response, so the test could only ever score Warn. The page is kept for reference.
+{{< /callout >}}
+
 ## What it sends
 
 A DELETE request to the root path, which most servers do not support. This is intended to trigger a 405 response.

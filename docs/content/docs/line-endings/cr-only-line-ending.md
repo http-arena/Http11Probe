@@ -10,7 +10,7 @@ weight: 3
 | **Category** | Compliance |
 | **RFC** | [RFC 9112 Section 2.2](https://www.rfc-editor.org/rfc/rfc9112#section-2.2) |
 | **Requirement** | MUST |
-| **Expected** | `400` |
+| **Expected** | `400`; `505` = Warn |
 
 ## What it sends
 
@@ -95,6 +95,10 @@ This test is **scored (Pass/Fail)** at the MUST level:
 - **Fail** for `2xx` --- a `2xx` response means the server silently treated bare CR as a line terminator, violating the MUST in RFC 9112 Section 2.2. Neither of the two permitted behaviors (reject as invalid, replace with SP) would produce a successful response to this payload.
 - **No Warn tier** --- MUST requirements are binary. The server either complies or it does not.
 - **AllowConnectionClose is false** --- connection close is not an acceptable alternative because this is a MUST-level requirement where only `400` demonstrates correct handling. A silent close without a `400` does not prove the server identified the bare CR correctly.
+
+### Other rejection codes
+
+A server that answers `505 (HTTP Version Not Supported)` has rejected the request too, just with a different code from the `400` that RFC 9112 asks for: "Recipients of an invalid request-line SHOULD respond with either a 400 (Bad Request) error or a 301 (Moved Permanently) redirect with the request-target properly encoded." A `505` scores **Warn**, not Fail.
 
 ## Sources
 

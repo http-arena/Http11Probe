@@ -10,7 +10,7 @@ weight: 20
 | **Category** | Malformed Input |
 | **RFC** | [RFC 9110 Section 5.5](https://www.rfc-editor.org/rfc/rfc9110#section-5.5) |
 | **Requirement** | valid per RFC |
-| **Expected** | `400` preferred; `2xx` is a warning |
+| **Expected** | `2xx` = Pass, `400` or close = Warn |
 
 ## What it sends
 
@@ -92,6 +92,14 @@ The last quote is relevant context: the RFC is strict about whitespace *before* 
 - **Content-Length misinterpretation**: If one parser treats `\t5` as an invalid integer (rejecting or defaulting to 0) while another correctly strips the tab and reads `5`, the two systems disagree on body length. This disagreement between a proxy and a backend is a request smuggling primitive.
 - **Character encoding confusion**: In some environments, HTAB may be converted to spaces or multiple spaces during processing. If the tab is converted to, say, 8 spaces before numeric parsing, the value becomes `        5`, which is still `5` after stripping -- but the intermediate representation may cause issues in parsers that do not expect leading whitespace in numeric fields.
 - **Evasion of WAF rules**: Web Application Firewalls that inspect Content-Length values may not account for HTAB as a separator, potentially allowing an attacker to bypass Content-Length-based filtering or validation rules.
+
+### Scoring
+
+The value is valid. `field-line = field-name ":" OWS field-value OWS`, and RFC 9110 §5.5 is explicit: "A field value does not include leading or trailing whitespace. When a specific version of HTTP allows such whitespace to appear in a message, a field parsing implementation MUST exclude such whitespace prior to evaluating the field value."
+
+- **Pass:** `2xx`. The server excluded the whitespace and read `Content-Length: 5` (HTAB is OWS).
+- **Warn:** `400` or connection close. Rejecting a valid value is stricter than the RFC asks, but it cannot cause a framing disagreement.
+- **Fail:** any other status, or a timeout.
 
 ## Sources
 

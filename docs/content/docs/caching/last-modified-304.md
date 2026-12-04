@@ -42,7 +42,9 @@ Replays the `Last-Modified` value captured from step 1 in an `If-Modified-Since`
 
 ## What the RFC says
 
-> "A recipient MUST ignore If-Modified-Since if the request contains an If-None-Match header field... The condition in If-Modified-Since is only evaluated if the request is for a safe method." — RFC 9110 §13.1.3
+> "A recipient MUST ignore If-Modified-Since if the request contains an If-None-Match header field; the condition in If-None-Match is considered to be a more accurate replacement for the condition in If-Modified-Since, and the two are only combined for the sake of interoperating with older intermediaries that might not implement If-None-Match." — RFC 9110 §13.1.3
+
+> "A recipient MUST ignore the If-Modified-Since header field if the received field value is not a valid HTTP-date, the field value has more than one member, or if the request method is neither GET nor HEAD." — RFC 9110 §13.1.3
 
 ## Why it matters
 

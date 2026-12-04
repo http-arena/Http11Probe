@@ -93,6 +93,10 @@ This 72-byte difference (200 - 128) is the smuggling payload window.
 
 This test is scored as **SHOULD** reject (Pass for 400, Warn for 2xx). The value is grammatically valid, so no MUST-level obligation to reject exists. However, `0200` is the most dangerous leading-zero case because the decimal and octal interpretations diverge by 72 bytes -- enough to embed a complete smuggled HTTP request. The SHOULD scoring reflects the severe security risk despite the grammar being technically satisfied.
 
+### Octal misparse
+
+The body is exactly 200 octets. A server that reads `0200` as octal 128 stops 72 octets early and parses the rest as a second request, so a second status line appears in the response buffer. That scores **Fail** whatever the first response was.
+
 ### Real-World Smuggling Scenario
 
 This is a textbook CL-based smuggling attack. The request carries 200 bytes of body. A front-end proxy that interprets `0200` as decimal 200 forwards all 200 bytes. A back-end that interprets `0200` as octal 128 consumes only 128 bytes, leaving 72 bytes unconsumed on the connection. Those 72 bytes spill into the TCP stream and are parsed as the beginning of the next HTTP request. An attacker crafts those 72 bytes as:

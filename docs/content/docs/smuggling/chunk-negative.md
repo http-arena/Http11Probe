@@ -9,7 +9,7 @@ weight: 31
 | **Test ID** | `SMUG-CHUNK-NEGATIVE` |
 | **Category** | Smuggling |
 | **RFC** | [RFC 9112 §7.1](https://www.rfc-editor.org/rfc/rfc9112#section-7.1) |
-| **Requirement** | MUST reject |
+| **Requirement** | No RFC keyword; rejecting is the defensive choice |
 | **Expected** | `400` or close |
 
 ## What it sends
@@ -81,7 +81,7 @@ This requirement specifically addresses integer parsing safety. A negative sign 
 
 > "A recipient MUST be able to parse and decode the chunked transfer coding."
 
-If the chunk-size cannot be parsed according to the ABNF, the chunked coding cannot be decoded, and the message must be rejected.
+If the chunk-size cannot be parsed according to the ABNF, the chunked coding cannot be decoded as written, and a strict parser rejects the message.
 
 ### Step-by-Step ABNF Violation
 
@@ -102,6 +102,10 @@ If the chunk-size cannot be parsed according to the ABNF, the chunked coding can
 A strict parser rejects `-1` immediately because `-` is not HEXDIG. If a strict front-end rejects but a lenient back-end somehow receives the raw bytes (e.g., via a non-parsing L4 proxy), the back-end may exhibit undefined behavior.
 
 Integer signedness issues in HTTP chunk size parsing have been a recurring vulnerability class. CVE-2015-3183 (Apache httpd) involved chunk parsing errors that enabled smuggling. The signed/unsigned integer confusion in chunk sizes is a well-documented anti-pattern in HTTP security research, and the explicit `1*HEXDIG` grammar (excluding `-`) is intentionally designed to prevent it.
+
+### Requirement level
+
+RFC 9112 §7.1 defines the chunked grammar, but no rule says what a recipient must do with a chunk that breaks it, and RFC 9110 §2.4 lets a recipient recover from an invalid construct unless noted otherwise. Rejecting is still the defensive choice: a parser that recovers can disagree with another parser about where the chunk ends, which is how chunked request smuggling works. The test is labelled N/A (no RFC keyword), like the other defensive tests; its verdicts are unchanged.
 
 ## Sources
 

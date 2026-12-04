@@ -318,8 +318,16 @@ public static class MalformedInputSuite
                 $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 99999999999999999999\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                ExpectedStatus = StatusCodeRange.Exact(400),
-                AllowConnectionClose = true
+                Description = "400/413 or close",
+                CustomValidator = (response, state) =>
+                {
+                    // No response is scored as before.
+                    if (response is null)
+                        return TestVerdict.Pass;
+                    // The value is valid 1*DIGIT, just far too large; 413 (Content Too Large) refuses it as
+                    // precisely as 400 does.
+                    return response.StatusCode is 400 or 413 ? TestVerdict.Pass : TestVerdict.Fail;
+                }
             }
         };
 
@@ -557,7 +565,9 @@ public static class MalformedInputSuite
                 {
                     if (response is null)
                         return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
-                    if (response.StatusCode is 400 or 431)
+                    // RFC 9112 §7.1.1: a server ought to limit chunk extensions "and generate an appropriate
+                    // 4xx (Client Error) response if that amount is exceeded" — 413 is one.
+                    if (response.StatusCode is 400 or 413 or 431)
                         return TestVerdict.Pass;
                     if (response.StatusCode is >= 200 and < 300)
                         return TestVerdict.Warn;

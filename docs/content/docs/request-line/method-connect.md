@@ -9,8 +9,8 @@ weight: 12
 | **Test ID** | `COMP-METHOD-CONNECT` |
 | **Category** | Compliance |
 | **RFC** | [RFC 9110 Section 9.3.6](https://www.rfc-editor.org/rfc/rfc9110#section-9.3.6) |
-| **Requirement** | origin server SHOULD reject |
-| **Expected** | `400`, `405`, `501`, or close; `404` = Pass |
+| **Requirement** | origin server MAY accept; MUST NOT send Content-Length or Transfer-Encoding in a 2xx |
+| **Expected** | `400`, `404`, `405`, `501` or close = Pass; `2xx` without Content-Length/Transfer-Encoding = Warn; `2xx` with either = Fail |
 
 ## What it sends
 
@@ -73,7 +73,11 @@ CONNECT is one of eight standardized HTTP methods. Unlike all other methods, CON
 
 ### Scoring Justification
 
-**Scored (SHOULD).** The RFC uses "intended for use in requests to a proxy" and "MAY accept," making it clear that origin servers are not expected to support CONNECT. While there is no MUST to reject, accepting CONNECT on an origin server has severe security implications -- it turns the server into an open proxy. The test expects rejection (`400`, `405`, `501`, or close) and treats acceptance as a failure due to the security risk.
+**Scored (SHOULD).** An origin server MAY accept CONNECT, but RFC 9110 §9.3.6 is strict about what acceptance looks like: "Any 2xx (Successful) response indicates that the sender (and all inbound proxies) will switch to tunnel mode immediately after the response header section", and "A server MUST NOT send any Transfer-Encoding or Content-Length header fields in a 2xx (Successful) response to CONNECT." Most servers that answer `2xx` here send an ordinary framed response, which breaks that MUST NOT.
+
+- **Pass:** a refusal (`400`, `404`, `405`, `501`) or close. Most origin servers do not implement CONNECT.
+- **Warn:** `2xx` without `Content-Length` or `Transfer-Encoding`. That is how a tunnel starts, and an origin server MAY accept CONNECT, but an origin server that does so turns into an open proxy.
+- **Fail:** `2xx` with `Content-Length` or `Transfer-Encoding`, or any other status.
 
 ### Edge Cases
 

@@ -712,16 +712,23 @@ public static class ComplianceSuite
                 "CONNECT example.com:443 HTTP/1.1\r\nHost: example.com:443\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                Description = "400/405/501 or close",
+                Description = "refusal or close (pass), 2xx without CL/TE (warn), 2xx with CL/TE (fail)",
                 CustomValidator = (response, state) =>
                 {
                     if (response is null)
                         return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
                     // Any refusal is fine; RFC 9110 §9.3.6 names no status code for an origin server
-                    // that does not implement CONNECT. A 2xx would mean a tunnel was established.
-                    return response.StatusCode is 400 or 404 or 405 or 501
-                        ? TestVerdict.Pass
-                        : TestVerdict.Fail;
+                    // that does not implement CONNECT.
+                    if (response.StatusCode is 400 or 404 or 405 or 501)
+                        return TestVerdict.Pass;
+                    // "An origin server MAY accept a CONNECT request", but "A server MUST NOT send any
+                    // Transfer-Encoding or Content-Length header fields in a 2xx (Successful) response to
+                    // CONNECT" (RFC 9110 §9.3.6): a 2xx is a tunnel, not a framed response.
+                    if (response.StatusCode is >= 200 and < 300)
+                        return response.Headers.ContainsKey("Content-Length") || response.Headers.ContainsKey("Transfer-Encoding")
+                            ? TestVerdict.Fail
+                            : TestVerdict.Warn;
+                    return TestVerdict.Fail;
                 }
             }
         };

@@ -10,7 +10,7 @@ weight: 50
 | **Category** | Smuggling |
 | **RFC** | [RFC 9112 §5.2](https://www.rfc-editor.org/rfc/rfc9112#section-5.2) |
 | **Requirement** | MUST reject or unfold obs-fold |
-| **Expected** | `400`, or `2xx` with connection close |
+| **Expected** | `400`, or `2xx` with connection close; no response (waiting for chunk data) = Warn; echoing `hello` = Fail |
 
 ## What it sends
 
@@ -76,6 +76,12 @@ This test is **scored**. RFC 9112 §5.2 gives two compliant server behaviors: re
 - **Pass:** `400`.
 - **Warn:** `2xx` with connection close (accepted unfold path).
 - **Fail:** `2xx` without connection close.
+
+### Timeouts and echoed bodies
+
+The body is `hello` with `Content-Length: 5`. `hello` is not valid chunked data, so a server that frames the message by Transfer-Encoding, as RFC 9112 §6.3 requires when both fields are present, reads it as the start of a chunk-size line and waits for the rest. No response before the read timeout is that path and scores **Warn**. A `2xx` that echoes `hello` means the server framed the body by Content-Length and ignored Transfer-Encoding, the disagreement request smuggling depends on, and scores **Fail**.
+
+> "If a message is received with both a Transfer-Encoding and a Content-Length header field, the Transfer-Encoding overrides the Content-Length." -- RFC 9112 Section 6.3
 
 ### Smuggling Attack Scenarios
 

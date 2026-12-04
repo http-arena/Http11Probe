@@ -10,7 +10,7 @@ weight: 1
 | **Category** | Smuggling |
 | **RFC** | [RFC 9112 §5.2](https://www.rfc-editor.org/rfc/rfc9112#section-5.2) |
 | **Requirement** | MUST |
-| **Expected** | `400` or `2xx` + close |
+| **Expected** | `400` or `2xx` + close; no response (waiting for chunk data) = Warn |
 
 ## What it sends
 
@@ -43,6 +43,12 @@ Existing test `SMUG-TE-OBS-FOLD` already covers this grammar issue in a single r
 ## Why it matters
 
 Method-specific parser branches can bypass generic TE validation. This is the class highlighted by recent OPTIONS+obs-fold smuggling disclosures.
+
+### Timeouts
+
+The body is `hello` with `Content-Length: 5`. A server that unfolds the header frames the message by Transfer-Encoding, as RFC 9112 §6.3 requires when both fields are present. `hello` is not valid chunked data, so the server reads it as the start of a chunk-size line and waits for the rest. No response before the read timeout is that path and scores **Warn**.
+
+> "If a message is received with both a Transfer-Encoding and a Content-Length header field, the Transfer-Encoding overrides the Content-Length." -- RFC 9112 Section 6.3
 
 ## Sources
 

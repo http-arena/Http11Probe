@@ -40,14 +40,69 @@ public static class SmugglingSuite
 
     private static string? AnalyzeTeWithClFallback(HttpResponse? r)
     {
-        // Tests with TE variant + CL:5 + body "hello"
-        // If server used CL → body is "hello"; if TE recognized → empty (chunked parse of "hello")
+        // Tests with TE variant + CL:5 + body "hello". If the server framed by CL, it echoes "hello".
+        // "hello" is not valid chunked data, so a server that framed by TE either rejects the body or
+        // keeps waiting for a chunk-size line (no response at all).
         if (r is null || r.StatusCode is < 200 or >= 300) return null;
-        var body = (r.Body ?? "").TrimEnd('\r', '\n');
+        var body = DechunkedBody(r).TrimEnd('\r', '\n');
         if (IsStaticResponse(body)) return StaticNote;
         if (body == "hello") return "Used CL (ignored TE variant)";
-        if (body.Length == 0) return "Used TE (treated as chunked)";
+        if (body.Length == 0) return "Empty body";
         return $"Body: {Truncate(body)}";
+    }
+
+    /// <summary>
+    /// Verdicts for the TE+CL tests that send <c>Content-Length: 5</c> and the body <c>hello</c>, which is
+    /// not valid chunked data. A server that frames by Transfer-Encoding, as RFC 9112 §6.3 requires when
+    /// both fields are present, waits for a chunk-size line that never arrives — a timeout is that path,
+    /// not a failure. A 2xx that echoes <c>hello</c> framed the body by Content-Length and ignored
+    /// Transfer-Encoding: the disagreement request smuggling relies on. Other responses are scored by
+    /// <paramref name="respond"/>.
+    /// </summary>
+    private static Func<HttpResponse?, ConnectionState, TestVerdict> TeClHelloValidator(
+        Func<HttpResponse, ConnectionState, TestVerdict> respond)
+    {
+        return (response, state) =>
+        {
+            if (response is null)
+                return state switch
+                {
+                    ConnectionState.ClosedByServer => TestVerdict.Pass,
+                    ConnectionState.TimedOut => TestVerdict.Warn,
+                    _ => TestVerdict.Fail
+                };
+            if (response.StatusCode is >= 200 and < 300
+                && DechunkedBody(response).TrimEnd('\r', '\n') == "hello")
+                return TestVerdict.Fail;
+            return respond(response, state);
+        };
+    }
+
+    /// <summary>The response body, with chunked transfer coding removed when the response uses it.</summary>
+    private static string DechunkedBody(HttpResponse r)
+    {
+        var body = r.Body ?? "";
+        if (!r.Headers.TryGetValue("Transfer-Encoding", out var te)
+            || !te.Contains("chunked", StringComparison.OrdinalIgnoreCase))
+            return body;
+        var sb = new StringBuilder();
+        var pos = 0;
+        while (pos < body.Length)
+        {
+            var lineEnd = body.IndexOf("\r\n", pos, StringComparison.Ordinal);
+            if (lineEnd < 0) return body;
+            var sizeText = body[pos..lineEnd];
+            var semi = sizeText.IndexOf(';');
+            if (semi >= 0) sizeText = sizeText[..semi];
+            if (!int.TryParse(sizeText.Trim(), System.Globalization.NumberStyles.HexNumber, null, out var size))
+                return body;
+            if (size == 0) break;
+            var start = lineEnd + 2;
+            if (start + size > body.Length) return body;
+            sb.Append(body, start, size);
+            pos = start + size + 2;
+        }
+        return sb.ToString();
     }
 
     private static string Truncate(string s) => s.Length > 40 ? s[..40] + "..." : s;
@@ -198,12 +253,9 @@ public static class SmugglingSuite
             BehavioralAnalyzer = AnalyzeTeWithClFallback,
             Expected = new ExpectedBehavior
             {
-                Description = "400/501 or 2xx+close",
-                CustomValidator = (response, state) =>
+                Description = "400/501 or close (pass), 2xx+close or chunked wait (warn), CL echo (fail)",
+                CustomValidator = TeClHelloValidator((response, state) =>
                 {
-                    if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
-
                     if (response.StatusCode is 400 or 501)
                         return TestVerdict.Pass;
 
@@ -213,7 +265,7 @@ public static class SmugglingSuite
                         return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
 
                     return TestVerdict.Fail;
-                }
+                })
             }
         };
 
@@ -343,17 +395,15 @@ public static class SmugglingSuite
             BehavioralAnalyzer = AnalyzeTeWithClFallback,
             Expected = new ExpectedBehavior
             {
-                Description = "400 or 2xx",
-                CustomValidator = (response, state) =>
+                Description = "400 or close (pass), 2xx or chunked wait (warn), CL echo (fail)",
+                CustomValidator = TeClHelloValidator((response, state) =>
                 {
-                    if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
                     if (response.StatusCode == 400)
                         return TestVerdict.Pass;
                     if (response.StatusCode is >= 200 and < 300)
                         return TestVerdict.Warn;
                     return TestVerdict.Fail;
-                }
+                })
             }
         };
 
@@ -394,17 +444,15 @@ public static class SmugglingSuite
             BehavioralAnalyzer = AnalyzeTeWithClFallback,
             Expected = new ExpectedBehavior
             {
-                Description = "400 or 2xx",
-                CustomValidator = (response, state) =>
+                Description = "400 or close (pass), 2xx or chunked wait (warn), CL echo (fail)",
+                CustomValidator = TeClHelloValidator((response, state) =>
                 {
-                    if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
                     if (response.StatusCode == 400)
                         return TestVerdict.Pass;
                     if (response.StatusCode is >= 200 and < 300)
                         return TestVerdict.Warn;
                     return TestVerdict.Fail;
-                }
+                })
             }
         };
 
@@ -562,18 +610,15 @@ public static class SmugglingSuite
             BehavioralAnalyzer = AnalyzeTeWithClFallback,
             Expected = new ExpectedBehavior
             {
-                Description = "400 or 2xx",
-                CustomValidator = (response, state) =>
+                Description = "400 or close (pass), 2xx or chunked wait (warn), CL echo (fail)",
+                CustomValidator = TeClHelloValidator((response, state) =>
                 {
-                    if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
                     if (response.StatusCode == 400)
                         return TestVerdict.Pass;
-                    // RFC 9110 §5.6.1: MUST ignore empty list elements — 2xx is compliant
                     if (response.StatusCode is >= 200 and < 300)
                         return TestVerdict.Warn;
                     return TestVerdict.Fail;
-                }
+                })
             }
         };
 
@@ -1347,22 +1392,17 @@ public static class SmugglingSuite
             BehavioralAnalyzer = AnalyzeTeWithClFallback,
             Expected = new ExpectedBehavior
             {
-                Description = "400 or 2xx+close",
-                CustomValidator = (response, state) =>
+                Description = "400 or close (pass), 2xx+close or chunked wait (warn), CL echo (fail)",
+                CustomValidator = TeClHelloValidator((response, state) =>
                 {
-                    if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
-
                     if (response.StatusCode == 400)
                         return TestVerdict.Pass;
-
                     // RFC 9112 §5.2 permits unfolding obs-fold; if unfolded to TE+CL,
                     // RFC 9112 §6.1 requires closing the connection after responding.
                     if (response.StatusCode is >= 200 and < 300)
                         return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
-
                     return TestVerdict.Fail;
-                }
+                })
             }
         };
 
@@ -1378,17 +1418,15 @@ public static class SmugglingSuite
             BehavioralAnalyzer = AnalyzeTeWithClFallback,
             Expected = new ExpectedBehavior
             {
-                Description = "400 or 2xx",
-                CustomValidator = (response, state) =>
+                Description = "400 or close (pass), 2xx or chunked wait (warn), CL echo (fail)",
+                CustomValidator = TeClHelloValidator((response, state) =>
                 {
-                    if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
                     if (response.StatusCode == 400)
                         return TestVerdict.Pass;
                     if (response.StatusCode is >= 200 and < 300)
                         return TestVerdict.Warn;
                     return TestVerdict.Fail;
-                }
+                })
             }
         };
 
@@ -2863,6 +2901,9 @@ public static class SmugglingSuite
                     return TestVerdict.Pass;
                 if (!step1.Executed || step1.ConnectionState == ConnectionState.ClosedByServer)
                     return TestVerdict.Pass;
+                // Unfolded, framed by Transfer-Encoding, and waiting for chunk data "hello" cannot provide.
+                if (step1.Response is null && step1.ConnectionState == ConnectionState.TimedOut)
+                    return TestVerdict.Warn;
                 if (step1.Response?.StatusCode is >= 200 and < 300)
                     return !step2.Executed ? TestVerdict.Pass : TestVerdict.Fail;
                 return TestVerdict.Fail;
@@ -2872,6 +2913,8 @@ public static class SmugglingSuite
                 var step1 = steps[0];
                 var step2 = steps[1];
 
+                if (step1.Response is null && step1.ConnectionState == ConnectionState.TimedOut)
+                    return "No response — framed the body as chunked and waited for chunk data";
                 if (step1.Response?.StatusCode == 405)
                     return "Server does not support OPTIONS";
                 if (step1.Response?.StatusCode == 400)

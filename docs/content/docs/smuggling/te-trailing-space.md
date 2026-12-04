@@ -10,7 +10,7 @@ weight: 6
 | **Category** | Smuggling |
 | **RFC** | [RFC 9110 §5.5](https://www.rfc-editor.org/rfc/rfc9110#section-5.5), [RFC 9112 §6.1](https://www.rfc-editor.org/rfc/rfc9112#section-6.1) |
 | **Requirement** | MAY reject or process with TE; MUST close connection if CL+TE is processed |
-| **Expected** | `400`/`501`, or `2xx` with connection close |
+| **Expected** | `400`/`501`, or `2xx` with connection close; no response (waiting for chunk data) = Warn; echoing `hello` = Fail |
 
 ## What it sends
 
@@ -82,6 +82,12 @@ This test is **scored**. RFC 9110 §5.5 requires trimming trailing OWS before fi
 - **Pass:** `400`/`501` (strict rejection path).
 - **Warn:** `2xx` with connection close (lenient parse path, still RFC-safe on connection handling).
 - **Fail:** `2xx` without connection close.
+
+### Timeouts and echoed bodies
+
+The body is `hello` with `Content-Length: 5`. `hello` is not valid chunked data, so a server that frames the message by Transfer-Encoding, as RFC 9112 §6.3 requires when both fields are present, reads it as the start of a chunk-size line and waits for the rest. No response before the read timeout is that path and scores **Warn**. A `2xx` that echoes `hello` means the server framed the body by Content-Length and ignored Transfer-Encoding, the disagreement request smuggling depends on, and scores **Fail**.
+
+> "If a message is received with both a Transfer-Encoding and a Content-Length header field, the Transfer-Encoding overrides the Content-Length." -- RFC 9112 Section 6.3
 
 ### Smuggling Attack Scenarios
 

@@ -12,8 +12,8 @@ This dashboard classifies every Http11Probe test by its [RFC 2119](https://www.r
 | Requirement Level | Count | Meaning (RFC 2119) |
 |---|---|---|
 | **MUST** | 113 | Absolute requirement — no compliant implementation may deviate |
-| **SHOULD** | 29 | Recommended — valid exceptions exist but must be understood |
-| **MAY** | 10 | Truly optional — either behavior is fully compliant |
+| **SHOULD** | 30 | Recommended — valid exceptions exist but must be understood |
+| **MAY** | 9 | Truly optional — either behavior is fully compliant |
 | **"ought to"** | 1 | Weaker than SHOULD — recommended but not normative |
 | **Unscored** | 51 | Informational — no pass/fail judgement |
 | **N/A** | 11 | Best-practice / no single RFC verb applies |
@@ -155,14 +155,14 @@ The RFC requires rejection, but the mechanism (400 status or connection close) h
 
 ---
 
-## SHOULD-Level Requirements (29 tests)
+## SHOULD-Level Requirements (30 tests)
 
 The RFC recommends this behavior. Valid exceptions exist but must be understood and justified.
 
 | # | Test ID | Suite | RFC | RFC Quote |
 |---|---------|-------|-----|-----------|
 | 1 | `COMP-HTTP10-DEFAULT-CLOSE` | Compliance | [RFC 9112 §9.3](https://www.rfc-editor.org/rfc/rfc9112#section-9.3) | "HTTP implementations **SHOULD** support persistent connections." HTTP/1.0 without keep-alive: server **SHOULD** close after response. |
-| 2 | `COMP-LEADING-CRLF` | Compliance | [RFC 9112 §2.2](https://www.rfc-editor.org/rfc/rfc9112#section-2.2) | "A server that is expecting to receive and parse a request-line **SHOULD** ignore at least one empty line (CRLF) received prior to the request-line." |
+| 2 | `COMP-LEADING-CRLF` | Compliance | [RFC 9112 §2.2](https://www.rfc-editor.org/rfc/rfc9112#section-2.2) | "A server that is expecting to receive and parse a request-line **SHOULD** ignore at least one empty line (CRLF) received prior to the request-line." One CRLF is sent: ignoring it (`2xx`) passes; rejecting it (`400` or close) warns. |
 | 3 | `RFC9112-3-MULTI-SP-REQUEST-LINE` | Compliance | [RFC 9112 §3](https://www.rfc-editor.org/rfc/rfc9112#section-3) | "A recipient **SHOULD NOT** attempt to autocorrect and then process the request without a redirect, since the invalid request-line might be deliberately crafted to bypass security filters." Multiple spaces = invalid request-line grammar. |
 | 4 | `RFC9112-3.2-FRAGMENT-IN-TARGET` | Compliance | [RFC 9112 §3.2](https://www.rfc-editor.org/rfc/rfc9112#section-3.2) | "Recipients of an invalid request-line **SHOULD** respond with either a 400 (Bad Request) error or a 301 (Moved Permanently) redirect." Fragment (#) is not part of origin-form. |
 | 5 | `RFC9112-2.3-HTTP09-REQUEST` | Compliance | [RFC 9112 §2.3](https://www.rfc-editor.org/rfc/rfc9112#section-2.3) | HTTP/0.9 has no version token. "Recipients of an invalid request-line **SHOULD** respond with either a 400 (Bad Request) error." |
@@ -185,15 +185,16 @@ The RFC recommends this behavior. Valid exceptions exist but must be understood 
 | 22 | `MAL-LONG-METHOD` | Malformed | [RFC 9112 §3](https://www.rfc-editor.org/rfc/rfc9112#section-3) | "A server that receives a method longer than any that it implements **SHOULD** respond with a 501 (Not Implemented) status code." |
 | 23 | `MAL-LONG-HEADER-VALUE` | Malformed | [RFC 9110 §5.4](https://www.rfc-editor.org/rfc/rfc9110#section-5.4) | "A server that receives a request header field line, field value, or set of fields larger than it wishes to process **MUST** respond with an appropriate 4xx (Client Error) status code." (MUST for 4xx, SHOULD for having a limit.) |
 | 24 | `MAL-LONG-HEADER-NAME` | Malformed | [RFC 9110 §5.4](https://www.rfc-editor.org/rfc/rfc9110#section-5.4) | Same as above. |
-| 25 | `COMP-UNKNOWN-METHOD` | Compliance | [RFC 9110 §9.1](https://www.rfc-editor.org/rfc/rfc9110#section-9.1) | "An origin server that receives a request method that is unrecognized or not implemented **SHOULD** respond with the 501 (Not Implemented) status code." |
+| 25 | `COMP-UNKNOWN-METHOD` | Compliance | [RFC 9110 §9.1](https://www.rfc-editor.org/rfc/rfc9110#section-9.1) | "An origin server that receives a request method that is unrecognized or not implemented **SHOULD** respond with the 501 (Not Implemented) status code." `501` passes; `405`, `400`, close or `2xx` warn. |
 | 26 | `COMP-OPTIONS-ALLOW` | Compliance | [RFC 9110 §9.3.7](https://www.rfc-editor.org/rfc/rfc9110#section-9.3.7) | "A server generating a successful response to OPTIONS **SHOULD** send any header that might indicate optional features implemented by the server and applicable to the target resource (e.g., Allow)." |
 | 27 | `COMP-CONTENT-TYPE` | Compliance | [RFC 9110 §8.3](https://www.rfc-editor.org/rfc/rfc9110#section-8.3) | "A sender that generates a message containing content **SHOULD** generate a Content-Type header field in the message." |
 | 28 | `COMP-LONG-URL-OK` | Compliance | [RFC 9112 §3](https://www.rfc-editor.org/rfc/rfc9112#section-3) | "It is RECOMMENDED that all HTTP senders and recipients support, at a minimum, request-line lengths of 8000 octets." Server **SHOULD** accept ~7900-char path. |
 | 29 | `COMP-DUPLICATE-CT` | Compliance | [RFC 9110 §5.3](https://www.rfc-editor.org/rfc/rfc9110#section-5.3) | "A sender **MUST NOT** generate multiple header fields with the same field name." Content-Type is not list-based — duplicate values **SHOULD** be rejected with 400. |
+| 30 | `COMP-HTTP12-VERSION` | Compliance | [RFC 9110 §6.2](https://www.rfc-editor.org/rfc/rfc9110#section-6.2) | A recipient that implements the major version "**SHOULD** process the message as if it were in the highest minor version within that major version to which the recipient is conformant", and "A server **MUST NOT** send a version to which it is not conformant." `HTTP/1.2` answered as HTTP/1.1 passes; `400`, `505` or close warn; a reply that claims `HTTP/1.2` fails. |
 
 ---
 
-## MAY-Level Requirements (10 tests)
+## MAY-Level Requirements (9 tests)
 
 The RFC explicitly permits either behavior. Both acceptance and rejection are fully compliant.
 
@@ -206,9 +207,8 @@ The RFC explicitly permits either behavior. Both acceptance and rejection are fu
 | 5 | `SMUG-CHUNK-EXT-LF` | Smuggling | [RFC 9112 §2.2](https://www.rfc-editor.org/rfc/rfc9112#section-2.2) | "A recipient **MAY** recognize a single LF as a line terminator." Bare LF in chunk extension — **MAY** accept. |
 | 6 | `SMUG-CHUNK-LF-TERM` | Smuggling | [RFC 9112 §2.2](https://www.rfc-editor.org/rfc/rfc9112#section-2.2) | Same — bare LF as chunk data terminator. **MAY** accept. |
 | 7 | `SMUG-CHUNK-LF-TRAILER` | Smuggling | [RFC 9112 §2.2](https://www.rfc-editor.org/rfc/rfc9112#section-2.2) | Same — bare LF in chunked trailer termination. **MAY** accept. |
-| 8 | `COMP-HTTP10-NO-HOST` | Compliance | [RFC 9112 §3.2](https://www.rfc-editor.org/rfc/rfc9112#section-3.2) | "A client **MUST** send a Host header field in all HTTP/1.1 request messages." This requirement applies only to HTTP/1.1. HTTP/1.0 without Host is valid. **MAY** accept or reject. |
-| 9 | `COMP-HTTP12-VERSION` | Compliance | [RFC 9112 §2.3](https://www.rfc-editor.org/rfc/rfc9112#section-2.3) | HTTP/1.2 has a higher minor version. A server **MAY** accept or return 505. |
-| 10 | `MAL-CL-TAB-BEFORE-VALUE` | Malformed | [RFC 9110 §5.6.3](https://www.rfc-editor.org/rfc/rfc9110#section-5.6.3) | `OWS = *( SP / HTAB )`. Tab is valid optional whitespace after the colon. Fully compliant — **MAY** accept. |
+| 8 | `COMP-HTTP10-NO-HOST` | Compliance | [RFC 9112 §3.2](https://www.rfc-editor.org/rfc/rfc9112#section-3.2) | "A client **MUST** send a Host header field in all HTTP/1.1 request messages." This requirement applies only to HTTP/1.1. HTTP/1.0 without Host is valid. Serving it (`2xx`) passes; `400` or close warns. |
+| 9 | `MAL-CL-TAB-BEFORE-VALUE` | Malformed | [RFC 9110 §5.6.3](https://www.rfc-editor.org/rfc/rfc9110#section-5.6.3) | `OWS = *( SP / HTAB )`. Tab is valid optional whitespace after the colon. Fully compliant — **MAY** accept. |
 
 ---
 
@@ -309,8 +309,8 @@ These tests don't map to a single RFC 2119 keyword but enforce defensive best pr
 | Level | Tests |
 |-------|-------|
 | MUST | 47 |
-| SHOULD | 15 |
-| MAY | 6 |
+| SHOULD | 16 |
+| MAY | 5 |
 | Unscored | 7 |
 | N/A | 1 |
 
@@ -361,7 +361,7 @@ These tests don't map to a single RFC 2119 keyword but enforce defensive best pr
 | RFC Section | Tests | Topic |
 |-------------|-------|-------|
 | RFC 9112 §2.2 | 14 | Line endings, bare CR/LF, message parsing |
-| RFC 9112 §2.3 | 6 | HTTP version |
+| RFC 9112 §2.3 | 5 | HTTP version |
 | RFC 9112 §3 | 9 | Request line, method, request-target |
 | RFC 9112 §3.2 | 11 | Host header, request-target forms |
 | RFC 9112 §5 | 7 | Header field syntax, sp-before-colon |
@@ -375,6 +375,7 @@ These tests don't map to a single RFC 2119 keyword but enforce defensive best pr
 | RFC 9112 §9.3-9.6 | 3 | Connection management |
 | RFC 9110 §5.3 | 1 | Header field duplication |
 | RFC 9110 §5.4-5.6 | 8 | Field limits, values, lists, tokens |
+| RFC 9110 §6.2 | 1 | Protocol version handling |
 | RFC 9110 §6.6.1 | 1 | Date header |
 | RFC 9110 §7.2 | 1 | Host header semantics |
 | RFC 9110 §7.8 | 5 | Upgrade |

@@ -1,6 +1,6 @@
 ---
 title: "RFC Requirement Dashboard"
-description: "Complete RFC 2119 requirement-level analysis for all 215 Http11Probe tests"
+description: "Complete RFC 2119 requirement-level analysis for all 216 Http11Probe tests"
 weight: 2
 breadcrumbs: false
 ---
@@ -12,13 +12,13 @@ This dashboard classifies every Http11Probe test by its [RFC 2119](https://www.r
 | Requirement Level | Count | Meaning (RFC 2119) |
 |---|---|---|
 | **MUST** | 113 | Absolute requirement — no compliant implementation may deviate |
-| **SHOULD** | 29 | Recommended — valid exceptions exist but must be understood |
+| **SHOULD** | 30 | Recommended — valid exceptions exist but must be understood |
 | **MAY** | 10 | Truly optional — either behavior is fully compliant |
 | **"ought to"** | 1 | Weaker than SHOULD — recommended but not normative |
 | **Unscored** | 51 | Informational — no pass/fail judgement |
 | **N/A** | 11 | Best-practice / no single RFC verb applies |
 
-**Total: 215 tests**
+**Total: 216 tests**
 
 ---
 
@@ -53,7 +53,7 @@ The RFC requires rejection, but the mechanism (400 status or connection close) h
 | 12 | `COMP-ASTERISK-WITH-GET` | Compliance | [RFC 9112 §3.2.4](https://www.rfc-editor.org/rfc/rfc9112#section-3.2.4) | "If a proxy receives an OPTIONS request with an absolute-form of request-target in which the URI has an empty path and no query component, then the last proxy on the request chain **MUST** send a request-target of '*' when it forwards the request to the indicated origin server." Only OPTIONS may use asterisk-form. |
 | 13 | `COMP-HOST-WITH-USERINFO` | Compliance | [RFC 9112 §3.2](https://www.rfc-editor.org/rfc/rfc9112#section-3.2) | "A server **MUST** respond with a 400 (Bad Request)... to any request message that contains... a Host header field with an invalid field value." (userinfo component is not valid in Host) |
 | 14 | `COMP-HOST-WITH-PATH` | Compliance | [RFC 9112 §3.2](https://www.rfc-editor.org/rfc/rfc9112#section-3.2) | "A server **MUST** respond with a 400 (Bad Request)... to any request message that contains... a Host header field with an invalid field value." (path component is not valid in Host) |
-| 15 | `COMP-HOST-EMPTY-VALUE` | Compliance | [RFC 9112 §3.2](https://www.rfc-editor.org/rfc/rfc9112#section-3.2) | "A server **MUST** respond with a 400 (Bad Request)... to any request message that contains... a Host header field with an invalid field value." |
+| 15 | `COMP-HOST-EMPTY-ABSOLUTE-FORM` | Compliance | [RFC 9112 §3.2.2](https://www.rfc-editor.org/rfc/rfc9112#section-3.2.2) | "When an origin server receives a request with an absolute-form of request-target, the origin server **MUST** ignore the received Host header field (if any) and instead use the host information of the request-target." Empty Host with an absolute-form target: 2xx = pass, 400 = warn. |
 | 16 | `COMP-VERSION-MISSING-MINOR` | Compliance | [RFC 9112 §2.3](https://www.rfc-editor.org/rfc/rfc9112#section-2.3) | Grammar: `HTTP-version = HTTP-name "/" DIGIT "." DIGIT`. "HTTP/1" has no minor version digit — violates the grammar. **MUST** reject. |
 | 17 | `COMP-VERSION-LEADING-ZEROS` | Compliance | [RFC 9112 §2.3](https://www.rfc-editor.org/rfc/rfc9112#section-2.3) | Grammar: `HTTP-version = HTTP-name "/" DIGIT "." DIGIT`. Each version component is exactly one DIGIT — "01" is two digits. **MUST** reject. |
 | 18 | `COMP-VERSION-WHITESPACE` | Compliance | [RFC 9112 §2.3](https://www.rfc-editor.org/rfc/rfc9112#section-2.3) | Grammar: `HTTP-version = HTTP-name "/" DIGIT "." DIGIT`. No whitespace is permitted within the version token. **MUST** reject. |
@@ -155,7 +155,7 @@ The RFC requires rejection, but the mechanism (400 status or connection close) h
 
 ---
 
-## SHOULD-Level Requirements (29 tests)
+## SHOULD-Level Requirements (30 tests)
 
 The RFC recommends this behavior. Valid exceptions exist but must be understood and justified.
 
@@ -190,6 +190,7 @@ The RFC recommends this behavior. Valid exceptions exist but must be understood 
 | 27 | `COMP-CONTENT-TYPE` | Compliance | [RFC 9110 §8.3](https://www.rfc-editor.org/rfc/rfc9110#section-8.3) | "A sender that generates a message containing content **SHOULD** generate a Content-Type header field in the message." |
 | 28 | `COMP-LONG-URL-OK` | Compliance | [RFC 9112 §3](https://www.rfc-editor.org/rfc/rfc9112#section-3) | "It is RECOMMENDED that all HTTP senders and recipients support, at a minimum, request-line lengths of 8000 octets." Server **SHOULD** accept ~7900-char path. |
 | 29 | `COMP-DUPLICATE-CT` | Compliance | [RFC 9110 §5.3](https://www.rfc-editor.org/rfc/rfc9110#section-5.3) | "A sender **MUST NOT** generate multiple header fields with the same field name." Content-Type is not list-based — duplicate values **SHOULD** be rejected with 400. |
+| 30 | `COMP-HOST-EMPTY-VALUE` | Compliance | [RFC 9112 §3.3](https://www.rfc-editor.org/rfc/rfc9112#section-3.3) | "If the target URI's authority component is empty and its URI scheme requires a non-empty authority (as is the case for "http" and "https"), the server can reject the request or determine whether a configured default applies that is consistent with the incoming connection's context." Origin-form with an empty Host has no authority; a client **MUST** send exactly this when the target URI has none (RFC 9112 §3.2). 400 = pass, 2xx = warn. |
 
 ---
 
@@ -304,12 +305,12 @@ These tests don't map to a single RFC 2119 keyword but enforce defensive best pr
 
 ## Requirement Level by Suite
 
-### Compliance Suite (76 tests)
+### Compliance Suite (77 tests)
 
 | Level | Tests |
 |-------|-------|
 | MUST | 47 |
-| SHOULD | 15 |
+| SHOULD | 16 |
 | MAY | 6 |
 | Unscored | 7 |
 | N/A | 1 |
@@ -364,6 +365,7 @@ These tests don't map to a single RFC 2119 keyword but enforce defensive best pr
 | RFC 9112 §2.3 | 6 | HTTP version |
 | RFC 9112 §3 | 9 | Request line, method, request-target |
 | RFC 9112 §3.2 | 11 | Host header, request-target forms |
+| RFC 9112 §3.3 | 1 | Reconstructing the target URI (empty Host) |
 | RFC 9112 §5 | 7 | Header field syntax, sp-before-colon |
 | RFC 9112 §5.2 | 4 | Obsolete line folding |
 | RFC 9112 §6.1 | 29 | Transfer-Encoding, CL+TE ambiguity |

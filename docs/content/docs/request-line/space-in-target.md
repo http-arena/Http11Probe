@@ -11,7 +11,7 @@ weight: 32
 | **Scored** | Yes |
 | **RFC** | [RFC 9112 §3.2](https://www.rfc-editor.org/rfc/rfc9112#section-3.2) |
 | **RFC Level** | SHOULD |
-| **Expected** | `400` or connection close; `505` = Warn; `301` = Pass; `2xx` = Warn |
+| **Expected** | `400` or connection close; `505` = Warn; `301` = Pass; `2xx` or `404` = Warn |
 
 ## What it sends
 
@@ -41,7 +41,7 @@ A server that accepts a bare space in the request-target must be performing heur
 
 - **Pass** — Server rejects with `400` or closes the connection
 - **Pass** — Server answers `301` with the request-target properly encoded, the RFC's other recommended answer
-- **Warn** — Server accepts the request: RFC 9112 §3.2 asks recipients to reject an invalid request-line at SHOULD level ("A recipient SHOULD NOT attempt to autocorrect and then process the request without a redirect"), so accepting it is a deviation rather than a violation
+- **Warn** — Server accepts the request, whether it answers `2xx` or `404` for the resource: RFC 9112 §3.2 asks recipients to reject an invalid request-line at SHOULD level ("A recipient SHOULD NOT attempt to autocorrect and then process the request without a redirect"), so accepting it is a deviation rather than a violation
 
 ### Other rejection codes
 

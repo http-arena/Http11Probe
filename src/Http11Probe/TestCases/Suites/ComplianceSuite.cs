@@ -975,7 +975,7 @@ public static class ComplianceSuite
             PayloadFactory = ctx => MakeRequest($"GET\t/ HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                Description = "400 or 2xx; close/timeout = warn",
+                Description = "400, 2xx or 404; close/timeout = warn",
                 CustomValidator = (response, state) =>
                 {
                     if (response is null)
@@ -987,7 +987,8 @@ public static class ComplianceSuite
                     // RFC 9112 §3.2 asks for 400 for an invalid request-line.
                     if (response.StatusCode is 505 or 501)
                         return TestVerdict.Warn;
-                    if (response.StatusCode is >= 200 and < 300)
+                    // 404: the server split the line on the tab and looked the target up, just as with a 2xx.
+                    if (response.StatusCode is (>= 200 and < 300) or 404)
                         return TestVerdict.Warn;
                     return TestVerdict.Fail;
                 }

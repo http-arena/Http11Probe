@@ -82,10 +82,12 @@ It writes `probe-<ServerDir>.json` (one per server), plus `probe-data.js` and `d
 
 ```
 docker build -t probe-actix -f src/Servers/ActixServer/Dockerfile .
-docker run -d --name probe-target --network host probe-actix
+docker run -d --name probe-target --network host --memory 2g --memory-swap 2g probe-actix
 dotnet run --project src/Http11Probe.Cli -- --host localhost --port 8080
 docker rm -f probe-target
 ```
+
+Keep the memory cap: a malformed request can leave a server allocating memory without end, and without a cap that can freeze the whole machine, even after the probe has finished.
 
 You can also point the probe at any HTTP/1.1 server you already have running:
 

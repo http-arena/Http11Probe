@@ -11,6 +11,9 @@ public sealed class TestRunner
 {
     private readonly TestRunOptions _options;
 
+    // Whether waiting for a server that is down makes sense: it has accepted a connection, and we have not given up on it.
+    private bool _serverSeen;
+
     public TestRunner(TestRunOptions options)
     {
         _options = options;
@@ -43,12 +46,7 @@ public sealed class TestRunner
                 continue;
             }
 
-            var result = testCase switch
-            {
-                SequenceTestCase seq => await RunSequenceAsync(seq, context),
-                TestCase single => await RunSingleAsync(single, context),
-                _ => throw new InvalidOperationException($"Unknown test case type: {testCase.GetType().Name}")
-            };
+            var result = await RunTestAsync(testCase, context);
             results.Add(result);
             onResult?.Invoke(result);
         }
@@ -61,6 +59,34 @@ public sealed class TestRunner
             TotalDuration = totalSw.Elapsed
         };
     }
+
+    /// <summary>
+    /// Runs a test, and repeats it once if the server is down. The test that notices is not always the one that caused
+    /// it: a server can die of an earlier request that it kept working on after the probe had hung up. So the server gets
+    /// time to come back, and only a test that brings it down again is blamed.
+    /// </summary>
+    private async Task<TestResult> RunTestAsync(ITestCase testCase, TestContext context)
+    {
+        var result = await RunOnceAsync(testCase, context);
+        if (!result.ServerDown || !_serverSeen)
+            return result;
+
+        _serverSeen = await WaitForServerAsync();
+        if (!_serverSeen)
+            return result;
+
+        result = await RunOnceAsync(testCase, context);
+        if (result.ServerDown)
+            _serverSeen = await WaitForServerAsync();
+        return result;
+    }
+
+    private async Task<TestResult> RunOnceAsync(ITestCase testCase, TestContext context) => testCase switch
+    {
+        SequenceTestCase seq => await RunSequenceAsync(seq, context),
+        TestCase single => await RunSingleAsync(single, context),
+        _ => throw new InvalidOperationException($"Unknown test case type: {testCase.GetType().Name}")
+    };
 
     private async Task<TestResult> RunSingleAsync(TestCase testCase, TestContext context)
     {
@@ -79,9 +105,12 @@ public sealed class TestRunner
                     Verdict = TestVerdict.Error,
                     ConnectionState = connectState,
                     ErrorMessage = $"Failed to connect: {connectState}",
+                    ServerDown = connectState == ConnectionState.Error,
                     Duration = sw.Elapsed
                 };
             }
+
+            _serverSeen = true;
 
             // Send the primary payload
             var payload = testCase.PayloadFactory(context);
@@ -106,11 +135,11 @@ public sealed class TestRunner
 
             // Many tests accept a close with no response as a rejection, and a crash looks the same on the wire.
             // If the server no longer accepts connections, this request took it down: that is a failure.
-            if (response is null && connectionState == ConnectionState.ClosedByServer && !await IsServerAliveAsync())
+            var crashed = response is null && connectionState == ConnectionState.ClosedByServer && !await IsServerAliveAsync();
+            if (crashed)
             {
                 verdict = TestVerdict.Fail;
-                behavioralNote = "Server stopped accepting connections after this request (crashed)";
-                await WaitForServerAsync();
+                behavioralNote = CrashNote;
             }
 
             return new TestResult
@@ -122,6 +151,7 @@ public sealed class TestRunner
                 BehavioralNote = behavioralNote,
                 RawRequest = rawRequest,
                 DrainCaughtData = drainCaughtData,
+                ServerDown = crashed,
                 Duration = sw.Elapsed
             };
         }
@@ -133,10 +163,13 @@ public sealed class TestRunner
                 Verdict = TestVerdict.Error,
                 ConnectionState = ConnectionState.Error,
                 ErrorMessage = ex.Message,
+                ServerDown = !await IsServerAliveAsync(),
                 Duration = sw.Elapsed
             };
         }
     }
+
+    private const string CrashNote = "Server stopped accepting connections after this request (crashed)";
 
     /// <summary>
     /// True unless the server refuses a new connection. A busy server still completes the TCP handshake (the kernel
@@ -150,10 +183,10 @@ public sealed class TestRunner
     }
 
     /// <summary>
-    /// After a crash, waits up to 20 s for the server to accept connections again (a restart policy can bring it
-    /// back), so the remaining tests measure the server rather than its absence.
+    /// Waits up to 20 s for a server that is down to accept connections again (a restart policy can bring it back),
+    /// so the remaining tests measure the server rather than its absence. False if it did not come back.
     /// </summary>
-    private async Task WaitForServerAsync()
+    private async Task<bool> WaitForServerAsync()
     {
         var sw = Stopwatch.StartNew();
         while (sw.Elapsed < TimeSpan.FromSeconds(20))
@@ -161,8 +194,10 @@ public sealed class TestRunner
             await Task.Delay(500);
             await using var probe = new RawTcpClient(_options.ConnectTimeout, _options.ReadTimeout);
             if (await probe.ConnectAsync(_options.Host, _options.Port) == ConnectionState.Open)
-                return;
+                return true;
         }
+
+        return false;
     }
 
     private async Task<TestResult> RunSequenceAsync(SequenceTestCase seq, TestContext context)
@@ -182,9 +217,12 @@ public sealed class TestRunner
                     Verdict = TestVerdict.Error,
                     ConnectionState = connectState,
                     ErrorMessage = $"Failed to connect: {connectState}",
+                    ServerDown = connectState == ConnectionState.Error,
                     Duration = sw.Elapsed
                 };
             }
+
+            _serverSeen = true;
 
             var stepResults = new List<StepResult>();
             var rawRequestParts = new List<string>();
@@ -315,6 +353,15 @@ public sealed class TestRunner
             var verdict = seq.Validator(stepResults);
             var behavioralNote = seq.BehavioralAnalyzer?.Invoke(stepResults);
 
+            // The same rule as for a single request: a crash is not a close
+            var crashed = stepResults.FindLast(s => s.Executed) is { Response: null, ConnectionState: ConnectionState.ClosedByServer }
+                && !await IsServerAliveAsync();
+            if (crashed)
+            {
+                verdict = TestVerdict.Fail;
+                behavioralNote = CrashNote;
+            }
+
             // Build combined raw response for display
             var rawResponseParts = new List<string>();
             foreach (var sr in stepResults)
@@ -351,6 +398,7 @@ public sealed class TestRunner
                 BehavioralNote = behavioralNote,
                 RawRequest = string.Join("\n\n", rawRequestParts),
                 DrainCaughtData = drainCaughtData,
+                ServerDown = crashed,
                 Duration = sw.Elapsed
             };
         }
@@ -362,6 +410,7 @@ public sealed class TestRunner
                 Verdict = TestVerdict.Error,
                 ConnectionState = ConnectionState.Error,
                 ErrorMessage = ex.Message,
+                ServerDown = !await IsServerAliveAsync(),
                 Duration = sw.Elapsed
             };
         }

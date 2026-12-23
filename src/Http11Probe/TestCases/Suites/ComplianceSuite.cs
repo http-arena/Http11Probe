@@ -1085,14 +1085,19 @@ public static class ComplianceSuite
                 $"GET / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nConnection: close\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                Description = "2xx + close",
+                Description = "2xx that says Connection: close, then close (pass); closed without saying so (warn)",
                 CustomValidator = (response, state) =>
                 {
                     if (response is null)
                         return TestVerdict.Fail;
-                    if (response.StatusCode is >= 200 and < 300)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
-                    return TestVerdict.Fail;
+                    if (response.StatusCode is < 200 or >= 300 || state != ConnectionState.ClosedByServer)
+                        return TestVerdict.Fail;
+                    // RFC 9112 §9.6: "The server SHOULD send a "close" connection option in its final response on that
+                    // connection." Without it, a client that reuses the connection finds it closed.
+                    return response.Headers.TryGetValue("Connection", out var options)
+                        && options.Split(',', StringSplitOptions.TrimEntries).Contains("close", StringComparer.OrdinalIgnoreCase)
+                            ? TestVerdict.Pass
+                            : TestVerdict.Warn;
                 }
             }
         };

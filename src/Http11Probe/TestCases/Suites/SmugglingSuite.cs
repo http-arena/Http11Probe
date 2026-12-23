@@ -1120,20 +1120,23 @@ public static class SmugglingSuite
             RfcReference = "RFC 9112 §6.1",
             Scored = false,
             PayloadFactory = ctx => MakeRequest(
-                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer_Encoding: chunked\r\nContent-Length: 5\r\n\r\nhello"),
-            BehavioralAnalyzer = AnalyzeTeWithClFallback,
+                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer_Encoding: chunked\r\nContent-Length: 23\r\n\r\nD\r\nhello-bananas\r\n0\r\n\r\n"),
+            BehavioralAnalyzer = AnalyzeClTeBoth,
             Expected = new ExpectedBehavior
             {
-                Description = "2xx; 400 or close = warn",
+                Description = "2xx (pass), 400 or close (warn), body decoded as chunks (fail)",
                 CustomValidator = (response, state) =>
                 {
-                    // A server that takes the field for Transfer-Encoding finds no valid chunk in "hello" and answers
-                    // 400, so a refusal is not a sign of safety here.
                     if (response is null)
                         return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
                     if (response.StatusCode == 400)
                         return TestVerdict.Warn;
-                    return response.StatusCode is >= 200 and < 300 ? TestVerdict.Pass : TestVerdict.Fail;
+                    if (response.StatusCode is < 200 or >= 300)
+                        return TestVerdict.Fail;
+                    // The decoded body means the server took the unknown field for Transfer-Encoding.
+                    return DechunkedBody(response).TrimEnd('\r', '\n') == "hello-bananas"
+                        ? TestVerdict.Fail
+                        : TestVerdict.Pass;
                 }
             }
         };

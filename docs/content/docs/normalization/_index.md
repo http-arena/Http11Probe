@@ -1,6 +1,6 @@
 ---
 title: Header Normalization
-description: "Echo-based tests checking whether servers normalize malformed header names — underscore-to-hyphen, tab in name, or case folding on Transfer-Encoding."
+description: "Echo-based tests checking whether servers normalize malformed header names — underscore-to-hyphen, tab in name — and whether Transfer-Encoding works in capitals."
 weight: 8
 sidebar:
   open: false
@@ -10,7 +10,7 @@ Header normalization tests examine how servers transform malformed header names 
 
 ## How the Echo Endpoint Works
 
-Each normalization test sends a `POST /echo` request with a valid `Content-Length` for body framing, plus an additional malformed header. The `/echo` endpoint reflects all received headers back in the response body, one per line:
+Each normalization test except `NORM-CASE-TE` sends a `POST /echo` request with a valid `Content-Length` for body framing, plus an additional malformed header. The `/echo` endpoint reflects all received headers back in the response body, one per line:
 
 ```
 Host: localhost:8080
@@ -45,5 +45,5 @@ Http11Probe then parses the echo response to determine what happened to the malf
 ### Unscored
 
 {{< cards >}}
-  {{< card link="case-te" title="CASE-TE" subtitle="All-uppercase TRANSFER-ENCODING — case normalization check." >}}
+  {{< card link="case-te" title="CASE-TE" subtitle="TRANSFER-ENCODING in capitals must frame the body." >}}
 {{< /cards >}}

@@ -106,67 +106,6 @@ public static class NormalizationSuite
         };
     }
 
-    /// <summary>
-    /// Validator for NORM-CASE-TE where standard and malformed names differ only
-    /// in casing. Uses case-sensitive matching to distinguish normalization from preservation.
-    /// </summary>
-    private static Func<HttpResponse?, ConnectionState, TestVerdict> MakeCaseValidator(
-        string standardName, string originalCasing, string probeValue)
-    {
-        return (response, state) =>
-        {
-            if (response is null)
-                return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
-            // Only a 400 rejects the malformed field. Other errors (404, 405, 500 ...) are about something
-            // else, and say nothing about how the field was handled (#88).
-            if (response.StatusCode == 400)
-                return TestVerdict.Pass;
-            if (response.StatusCode >= 400)
-                return TestVerdict.Fail;
-            if (response.StatusCode is >= 200 and < 300)
-            {
-                var body = response.Body ?? "";
-                if (string.IsNullOrWhiteSpace(body) || !body.Contains(':'))
-                    return TestVerdict.Pass;
-                var headers = ParseEchoHeaders(body);
-                foreach (var (name, values) in headers)
-                {
-                    if (!values.Any(v => v.Equals(probeValue, StringComparison.OrdinalIgnoreCase)))
-                        continue;
-                    // Exact match with original casing → preserved
-                    if (name == originalCasing) return TestVerdict.Warn;
-                    // Any other casing → normalized
-                    if (name.Equals(standardName, StringComparison.OrdinalIgnoreCase))
-                        return TestVerdict.Fail;
-                }
-                return TestVerdict.Pass;
-            }
-            return TestVerdict.Fail;
-        };
-    }
-
-    private static Func<HttpResponse?, string?> MakeCaseAnalyzer(
-        string standardName, string originalCasing, string probeValue)
-    {
-        return response =>
-        {
-            if (response is null || response.StatusCode is < 200 or >= 300) return null;
-            var body = response.Body ?? "";
-            if (string.IsNullOrWhiteSpace(body) || !body.Contains(':'))
-                return "Static response";
-            var headers = ParseEchoHeaders(body);
-            foreach (var (name, values) in headers)
-            {
-                if (!values.Any(v => v.Equals(probeValue, StringComparison.OrdinalIgnoreCase)))
-                    continue;
-                if (name == originalCasing) return $"Preserved: {name}";
-                if (name.Equals(standardName, StringComparison.OrdinalIgnoreCase))
-                    return $"Normalized: {originalCasing} \u2192 {name}";
-            }
-            return "Dropped";
-        };
-    }
-
     public static IEnumerable<TestCase> GetTestCases()
     {
         yield return new TestCase
@@ -220,18 +159,19 @@ public static class NormalizationSuite
         yield return new TestCase
         {
             Id = "NORM-CASE-TE",
-            Description = "All-uppercase TRANSFER-ENCODING — checks if server normalizes header name casing",
+            Description = "TRANSFER-ENCODING in capitals must frame the body like Transfer-Encoding: field names are case-insensitive",
             Category = TestCategory.Normalization,
             RfcLevel = RfcLevel.NotApplicable,
+            RfcReference = "RFC 9110 §5.1",
             Scored = false,
             PayloadFactory = ctx => MakeRequest(
-                $"POST /echo HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 11\r\nTRANSFER-ENCODING: chunked\r\n\r\nhello world"),
+                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTRANSFER-ENCODING: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                Description = "Reject/drop (pass), normalize casing (fail), preserve (warn)",
-                CustomValidator = MakeCaseValidator("Transfer-Encoding", "TRANSFER-ENCODING", "chunked")
+                Description = "2xx + echo",
+                CustomValidator = ComplianceSuite.EchoValidator("hello")
             },
-            BehavioralAnalyzer = MakeCaseAnalyzer("Transfer-Encoding", "TRANSFER-ENCODING", "chunked")
+            BehavioralAnalyzer = ComplianceSuite.EchoAnalyzer("hello")
         };
 
         yield return new TestCase

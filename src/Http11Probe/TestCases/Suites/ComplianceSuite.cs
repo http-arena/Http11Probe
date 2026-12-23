@@ -2181,7 +2181,7 @@ public static class ComplianceSuite
         return sb.ToString();
     }
 
-    private static Func<HttpResponse?, string?> EchoAnalyzer(string expectedBody)
+    internal static Func<HttpResponse?, string?> EchoAnalyzer(string expectedBody)
     {
         return response =>
         {
@@ -2194,7 +2194,7 @@ public static class ComplianceSuite
         };
     }
 
-    private static Func<HttpResponse?, ConnectionState, TestVerdict> EchoValidator(string expectedBody)
+    internal static Func<HttpResponse?, ConnectionState, TestVerdict> EchoValidator(string expectedBody)
     {
         return (response, state) =>
         {

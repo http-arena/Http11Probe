@@ -348,8 +348,10 @@ public static class MalformedInputSuite
             Id = "MAL-CL-OVERFLOW",
             Description = "Content-Length too large for a 64-bit integer must not overflow: reject it (400/413) or wait for the body",
             Category = TestCategory.MalformedInput,
+            // 2^64 + 5. A parser that overflows, in 32 or 64 bits, is left with 5, takes "hello" for the whole body and
+            // answers. Most other huge values wrap to another huge value, and waiting for that many octets looks correct.
             PayloadFactory = ctx => MakeRequest(
-                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 99999999999999999999\r\n\r\n"),
+                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 18446744073709551621\r\n\r\nhello"),
             Expected = new ExpectedBehavior
             {
                 // The value is valid 1*DIGIT; a server that does not overflow waits for that many octets.
@@ -415,8 +417,10 @@ public static class MalformedInputSuite
             Id = "MAL-CHUNK-SIZE-OVERFLOW",
             Description = "Chunk size with integer overflow must be rejected",
             Category = TestCategory.MalformedInput,
+            // 2^64 + 5. A parser that overflows, in 32 or 64 bits, is left with 5, reads "hello" and answers. With
+            // FFFFFFFFFFFFFFFF0 it is left with another huge size, and waiting for that much data looks correct.
             PayloadFactory = ctx => MakeRequest(
-                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked\r\n\r\nFFFFFFFFFFFFFFFF0\r\nhello\r\n0\r\n\r\n"),
+                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked\r\n\r\n10000000000000005\r\nhello\r\n0\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
                 // A parser that does not overflow reads an enormous chunk size and waits for the data.

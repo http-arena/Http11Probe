@@ -1,6 +1,6 @@
 ---
 title: "If-Modified-Since Future — Caching"
-description: "This is a sequence test — it sends an If-Modified-Since header with a date far in the future to check whether the server correctly ignores it. Tested against RFC 9110 §13.1.3."
+description: "This is a sequence test — it sends an If-Modified-Since header with a date far in the future to check whether the server evaluates it like any other date. Tested against RFC 9110 §13.1.3."
 weight: 15
 ---
 
@@ -12,18 +12,17 @@ weight: 15
 | **Scored** | No |
 | **RFC** | [RFC 9110 §13.1.3](https://www.rfc-editor.org/rfc/rfc9110#section-13.1.3) |
 | **RFC Level** | SHOULD |
-| **Expected** | `200` |
+| **Expected** | `304`; `200` = Warn |
 
 ## What it does
 
-This is a **sequence test** — it sends an `If-Modified-Since` header with a date far in the future to check whether the server correctly ignores it.
+This is a **sequence test** — it sends an `If-Modified-Since` header with a date far in the future to check whether the server evaluates it like any other date.
 
 ### Step 1: Initial GET (confirm 2xx)
 
 ```http
 GET / HTTP/1.1\r\n
 Host: localhost:8080\r\n
-Connection: keep-alive\r\n
 \r\n
 ```
 
@@ -52,7 +51,7 @@ Under RFC 9110, a last-modification date earlier than the field value means the 
 
 ## Why it matters
 
-A server that blindly compares dates without checking whether the date is in the future could incorrectly return `304 Not Modified` for every request with a future timestamp, allowing cache-poisoning or stale-content attacks.
+A client whose clock runs fast, or one that sends its own time instead of the `Last-Modified` it received, produces dates like this one. A `304` saves it the download. Servers that still follow RFC 2616 send the resource again.
 
 ## Verdicts
 

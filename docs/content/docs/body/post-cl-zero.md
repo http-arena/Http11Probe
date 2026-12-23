@@ -10,7 +10,7 @@ weight: 2
 | **Category** | Compliance |
 | **RFC** | [RFC 9112 Section 6.2](https://www.rfc-editor.org/rfc/rfc9112#section-6.2) |
 | **Requirement** | MUST accept |
-| **Expected** | `2xx` or close |
+| **Expected** | `2xx` |
 
 ## What it sends
 
@@ -74,7 +74,7 @@ A `*OCTET` production with zero repetitions (empty string) is valid. A zero-leng
 
 ### Scored / Unscored justification
 
-**Scored.** RFC 9112 Section 6.3 establishes that Content-Length "defines the expected message body length in octets." A value of 0 unambiguously means zero bytes. The server must process this as a complete request with an empty body. There is no ambiguity or discretionary latitude. The `AllowConnectionClose` flag is set because a server may legitimately close the connection after processing a POST (e.g., if it does not support keep-alive for POST), but it must still process the request.
+**Scored.** RFC 9112 Section 6.3 establishes that Content-Length "defines the expected message body length in octets." A value of 0 unambiguously means zero bytes. The server must process this as a complete request with an empty body. There is no ambiguity or discretionary latitude. A server may close the connection after its answer, but a close without an answer fails: the client cannot tell whether the request was processed.
 
 ### Edge cases
 

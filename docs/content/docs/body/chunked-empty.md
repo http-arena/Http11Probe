@@ -10,7 +10,7 @@ weight: 8
 | **Category** | Compliance |
 | **RFC** | [RFC 9112 Section 7.1](https://www.rfc-editor.org/rfc/rfc9112#section-7.1) |
 | **Requirement** | MUST accept |
-| **Expected** | `2xx` or close |
+| **Expected** | `2xx` |
 
 ## What it sends
 
@@ -78,7 +78,7 @@ trailer-section = *( field-line CRLF )
 
 ### Scored / Unscored justification
 
-**Scored.** The requirement uses MUST ("A recipient MUST be able to parse and decode the chunked transfer coding"). The `*chunk` production (zero or more) explicitly allows an empty body. The server must accept this and respond with `2xx` or close the connection cleanly. The `AllowConnectionClose` flag is set because some servers may close the connection after processing a zero-length chunked body, which is acceptable behavior.
+**Scored.** The requirement uses MUST ("A recipient MUST be able to parse and decode the chunked transfer coding"). The `*chunk` production (zero or more) explicitly allows an empty body. The server must accept this and respond with `2xx`. It may close the connection after its answer, but a close without an answer fails: the client cannot tell whether the request was processed.
 
 ### Edge cases
 

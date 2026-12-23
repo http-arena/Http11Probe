@@ -626,8 +626,7 @@ public static class ComplianceSuite
                 $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 0\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                ExpectedStatus = StatusCodeRange.Range2xx,
-                AllowConnectionClose = true
+                ExpectedStatus = StatusCodeRange.Range2xx
             }
         };
 
@@ -641,12 +640,11 @@ public static class ComplianceSuite
                 $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                Description = "2xx or close (pass), 411 (warn)",
+                Description = "2xx (pass), 411 (warn)",
                 CustomValidator = (response, state) =>
                 {
-                    // No response is scored as before.
                     if (response is null)
-                        return TestVerdict.Pass;
+                        return TestVerdict.Fail;
                     if (response.StatusCode is >= 200 and < 300)
                         return TestVerdict.Pass;
                     // RFC 9110 §15.5.12: 411 means the server "refuses to accept the request without a
@@ -727,8 +725,7 @@ public static class ComplianceSuite
                 $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                ExpectedStatus = StatusCodeRange.Range2xx,
-                AllowConnectionClose = true
+                ExpectedStatus = StatusCodeRange.Range2xx
             }
         };
 

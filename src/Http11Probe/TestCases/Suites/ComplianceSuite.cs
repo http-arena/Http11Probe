@@ -1023,19 +1023,19 @@ public static class ComplianceSuite
             PayloadFactory = ctx => MakeRequest($"GET\t/ HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                Description = "400 or 2xx; close/timeout = warn",
+                Description = "400 (pass); 2xx, 404, 501, 505 or close (warn)",
                 CustomValidator = (response, state) =>
                 {
                     if (response is null)
-                        return state is ConnectionState.ClosedByServer or ConnectionState.TimedOut
-                            ? TestVerdict.Warn : TestVerdict.Fail;
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
                     if (response.StatusCode == 400)
                         return TestVerdict.Pass;
                     // 505 or 501 (the tab made the method unrecognizable) also rejects the request;
                     // RFC 9112 §3.2 asks for 400 for an invalid request-line.
                     if (response.StatusCode is 505 or 501)
                         return TestVerdict.Warn;
-                    if (response.StatusCode is >= 200 and < 300)
+                    // 404: the server split the line on the tab and looked the target up, just as with a 2xx.
+                    if (response.StatusCode is (>= 200 and < 300) or 404)
                         return TestVerdict.Warn;
                     return TestVerdict.Fail;
                 }

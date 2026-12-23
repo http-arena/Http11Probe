@@ -25,7 +25,8 @@ public sealed class ExpectedBehavior
     /// <summary>
     /// The request-line is invalid. RFC 9112 §3.2: recipients "SHOULD respond with either a 400 (Bad Request) error
     /// or a 301 (Moved Permanently) redirect with the request-target properly encoded", and "SHOULD NOT attempt to
-    /// autocorrect and then process the request". A 301 passes; a 2xx is Warn.
+    /// autocorrect and then process the request". A 301 passes. A 2xx is Warn, and so is a 404: the server looked the
+    /// target up instead of refusing the line, and only the routes behind it decide which of the two comes back.
     /// </summary>
     public bool InvalidRequestLine { get; init; }
 
@@ -43,7 +44,7 @@ public sealed class ExpectedBehavior
     {
         var description = Description ?? BuildDescription();
         if (InvalidRequestLine)
-            description += "; 301 = pass";
+            description += "; 301 = pass; 404 = warn";
         if (AcceptIsWarn || InvalidRequestLine)
             description += "; 2xx = warn";
         if (Http09AnswerIsWarn)
@@ -77,6 +78,8 @@ public sealed class ExpectedBehavior
         {
             if (InvalidRequestLine && response.StatusCode == 301)
                 return TestVerdict.Pass;
+            if (InvalidRequestLine && response.StatusCode == 404)
+                return TestVerdict.Warn;
             if ((AcceptIsWarn || InvalidRequestLine) && response.StatusCode is >= 200 and < 300)
                 return TestVerdict.Warn;
         }

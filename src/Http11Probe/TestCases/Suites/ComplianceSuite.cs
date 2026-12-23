@@ -1916,21 +1916,24 @@ public static class ComplianceSuite
                 $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 5\r\nExpect: 100-continue\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                Description = "100 Continue or a final status before the body is sent",
+                Description = "100 Continue or a final status before the body is sent; 408 (fail)",
                 CustomValidator = (response, state) =>
                 {
-                    // The body is never sent: a server that waits for it times out.
-                    if (response is null)
+                    // The body is never sent: a server that waits for it says nothing, or 408 when its patience ends.
+                    if (response is null or { StatusCode: 408 })
                         return TestVerdict.Fail;
                     return TestVerdict.Pass;
                 }
             },
             BehavioralAnalyzer = response =>
             {
-                if (response is null) return "No response while the body was withheld — server waited for the content";
-                return response.StatusCode == 100
-                    ? "Sent 100 Continue before the body"
-                    : $"Sent final status {response.StatusCode} before the body";
+                return response?.StatusCode switch
+                {
+                    null => "No response while the body was withheld",
+                    100 => "Sent 100 Continue before the body",
+                    408 => "Waited for the body until its own timeout (408)",
+                    var status => $"Sent final status {status} before the body"
+                };
             }
         };
     }

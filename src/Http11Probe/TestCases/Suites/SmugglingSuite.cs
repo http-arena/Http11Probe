@@ -1115,25 +1115,28 @@ public static class SmugglingSuite
         yield return new TestCase
         {
             Id = "SMUG-TRANSFER_ENCODING",
-            Description = "Transfer_Encoding (underscore) header with CL — not a valid header but some parsers accept",
+            Description = "Transfer_Encoding (underscore) header with CL — a valid but unknown field that must not act as Transfer-Encoding",
             Category = TestCategory.Smuggling,
             RfcReference = "RFC 9112 §6.1",
             Scored = false,
             PayloadFactory = ctx => MakeRequest(
-                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer_Encoding: chunked\r\nContent-Length: 5\r\n\r\nhello"),
-            BehavioralAnalyzer = AnalyzeTeWithClFallback,
+                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer_Encoding: chunked\r\nContent-Length: 23\r\n\r\nD\r\nhello-bananas\r\n0\r\n\r\n"),
+            BehavioralAnalyzer = AnalyzeClTeBoth,
             Expected = new ExpectedBehavior
             {
-                Description = "400 or 2xx",
+                Description = "2xx (pass), 400 or close (warn), body decoded as chunks (fail)",
                 CustomValidator = (response, state) =>
                 {
                     if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
                     if (response.StatusCode == 400)
-                        return TestVerdict.Pass;
-                    if (response.StatusCode is >= 200 and < 300)
                         return TestVerdict.Warn;
-                    return TestVerdict.Fail;
+                    if (response.StatusCode is < 200 or >= 300)
+                        return TestVerdict.Fail;
+                    // The decoded body means the server took the unknown field for Transfer-Encoding.
+                    return DechunkedBody(response).TrimEnd('\r', '\n') == "hello-bananas"
+                        ? TestVerdict.Fail
+                        : TestVerdict.Pass;
                 }
             }
         };

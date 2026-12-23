@@ -8,12 +8,12 @@ weight: 1
 |---|---|
 | **Test ID** | `NORM-UNDERSCORE-CL` |
 | **Category** | Normalization |
-| **Requirement** | Drop or reject |
-| **Expected** | Reject/drop (pass), normalize (fail), preserve (warn) |
+| **Requirement** | SHOULD ignore an unknown field |
+| **Expected** | `2xx` with the name kept or dropped (pass), normalize (fail), `400` or close (warn) |
 
 ## What it sends
 
-A POST request to `/echo` with a valid `Content-Length: 11` for body framing, plus a malformed `Content_Length: 99` header using an underscore instead of a hyphen.
+A POST request to `/echo` with a valid `Content-Length: 11` for body framing, plus a `Content_Length: 99` header using an underscore instead of a hyphen.
 
 ```http
 POST /echo HTTP/1.1\r\n
@@ -28,13 +28,15 @@ hello world
 
 RFC 9110 defines header field names using the `token` production (RFC 9110 Section 5.1), which includes hyphens (`-`) but also underscores (`_`). So `Content_Length` is technically a valid header *name* per the grammar, but it is not the standard `Content-Length` header.
 
-The security concern is whether the server silently maps `Content_Length` to `Content-Length`. If it does, the malformed name becomes a real framing header that upstream proxies may not have recognized.
+RFC 9110 Section 5.1 also says what a server does with a field it does not know: "Other recipients SHOULD ignore unrecognized header and trailer fields."
+
+The security concern is whether the server silently maps `Content_Length` to `Content-Length`. If it does, that name becomes a real framing header that upstream proxies may not have recognized.
 
 ## Pass / Fail / Warn
 
-**Pass:** Server rejects the request (`400`) or drops the `Content_Length` header (echo does not contain it).
+**Pass:** Server leaves the field alone: the echo shows `Content_Length: 99` under its own name, or does not show it.
 **Fail:** Server normalizes `Content_Length` to `Content-Length` — the echo shows `Content-Length: 99`.
-**Warn:** Server preserves the original name — the echo shows `Content_Length: 99`.
+**Warn:** Server refuses the request (`400` or close), although the name is valid. Also Warn: a `2xx` without an echo, which cannot be judged.
 
 ## Why it matters
 

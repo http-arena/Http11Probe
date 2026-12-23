@@ -22,6 +22,8 @@ Http11Probe then parses the echo response to determine what happened to the malf
 
 ## Verdict Logic
 
+An underscore is a valid character in a field name, so `Content_Length` and `Transfer_Encoding` are legal fields that the server does not know. RFC 9110 §5.1 says about those: "Other recipients SHOULD ignore unrecognized header and trailer fields." In the two underscore tests, keeping the field under its own name or dropping it is therefore a **Pass**, and refusing the request with `400` or a close is a **Warn**. For everything else, the table applies to them as well:
+
 | Echo Result | Verdict | Meaning |
 |---|---|---|
 | Standard header name with probe value | **Fail** | Server normalized the name (smuggling risk) |

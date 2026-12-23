@@ -718,13 +718,13 @@ public static class ComplianceSuite
             {
                 // Five of the ten declared octets are sent, so waiting for the rest is correct.
                 AllowTimeout = true,
-                Description = "400/close/timeout",
+                Description = "400/408/close/timeout",
                 CustomValidator = (response, state) =>
                 {
-                    // If server sent a response, only 400 is acceptable
+                    // If server sent a response, only a refusal is acceptable: 400, or 408 when the server stops waiting
                     // (a 2xx means it processed an incomplete body — always wrong)
                     if (response is not null)
-                        return response.StatusCode == 400 ? TestVerdict.Pass : TestVerdict.Fail;
+                        return response.StatusCode is 400 or 408 ? TestVerdict.Pass : TestVerdict.Fail;
                     // No response: close or timeout means server correctly waited for remaining bytes
                     if (state is ConnectionState.TimedOut or ConnectionState.ClosedByServer)
                         return TestVerdict.Pass;
@@ -792,13 +792,13 @@ public static class ComplianceSuite
             {
                 // The last chunk never arrives, so waiting for it is correct.
                 AllowTimeout = true,
-                Description = "400/close/timeout",
+                Description = "400/408/close/timeout",
                 CustomValidator = (response, state) =>
                 {
-                    // If server sent a response, only 400 is acceptable
+                    // If server sent a response, only a refusal is acceptable: 400, or 408 when the server stops waiting
                     // (a 2xx means it processed an incomplete body — always wrong)
                     if (response is not null)
-                        return response.StatusCode == 400 ? TestVerdict.Pass : TestVerdict.Fail;
+                        return response.StatusCode is 400 or 408 ? TestVerdict.Pass : TestVerdict.Fail;
                     // No response: close or timeout means server correctly waited
                     if (state is ConnectionState.TimedOut or ConnectionState.ClosedByServer)
                         return TestVerdict.Pass;
@@ -1244,12 +1244,13 @@ public static class ComplianceSuite
                 $"TRACE / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 5\r\n\r\nhello"),
             Expected = new ExpectedBehavior
             {
-                Description = "400/405 or 200",
+                Description = "400/405/413/501 or 200",
                 CustomValidator = (response, state) =>
                 {
                     if (response is null)
                         return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
-                    if (response.StatusCode is 400 or 405 or 501)
+                    // A client MUST NOT send content in a TRACE request, so 413 (Content Too Large) fits too.
+                    if (response.StatusCode is 400 or 405 or 413 or 501)
                         return TestVerdict.Pass;
                     if (response.StatusCode is >= 200 and < 300)
                         return TestVerdict.Warn;

@@ -8,7 +8,7 @@ weight: 16
 |---|---|
 | **Test ID** | `MAL-CHUNK-SIZE-OVERFLOW` |
 | **Category** | Malformed Input |
-| **Expected** | `400` or close |
+| **Expected** | `400`, `408`, `413`, close, or waiting for the data |
 
 ## What it sends
 
@@ -77,7 +77,7 @@ The first quote is critical: the RFC explicitly warns implementers about integer
 3. The server attempts to convert this hex string to an integer for use as the chunk-data length.
 4. If the server uses a 64-bit unsigned integer, the value overflows (17 hex digits exceed 16-digit `FFFFFFFFFFFFFFFF`).
 5. Per RFC 9112 Section 7.1, the server MUST anticipate this overflow and prevent parsing errors.
-6. The only safe action is to reject the request with 400 and close the connection, since no valid chunk-data length can be derived.
+6. The size is valid hex and only far too large. The server can reject it with `400`, or refuse it with `413` (Content Too Large). A server whose parser does not overflow can also wait for the data, and answer `408` when it gives up.
 7. If the server instead wraps the value (e.g., truncates to 64 bits), it would compute a much smaller chunk-data length, reading the wrong number of bytes and corrupting message framing.
 
 ### Security implications

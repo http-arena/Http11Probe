@@ -10,7 +10,7 @@ weight: 4
 | **Category** | Compliance |
 | **RFC** | [RFC 9112 Section 6.2](https://www.rfc-editor.org/rfc/rfc9112#section-6.2) |
 | **Requirement** | MUST read declared length |
-| **Expected** | `400`, close, or timeout |
+| **Expected** | `400`, `408`, close, or timeout |
 
 ## What it sends
 
@@ -70,11 +70,11 @@ The message body length is determined by the Content-Length value (10 octets), b
 4. No more data arrives. The server's read operation blocks.
 5. RFC 9112 Section 6.3 explicitly addresses this scenario: "If the sender closes the connection or the recipient times out before the indicated number of octets are received, the recipient MUST consider the message to be incomplete and close the connection."
 6. The MUST keyword applies directly: the server MUST treat this as an incomplete message. A `2xx` response would violate this requirement because it implies the server processed the request successfully despite having an incomplete body.
-7. Acceptable outcomes are: `400` (explicit rejection), connection close (per the MUST close requirement), or timeout (the server waited for the full 10 bytes, which never arrived).
+7. Acceptable outcomes are: `400` (explicit rejection), `408` (the server gave up waiting), connection close (per the MUST close requirement), or timeout (the server waited for the full 10 bytes, which never arrived).
 
 ### Scored / Unscored justification
 
-**Scored.** RFC 9112 Section 6.3 uses MUST: "the recipient MUST consider the message to be incomplete and close the connection." This is a direct, unambiguous requirement. A server that responds `2xx` after reading only 5 of the declared 10 bytes has violated this MUST by treating an incomplete message as complete. The three acceptable outcomes (`400`, close, timeout) all represent correct handling of the incomplete message.
+**Scored.** RFC 9112 Section 6.3 uses MUST: "the recipient MUST consider the message to be incomplete and close the connection." This is a direct, unambiguous requirement. A server that responds `2xx` after reading only 5 of the declared 10 bytes has violated this MUST by treating an incomplete message as complete. The acceptable outcomes (`400`, `408`, close, timeout) all represent correct handling of the incomplete message.
 
 ### Edge cases
 

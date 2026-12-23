@@ -195,12 +195,12 @@ public static class MalformedInputSuite
             {
                 // The header section never ends, so waiting for the rest is correct.
                 AllowTimeout = true,
-                Description = "400/close/timeout",
+                Description = "400/408/close/timeout",
                 CustomValidator = (response, state) =>
                 {
-                    // If server sent a response, only 400 is acceptable
+                    // If server sent a response, only a refusal is acceptable: 400, or 408 when the server stops waiting
                     if (response is not null)
-                        return response.StatusCode == 400 ? TestVerdict.Pass : TestVerdict.Fail;
+                        return response.StatusCode is 400 or 408 ? TestVerdict.Pass : TestVerdict.Fail;
                     // No response: close or timeout is acceptable
                     if (state is ConnectionState.TimedOut or ConnectionState.ClosedByServer)
                         return TestVerdict.Pass;
@@ -220,12 +220,12 @@ public static class MalformedInputSuite
             {
                 // Nothing is sent, so waiting for a request is correct.
                 AllowTimeout = true,
-                Description = "400/close/timeout",
+                Description = "400/408/close/timeout",
                 CustomValidator = (response, state) =>
                 {
-                    // If server sent a response, only 400 is acceptable
+                    // If server sent a response, only a refusal is acceptable: 400, or 408 when the server stops waiting
                     if (response is not null)
-                        return response.StatusCode == 400 ? TestVerdict.Pass : TestVerdict.Fail;
+                        return response.StatusCode is 400 or 408 ? TestVerdict.Pass : TestVerdict.Fail;
                     // No response: close or timeout is acceptable
                     if (state is ConnectionState.TimedOut or ConnectionState.ClosedByServer)
                         return TestVerdict.Pass;
@@ -354,7 +354,7 @@ public static class MalformedInputSuite
             {
                 // The value is valid 1*DIGIT; a server that does not overflow waits for that many octets.
                 AllowTimeout = true,
-                Description = "400/413, close, or waiting",
+                Description = "400/408/413, close, or waiting",
                 CustomValidator = (response, state) =>
                 {
                     // Closing, or waiting for the declared body (AllowTimeout), is correct.
@@ -362,7 +362,8 @@ public static class MalformedInputSuite
                         return TestVerdict.Pass;
                     // The value is valid 1*DIGIT, just far too large; 413 (Content Too Large) refuses it as
                     // precisely as 400 does.
-                    return response.StatusCode is 400 or 413 ? TestVerdict.Pass : TestVerdict.Fail;
+                    // 408 is the answer of a server that waited for the body and gave up.
+                    return response.StatusCode is 400 or 408 or 413 ? TestVerdict.Pass : TestVerdict.Fail;
                 }
             }
         };
@@ -420,8 +421,15 @@ public static class MalformedInputSuite
             {
                 // A parser that does not overflow reads an enormous chunk size and waits for the data.
                 AllowTimeout = true,
-                ExpectedStatus = StatusCodeRange.Exact(400),
-                AllowConnectionClose = true
+                Description = "400/408/413, close, or waiting",
+                CustomValidator = (response, state) =>
+                {
+                    if (response is null)
+                        return TestVerdict.Pass;
+                    // The size is valid 1*HEXDIG, just far too large, so 413 (Content Too Large) refuses it as precisely as
+                    // 400 does. 408 is the answer of a server that waited for the data and gave up.
+                    return response.StatusCode is 400 or 408 or 413 ? TestVerdict.Pass : TestVerdict.Fail;
+                }
             }
         };
 
@@ -669,12 +677,12 @@ public static class MalformedInputSuite
             {
                 // The declared body never arrives, so waiting for it is correct.
                 AllowTimeout = true,
-                Description = "400/413/close/timeout",
+                Description = "400/408/413/close/timeout",
                 CustomValidator = (response, state) =>
                 {
-                    // If server sent a response, 400 or 413 are acceptable
+                    // If server sent a response, 400, 413, or 408 when the server stops waiting, are acceptable
                     if (response is not null)
-                        return response.StatusCode is 400 or 413 ? TestVerdict.Pass : TestVerdict.Fail;
+                        return response.StatusCode is 400 or 408 or 413 ? TestVerdict.Pass : TestVerdict.Fail;
                     // No response: close or timeout means server correctly waited
                     if (state is ConnectionState.TimedOut or ConnectionState.ClosedByServer)
                         return TestVerdict.Pass;

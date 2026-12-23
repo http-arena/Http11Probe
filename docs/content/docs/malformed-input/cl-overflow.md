@@ -8,7 +8,7 @@ weight: 11
 |---|---|
 | **Test ID** | `MAL-CL-OVERFLOW` |
 | **Category** | Malformed Input |
-| **Expected** | `400`, `413` or close |
+| **Expected** | `400`, `408`, `413`, close, or waiting for the body |
 
 ## What it sends
 

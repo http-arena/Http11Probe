@@ -631,6 +631,49 @@ public static class ComplianceSuite
             }
         };
 
+        // Content-Length: 0 on GET and HEAD. RFC 9110 §8.6: "Any Content-Length field value greater than or equal to
+        // zero is valid", and zero declares that there is no content. The room §9.3.1 and §9.3.2 leave to reject a GET
+        // or HEAD is about requests that carry content, so it does not cover these.
+        yield return new TestCase
+        {
+            Id = "COMP-GET-CL-ZERO",
+            Description = "GET with Content-Length: 0 has no body and must be accepted",
+            Category = TestCategory.Compliance,
+            RfcReference = "RFC 9110 §8.6",
+            PayloadFactory = ctx => MakeRequest(
+                $"GET / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 0\r\n\r\n"),
+            Expected = new ExpectedBehavior
+            {
+                ExpectedStatus = StatusCodeRange.Range2xx
+            }
+        };
+
+        yield return new TestCase
+        {
+            Id = "COMP-HEAD-CL-ZERO",
+            Description = "HEAD with Content-Length: 0 has no body and must be accepted",
+            Category = TestCategory.Compliance,
+            RfcReference = "RFC 9110 §8.6",
+            PayloadFactory = ctx => MakeRequest(
+                $"HEAD / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 0\r\n\r\n"),
+            Expected = new ExpectedBehavior
+            {
+                Description = "2xx (pass), 405/501 (warn)",
+                CustomValidator = (response, state) =>
+                {
+                    if (response is null)
+                        return TestVerdict.Fail;
+                    if (response.StatusCode is >= 200 and < 300)
+                        return TestVerdict.Pass;
+                    // The server does not support HEAD here with or without the header, so this says nothing about
+                    // the header (HEAD support itself is scored by COMP-HEAD-NO-BODY).
+                    if (response.StatusCode is 405 or 501)
+                        return TestVerdict.Warn;
+                    return TestVerdict.Fail;
+                }
+            }
+        };
+
         yield return new TestCase
         {
             Id = "COMP-POST-NO-CL-NO-TE",

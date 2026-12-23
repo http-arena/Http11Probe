@@ -57,7 +57,8 @@ function preprocess(body, urlDir){
   body = body.replace(/\{\{<\s*cards\s*>\}\}([\s\S]*?)\{\{<\s*\/cards\s*>\}\}/g, (_,inner)=>{
     const cards=[...inner.matchAll(/\{\{<\s*card\s+([^>]*?)\s*(?:\/)?>\}\}/g)].map(c=>{
       const a={}; for(const at of c[1].matchAll(/(\w+)="([^"]*)"/g)) a[at[1]]=at[2];
-      const href = a.link ? (a.link.startsWith("/")||a.link.startsWith("http") ? a.link : `${urlDir}/${a.link}.html`) : "#";
+      const ext = exists(path.join(CONTENT, urlDir, a.link||"", "_index.md")) ? "/" : ".html";   // category or page
+      const href = a.link ? (a.link.startsWith("/")||a.link.startsWith("http") ? a.link : `${urlDir}/${a.link}${ext}`) : "#";
       return `<a class="card" href="${href}"><div class="card-t">${esc(a.title||a.link||"")}</div>`+
              (a.subtitle?`<div class="card-s">${esc(a.subtitle)}</div>`:"")+`</a>`;
     }).join("");
@@ -373,7 +374,7 @@ function main(){
   if(src) fs.copyFileSync(src, path.join(probeDst,"data.js"));
   else fs.writeFileSync(path.join(probeDst,"data.js"),"window.PROBE_DATA={servers:[]};");
   const renderSrc=path.resolve(__dir,"../docs/static/probe/render.js");
-  if(exists(renderSrc)) fs.copyFileSync(renderSrc, path.join(probeDst,"render.js"));
+  if(exists(renderSrc)) fs.writeFileSync(path.join(probeDst,"render.js"), "window.SLUGMAP="+JSON.stringify(slugmap)+";\n"+read(renderSrc));
   const badges = buildBadges(pages, src);
   // GitHub Pages custom domain (keeps www.http-probe.com pointed at this deploy)
   fs.writeFileSync(path.join(DIST,"CNAME"), "www.http-probe.com\n");

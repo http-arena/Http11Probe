@@ -40,10 +40,11 @@ Since `00` is grammatically valid, the MUST-reject rule does not apply here. How
 
 ## Pass / Warn
 
-The value `00` matches the `1*DIGIT` grammar, so it is technically valid. The RFC does not mandate rejection of grammatically valid Content-Length values. Both `400` (strict rejection of leading zeros) and `2xx` (accepting the valid grammar) are defensible, but rejection is preferred.
+The value `00` matches the `1*DIGIT` grammar, so it is technically valid. The RFC does not mandate rejection of grammatically valid Content-Length values. Both `400` (strict rejection of leading zeros) and `2xx` (accepting the valid grammar) are defensible.
 
-**Pass:** Server rejects with `400` (strict, safe).
-**Warn:** Server accepts and responds `2xx` (RFC-valid but risky in proxy chains).
+**Pass:** Server accepts with `2xx` and reads the value as decimal.
+
+**Warn:** Server rejects with `400` or closes the connection. That is stricter than the RFC asks, and safe.
 
 ## Why it matters
 

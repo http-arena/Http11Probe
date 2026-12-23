@@ -10,7 +10,7 @@ weight: 9
 | **Category** | Compliance |
 | **RFC** | [RFC 9112 Section 7.1](https://www.rfc-editor.org/rfc/rfc9112#section-7.1) |
 | **Requirement** | MUST read until terminator |
-| **Expected** | `400`, close, or timeout |
+| **Expected** | `400`, `408`, close, or timeout |
 
 ## What it sends
 
@@ -72,7 +72,7 @@ From RFC 9112 Section 6.3 (rule 4 for chunked):
 3. Per the ABNF, `chunked-body` requires `last-chunk` after `*chunk`. The server must now attempt to read the next chunk-size to determine if it is a data chunk or the `last-chunk` (zero terminator).
 4. The test sends **no more data**. The connection goes silent.
 5. The server is now blocked reading the next chunk-size. Per RFC 9112 Section 6.3, the message body length for chunked encoding is "determined by reading and decoding the chunked data until the transfer coding indicates the data is complete." The data is NOT complete because no `last-chunk` has been received.
-6. The server must either: (a) wait until its read timeout fires and then close the connection, (b) return `400` after detecting the incomplete transfer, or (c) close the connection immediately upon detecting the stall.
+6. The server must either: (a) wait until its read timeout fires and then close the connection, (b) return `400` or `408` after detecting the incomplete transfer, or (c) close the connection immediately upon detecting the stall.
 7. A `2xx` response at this point would mean the server processed the request before the chunked body was complete, which desynchronizes the connection.
 
 ### Scored / Unscored justification
@@ -81,7 +81,7 @@ From RFC 9112 Section 6.3 (rule 4 for chunked):
 
 ### Edge cases
 
-- Some servers set aggressive read timeouts (e.g., 5 seconds) and close the connection quickly. This is acceptable -- the test allows `400`, close, or timeout.
+- Some servers set aggressive read timeouts (e.g., 5 seconds) and close the connection quickly. This is acceptable -- the test allows `400`, `408`, close, or timeout.
 - A server that responds `2xx` immediately after the first chunk (without waiting for the terminator) has a critical desynchronization bug. On a persistent connection, the leftover `0\r\n\r\n` of a subsequent proper request could be misinterpreted.
 - Some servers attempt to detect incomplete chunked bodies and return `400 Bad Request` -- this is the cleanest error-handling approach.
 - Reverse proxies may impose their own chunked read timeouts, which could mask this behavior from the origin server.

@@ -10,7 +10,7 @@ weight: 9
 | **Category** | Compliance |
 | **RFC** | [RFC 9110 §10.1.1](https://www.rfc-editor.org/rfc/rfc9110#section-10.1.1) |
 | **Requirement** | MUST send 100 or a final status; MUST NOT wait for the content |
-| **Expected** | `100 Continue` or a final status, before the body is sent |
+| **Expected** | `100 Continue` or a final status, before the body is sent; `408` = Fail |
 
 ## What it sends
 
@@ -46,15 +46,15 @@ The existing Expect tests ([`EXPECT-100-CL`](/docs/smuggling/expect-100-cl.html)
 
 1. The request has a complete header section, `Content-Length: 5`, and `Expect: 100-continue`.
 2. RFC 9110 §10.1.1 requires the origin server to answer right away, with `100 (Continue)` or with a final status it can decide from the headers.
-3. The body is never sent, so a server that waits for it sends nothing.
-4. A timeout therefore shows that the server waited for the content, which the RFC forbids.
+3. The body is never sent, so a server that waits for it sends nothing, or a `408 (Request Timeout)` when its own patience ends.
+4. A timeout or a `408` therefore shows that the server waited for the content, which the RFC forbids.
 
 ### Scoring Justification
 
 **Scored (MUST).**
 
-- **Pass:** `100 Continue`, or any final status, received while the body is withheld.
-- **Fail:** no response before the read timeout, or the connection closed with no response.
+- **Pass:** `100 Continue`, or any other final status than `408`, received while the body is withheld.
+- **Fail:** `408`, no response before the read timeout, or the connection closed with no response.
 
 ## Sources
 

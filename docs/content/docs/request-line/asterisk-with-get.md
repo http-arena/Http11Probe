@@ -10,7 +10,7 @@ weight: 6
 | **Category** | Compliance |
 | **RFC** | [RFC 9112 Section 3.2.4](https://www.rfc-editor.org/rfc/rfc9112#section-3.2.4) |
 | **Requirement** | No RFC keyword for the server; asterisk-form is defined only for OPTIONS |
-| **Expected** | `400`/`404`/`405`/`501` = Pass; close or timeout = Warn; `2xx` = Fail |
+| **Expected** | `400`/`404`/`405`/`501` = Pass; close = Warn; no response = Fail; `2xx` = Fail |
 
 ## What it sends
 
@@ -74,7 +74,7 @@ The `asterisk-form` production is the literal character `*` (%x2A). The grammar 
 **Scored (no RFC keyword).** "The "asterisk-form" of request-target is only used for a server-wide OPTIONS request" (RFC 9112 §3.2.4) is a rule for clients; nothing tells a server which status code to send for `GET *`. Any refusal is fine; serving the request as a resource is what the test guards against.
 
 - **Pass:** `400`, `404`, `405` or `501`.
-- **Warn:** connection close or timeout.
+- **Warn:** connection close.
 - **Fail:** `2xx`, or any other status.
 
 ## Sources

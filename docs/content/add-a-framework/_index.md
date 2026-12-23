@@ -16,14 +16,14 @@ Your server must listen on **port 8080** and implement three endpoints:
 | `/` | `HEAD` | Return `200 OK` with no body. Used by smuggling tests that check body handling on HEAD requests. |
 | `/` | `POST` | Read the full request body and return it in the response. Used by body handling and smuggling tests. |
 | `/` | `OPTIONS` | Return `200 OK`. Used by smuggling tests that check body handling on OPTIONS requests. |
-| `/echo` | `GET`, `POST` | Return all received request headers in the response body, one per line as `Name: Value`. Used by normalization tests. |
+| `/echo` | `GET`, `POST` | Return all received request headers in the response body, one per line as `Name: Value`. Used by the normalization, cookie and several compliance tests. |
 | `/cookie` | `GET`, `POST` | Parse the `Cookie` header and return each cookie as `name=value` on its own line. Used by the Cookies test suite. |
 
 HEAD and OPTIONS are handled automatically by virtually all frameworks — a catch-all route on `/` is usually enough, and you should not need to implement them explicitly. What matters is that they return `200` rather than `405`, so the smuggling tests can evaluate body handling instead of getting a method-not-allowed response.
 
 ### Why `/echo`?
 
-Normalization tests need to see how the server internally represents headers after parsing. For example, if the test sends `Content_Length: 99`, the `/echo` endpoint reveals whether the server normalized the underscore to a hyphen, preserved it as-is, or dropped it entirely. Without this endpoint, normalization tests cannot run.
+Several tests need to see how the server internally represents headers after parsing. For example, if the test sends `Content_Length: 99`, the `/echo` endpoint reveals whether the server normalized the underscore to a hyphen, preserved it as-is, or dropped it entirely. Without this endpoint, these tests cannot run.
 
 ### Response format for `/echo`
 
@@ -35,7 +35,7 @@ Content-Length: 11
 Content-Type: text/plain
 ```
 
-The order does not matter. Include all headers the server received (framework-added headers like `Connection` are fine).
+The order of different headers does not matter, but the values of a repeated header must stay in the order received. Print every value as the framework gives it: do not trim it, and do not leave out empty ones. Include all headers the server received (framework-added headers like `Connection` are fine).
 
 ### Response format for `/cookie`
 
@@ -76,18 +76,14 @@ breadcrumbs: false
 
 ## Dockerfile
 
-```dockerfile
-[Complete Dockerfile contents]
-```
+{{</* source file="YourServer/Dockerfile" lang="dockerfile" */>}}
 
 ## Source — `filename.ext`
 
-```language
-[Complete source file contents]
-```
+{{</* source file="YourServer/filename.ext" lang="language" */>}}
 ````
 
-The Dockerfile section comes first, then one **Source** section per source file (excluding `probe.json`), each with the right syntax-highlight language for that file.
+The `source` tag inserts the file from `src/Servers/` when the site is built, so the page always shows what the probe runs. The Dockerfile section comes first, then one **Source** section per source file (excluding `probe.json`), each with the right syntax-highlight language for that file. Copy the **Test Results** section at the end from another server page and put your server's name from `probe.json` into `renderServerPage`.
 
 ## Verify
 

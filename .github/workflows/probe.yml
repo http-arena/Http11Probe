@@ -100,8 +100,8 @@ jobs:
           # Build
           docker build -t "$tag" -f "src/Servers/$dir/Dockerfile" .
 
-          # Run
-          docker run -d --name probe-target --network host --restart on-failure "$tag"
+          # Run. The memory cap keeps a runaway server from taking the whole runner down.
+          docker run -d --name probe-target --network host --restart on-failure --memory 2g --memory-swap 2g "$tag"
 
           # Wait
           for i in $(seq 1 30); do

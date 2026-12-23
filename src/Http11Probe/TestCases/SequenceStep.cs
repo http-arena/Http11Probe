@@ -14,4 +14,7 @@ public sealed class SequenceStep
     // Multi-part send with optional delays between parts (used for pause-based desync / partial sends).
     public Func<TestContext, IReadOnlyList<SequenceSendPart>>? SendPartsFactory { get; init; }
     public string? Label { get; init; }
+
+    // Send this step on a new connection, whatever became of the one before. So a control request can go first.
+    public bool NewConnection { get; init; }
 }

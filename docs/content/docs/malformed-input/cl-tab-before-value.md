@@ -9,8 +9,8 @@ weight: 20
 | **Test ID** | `MAL-CL-TAB-BEFORE-VALUE` |
 | **Category** | Malformed Input |
 | **RFC** | [RFC 9110 Section 5.5](https://www.rfc-editor.org/rfc/rfc9110#section-5.5) |
-| **Requirement** | valid per RFC |
-| **Expected** | `2xx` = Pass, `400` or close = Warn |
+| **Requirement** | MUST parse the value (it is valid) |
+| **Expected** | `2xx` that echoes `hello` |
 
 ## What it sends
 
@@ -39,10 +39,10 @@ And OWS permits both spaces and horizontal tabs:
 
 A tab character between the colon and value is technically valid per these grammars.
 
-## Pass/Warn explanation
+## Pass/Fail explanation
 
-- **Pass (400):** The server rejects the request. While HTAB is valid OWS per the grammar, rejecting unusual whitespace is a defensively strict approach.
-- **Warn (2xx):** The server accepted the tab as valid OWS and processed the request correctly. This is RFC-compliant behavior, but flagged as a warning because tab-separated Content-Length values are unusual in practice and may indicate parser inconsistencies.
+- **Pass:** `2xx`. The server left out the tab and read `Content-Length: 5`.
+- **Fail:** a refusal. The request is valid, and a client that sends it gets an error it did nothing to deserve.
 
 ## Why it matters
 
@@ -83,8 +83,7 @@ The last quote is relevant context: the RFC is strict about whitespace *before* 
 4. The remaining field-value is `5`, which matches `1*DIGIT`.
 5. The Content-Length value is correctly parsed as 5.
 6. The server should read 5 bytes of body (`hello`) and respond with 2xx.
-7. A server that rejects this request is being stricter than the RFC requires -- defensively conservative but not RFC-mandated. A server that accepts it is fully compliant.
-8. The concern is not RFC compliance but parser robustness: does the server correctly treat HTAB as whitespace when extracting the numeric value?
+7. A server that rejects this request did not exclude the whitespace before evaluating the value, which RFC 9110 Section 5.5 requires.
 
 ### Security implications
 
@@ -97,9 +96,8 @@ The last quote is relevant context: the RFC is strict about whitespace *before* 
 
 The value is valid. `field-line = field-name ":" OWS field-value OWS`, and RFC 9110 §5.5 is explicit: "A field value does not include leading or trailing whitespace. When a specific version of HTTP allows such whitespace to appear in a message, a field parsing implementation MUST exclude such whitespace prior to evaluating the field value."
 
-- **Pass:** `2xx`. The server excluded the whitespace and read `Content-Length: 5` (HTAB is OWS).
-- **Warn:** `400` or connection close. Rejecting a valid value is stricter than the RFC asks, but it cannot cause a framing disagreement.
-- **Fail:** any other status, or a timeout.
+- **Pass:** `2xx` with the body `hello` echoed. The server excluded the whitespace and read `Content-Length: 5` (HTAB is OWS).
+- **Fail:** everything else, including `400` and a close. The request is valid, so there is nothing to refuse, and a `2xx` that does not echo `hello` read another length out of the field.
 
 ## Sources
 

@@ -10,7 +10,7 @@ weight: 4
 | **Category** | Compliance |
 | **RFC** | [RFC 9112 Section 2.3](https://www.rfc-editor.org/rfc/rfc9112#section-2.3) |
 | **Requirement** | No MUST |
-| **Expected** | `400`, `505`, or close; `301` = Pass; `2xx` = Warn |
+| **Expected** | `400` or `505` = Pass (`301` too); `2xx`, close, or `426` without `Upgrade` = Warn; a reply that claims `HTTP/9.9` = Fail |
 
 ## What it sends
 
@@ -84,6 +84,8 @@ The `HTTP-version` production is syntactically permissive: any `HTTP/X.Y` where 
 ### Scoring Justification
 
 **Scored (no MUST) -- Pass/Warn.** There is no mandatory behavior defined for unrecognized major versions. The test accepts `400`, `505`, or connection close as passing outcomes. A server that returns `200` would be concerning -- it would mean the server is blindly processing a request from a completely unknown protocol version, which could lead to incorrect framing or security assumptions.
+
+Two rules narrow this down. A reply whose status line says `HTTP/9.9` fails, whatever its status: "A server MUST NOT send a version to which it is not conformant" (RFC 9110 Section 6.2). And a `426` also refuses the version, but "The server MUST send an Upgrade header field in a 426 response" (RFC 9110 Section 15.5.22), so without that field it scores Warn.
 
 ### Edge Cases
 

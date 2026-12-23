@@ -10,7 +10,7 @@ weight: 31
 | **Category** | Smuggling |
 | **RFC** | [RFC 9110 Section 8.6](https://www.rfc-editor.org/rfc/rfc9110#section-8.6) |
 | **Requirement** | Unscored |
-| **Expected** | `400` or `2xx` |
+| **Expected** | `400` or close = Pass; `2xx` that echoes `hello` = Warn; any other echo, or no response = Fail |
 
 ## What it sends
 
@@ -44,6 +44,8 @@ RFC 9112 §6.3 reinforces this:
 ## Why this test is unscored
 
 The RFC explicitly allows recipients to either reject or accept identical comma-separated CL values. Both `400` (strict rejection) and `2xx` (collapsing identical values) are RFC-compliant behaviors.
+
+The echo shows whether a `2xx` really collapsed the values. With a length of `5` the server echoes `hello`, which scores **Warn**. Any other body scores **Fail**: the server accepted a length that it could not read, and RFC 9112 §6.3 allows no other reading of an invalid Content-Length than an unrecoverable error.
 
 ## Why it matters
 

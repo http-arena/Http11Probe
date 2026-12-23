@@ -10,7 +10,7 @@ weight: 19
 | **Category** | Compliance |
 | **RFC** | [RFC 9112 §2.3](https://www.rfc-editor.org/rfc/rfc9112#section-2.3) |
 | **Requirement** | SHOULD process as HTTP/1.1; MUST NOT reply as HTTP/1.2 |
-| **Expected** | `2xx` answered as HTTP/1.1 = Pass; `400`, `505` or close = Warn; a reply that claims `HTTP/1.2` = Fail |
+| **Expected** | `2xx` answered as HTTP/1.1 = Pass; `400`, `426`, `505` or close = Warn; a reply that claims `HTTP/1.2` = Fail |
 
 ## What it sends
 
@@ -33,7 +33,7 @@ A server implementing HTTP/1.1 that receives `HTTP/1.2` should treat it as HTTP/
 > "A server SHOULD send a response version equal to the highest version to which the server is conformant that has a major version less than or equal to the one received in the request. A server MUST NOT send a version to which it is not conformant." — RFC 9110 Section 6.2
 
 **Pass:** `2xx` with an `HTTP/1.1` status line. The server processed the request as HTTP/1.1, as recommended, and answered in a version it implements.
-**Warn:** `400`, `505`, or closing the connection. The server refused a request it should have processed.
+**Warn:** `400`, `426`, `505`, or closing the connection. The server refused a request it should have processed.
 **Fail:** a status line that claims `HTTP/1.2`. HTTP/1.2 does not exist, so echoing the request's version breaks the MUST NOT above.
 
 ## Scoring
@@ -79,7 +79,7 @@ The `HTTP-version` production accepts any single digit for both major and minor 
 
 ### Scoring Justification
 
-**Scored (SHOULD).** Processing as HTTP/1.1 is the RFC's recommendation, so a `2xx` answered as HTTP/1.1 is Pass. `400`, `505` and a bare close refuse a request the server could have processed: Warn. A reply whose status line says `HTTP/1.2` breaks the MUST NOT on response versions: Fail.
+**Scored (SHOULD).** Processing as HTTP/1.1 is the RFC's recommendation, so a `2xx` answered as HTTP/1.1 is Pass. `400`, `426`, `505` and a bare close refuse a request the server could have processed: Warn. A reply whose status line says `HTTP/1.2` breaks the MUST NOT on response versions: Fail.
 
 ### The response version
 

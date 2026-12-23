@@ -1,6 +1,6 @@
 ---
 title: "Date Format — HTTP/1.1 Compliance"
-description: "Sends a standard GET request and checks whether the Date response header uses the preferred IMF-fixdate format. Tested against RFC 9110 §5.6.7."
+description: "Sends a standard GET request and checks whether the Date response header uses the IMF-fixdate format. Tested against RFC 9110 §5.6.7."
 weight: 20
 ---
 
@@ -10,12 +10,12 @@ weight: 20
 | **Category** | Compliance |
 | **Scored** | No |
 | **RFC** | [RFC 9110 §5.6.7](https://www.rfc-editor.org/rfc/rfc9110#section-5.6.7) |
-| **RFC Level** | SHOULD |
+| **RFC Level** | MUST |
 | **Expected** | IMF-fixdate format |
 
 ## What it does
 
-Sends a standard GET request and checks whether the `Date` response header uses the preferred IMF-fixdate format.
+Sends a standard GET request and checks whether the `Date` response header uses the IMF-fixdate format, the only one a sender may generate.
 
 ```http
 GET / HTTP/1.1\r\n
@@ -33,7 +33,7 @@ The test inspects the `Date` header value in the response.
 
 > "When a sender generates a field that contains one or more timestamps defined as HTTP-date, the sender MUST generate those timestamps in the IMF-fixdate format." -- RFC 9110 §5.6.7
 
-The preferred format is **IMF-fixdate**:
+This is what **IMF-fixdate** looks like:
 
 ```
 Sun, 06 Nov 1994 08:49:37 GMT
@@ -41,7 +41,7 @@ Sun, 06 Nov 1994 08:49:37 GMT
 
 ## Why it matters
 
-While all three date formats are valid for *recipients* to accept, **senders** (including origin servers) should generate the IMF-fixdate format. Servers using obsolete formats (RFC 850 or asctime) are technically non-conforming senders, though recipients must still parse them.
+While all three date formats are valid for *recipients* to accept, **senders** (including origin servers) must generate the IMF-fixdate format. Servers using obsolete formats (RFC 850 or asctime) break that rule, though recipients must still parse them.
 
 ## Verdicts
 

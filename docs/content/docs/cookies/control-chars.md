@@ -10,7 +10,7 @@ weight: 5
 | **Category** | Cookies |
 | **Scored** | No |
 | **RFC Level** | N/A |
-| **Expected** | `400 (rejected) or 2xx without control chars` |
+| **Expected** | `400`, or `2xx` with the cookie but without control chars; `2xx` that does not show the cookie = Warn |
 
 ## What it sends
 
@@ -30,6 +30,7 @@ Control characters in cookie values violate RFC 6265's cookie-octet grammar and 
 ## Verdicts
 
 - **Pass** — 400 rejected, or 2xx with control chars stripped
+- **Warn** — 2xx, but the echo does not show the cookie. Some frameworks keep cookies apart from the other fields, so the answer does not tell what happened to the control characters
 - **Fail** — 2xx with control chars preserved (dangerous), or 500
 
 ## Sources

@@ -6,7 +6,7 @@ sidebar:
   open: false
 ---
 
-Capability tests probe optional HTTP features that servers may or may not implement. Unlike compliance tests, these are **unscored** — they map what each server supports rather than what it fails at.
+Capability tests probe optional HTTP features that servers may or may not implement. Unlike compliance tests, these are **unscored**: no server has to support these features. One that supports a feature still has to follow the rules for it, and some tests check that.
 
 ## Scoring
 
@@ -14,7 +14,7 @@ All capability tests are **unscored**:
 
 - **Pass** — Server correctly supports the feature
 - **Warn** — Server does not support the feature (not a failure)
-- **Fail** — Only for actual errors (unexpected status codes, connection errors)
+- **Fail** — Server supports the feature but breaks a rule for it, or the answer is an error (unexpected status code, connection error)
 
 ## Conditional Requests (Caching)
 
@@ -30,11 +30,13 @@ These tests check whether the server supports ETag and Last-Modified based condi
 
 ## Conditional Request Edge Cases
 
-These tests probe how servers handle invalid or unusual conditional headers — future dates, garbage values, unquoted ETags, and weak comparison (RFC 9110 §13).
+These tests probe how servers handle invalid or unusual conditional headers — future dates, garbage values, unquoted ETags, weak comparison, a match on a POST, and `If-Range` (RFC 9110 §13).
 
 {{< cards >}}
-  {{< card link="ims-future" title="IMS-FUTURE" subtitle="If-Modified-Since with future date ignored." >}}
+  {{< card link="ims-future" title="IMS-FUTURE" subtitle="If-Modified-Since with future date returns 304." >}}
   {{< card link="ims-invalid" title="IMS-INVALID" subtitle="If-Modified-Since with garbage date ignored." >}}
   {{< card link="inm-unquoted" title="INM-UNQUOTED" subtitle="If-None-Match with unquoted ETag." >}}
   {{< card link="etag-weak" title="ETAG-WEAK" subtitle="Weak ETag comparison for GET." >}}
+  {{< card link="inm-post" title="INM-POST" subtitle="If-None-Match that matches must not turn a POST into a 304." >}}
+  {{< card link="if-range-mismatch" title="IF-RANGE-MISMATCH" subtitle="If-Range that does not match must switch off the Range next to it." >}}
 {{< /cards >}}

@@ -8,7 +8,7 @@ weight: 1
 |---|---|
 | **Test ID** | `RFC9110-5.6.2-SP-BEFORE-COLON` |
 | **Category** | Compliance |
-| **RFC** | [RFC 9112 Section 5](https://www.rfc-editor.org/rfc/rfc9112#section-5) |
+| **RFC** | [RFC 9112 Section 5.1](https://www.rfc-editor.org/rfc/rfc9112#section-5.1) |
 | **Requirement** | MUST |
 | **Expected** | `400` |
 
@@ -77,5 +77,5 @@ The colon immediately follows `field-name` with no intervening whitespace permit
 
 ## Sources
 
-- [RFC 9112 Section 5 -- Field Syntax](https://www.rfc-editor.org/rfc/rfc9112#section-5)
+- [RFC 9112 Section 5.1 -- Field Line Parsing](https://www.rfc-editor.org/rfc/rfc9112#section-5.1)
 - [RFC 9110 Section 16.3.1 -- Request Smuggling](https://www.rfc-editor.org/rfc/rfc9110#section-16.3.1)

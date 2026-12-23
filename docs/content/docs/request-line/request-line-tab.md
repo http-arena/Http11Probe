@@ -10,7 +10,7 @@ weight: 14
 | **Category** | Compliance |
 | **RFC** | [RFC 9112 §3](https://www.rfc-editor.org/rfc/rfc9112#section-3) |
 | **Requirement** | SHOULD reject, MAY accept |
-| **Expected** | `400` or `2xx`; `505` or `501` = Warn |
+| **Expected** | `400`; `2xx`, `404`, `505` or `501` = Warn |
 
 ## What it sends
 
@@ -41,7 +41,7 @@ However, RFC 9112 §3 also permits lenient parsing:
 This explicitly lists HTAB as accepted whitespace, so a server that treats tab as a separator is also RFC-compliant.
 
 **Pass:** Server rejects with `400` (strict, follows SHOULD).
-**Warn:** Server accepts and responds `2xx` (RFC-valid per MAY parse leniently).
+**Warn:** Server accepts the line and responds `2xx` or `404` (RFC-valid per MAY parse leniently).
 
 ## Why it matters
 

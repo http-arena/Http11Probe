@@ -10,7 +10,7 @@ weight: 20
 | **Category** | Compliance |
 | **RFC** | [RFC 9110 §9.3.8](https://www.rfc-editor.org/rfc/rfc9110#section-9.3.8) |
 | **Requirement** | SHOULD reject (unscored) |
-| **Expected** | `400`/`405` = Pass, `200` = Warn |
+| **Expected** | `400`/`405`/`413`/`501` = Pass, `200` = Warn |
 
 ## What it sends
 
@@ -34,7 +34,7 @@ hello
 
 While the `MUST NOT send content` prohibition is stated as a client requirement, a server receiving a TRACE request with a body is dealing with a client that has violated the spec. The server should reject the request or ignore the body entirely.
 
-**Pass:** Server rejects with `400` (bad request) or `405` (method not allowed) or `501` (not implemented).
+**Pass:** Server rejects with `400` (bad request) or `405` (method not allowed), `413` (content too large) or `501` (not implemented).
 **Warn:** Server accepts with `200` (processes the TRACE despite the body).
 
 ## Why this test is unscored
@@ -80,7 +80,7 @@ The specification also restricts sensitive data in TRACE requests and responses:
 
 ### Scoring Justification
 
-This test is **unscored**. The `MUST NOT` applies to the client, not the server. There is no explicit server-side requirement in RFC 9110 for rejecting TRACE requests that contain a body. `400`/`405`/`501` = **Pass** (defensive), `200` = **Warn** (the server processed a request from a non-conformant client, which may expose attack surface).
+This test is **unscored**. The `MUST NOT` applies to the client, not the server. There is no explicit server-side requirement in RFC 9110 for rejecting TRACE requests that contain a body. `400`/`405`/`413`/`501` = **Pass** (defensive), `200` = **Warn** (the server processed a request from a non-conformant client, which may expose attack surface).
 
 ## Sources
 

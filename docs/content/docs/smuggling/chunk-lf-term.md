@@ -10,7 +10,7 @@ weight: 27
 | **Category** | Smuggling |
 | **RFC** | [RFC 9112 §7.1](https://www.rfc-editor.org/rfc/rfc9112#section-7.1) |
 | **Requirement** | MAY accept bare LF |
-| **Expected** | `400` or `2xx` |
+| **Expected** | `400` or close = Pass; `2xx` that echoes `hello` = Warn; any other echo, or no response = Fail |
 
 ## What it sends
 
@@ -46,12 +46,15 @@ However, RFC 9112 §2.2 provides a MAY-level allowance:
 
 This means a server MAY accept bare LF as a chunk data terminator -- both strict rejection and lenient acceptance are RFC-compliant.
 
-## Why this test is unscored
+## How the answer is scored
 
-The MAY-level allowance for bare LF in RFC 9112 Section 2.2 means both strict rejection and lenient acceptance are RFC-compliant behaviors. Neither response can be considered wrong, so the test cannot be scored.
+The MAY-level allowance for bare LF in RFC 9112 Section 2.2 means both strict rejection and lenient acceptance are RFC-compliant behaviors. Pass and Warn both count toward the score. What fails is an answer that shows neither.
 
-**Pass:** Server rejects with `400` (strict CRLF enforcement, safest behavior).
-**Warn:** Server accepts and responds `2xx` (RFC-valid per Section 2.2 MAY-level bare LF acceptance).
+**Pass:** `400`, or the connection is closed. Strict CRLF enforcement, the safest behavior.
+
+**Warn:** `2xx` echoing `hello`. The server read the bare LF as the end of the chunk, the leniency RFC 9112 §2.2 describes for lines. Also Warn for a static body, and for an empty `2xx` on a closed connection: the server refused the chunk while reading the body, but the application ignored the error (Go's net/http does this).
+
+**Fail:** `2xx` with any other body. The server accepted the message without decoding it, so the bare LF was not read either way. Also Fail for any other status, and for no response.
 
 ## Why it matters
 

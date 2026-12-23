@@ -10,7 +10,7 @@ weight: 8
 | **Category** | Compliance |
 | **RFC** | [RFC 9112 Section 6.1](https://www.rfc-editor.org/rfc/rfc9112#section-6.1) |
 | **Requirement** | SHOULD respond with 501 |
-| **Expected** | `400`/`501` or close; `501` = Warn |
+| **Expected** | `400` or close = Pass; `501` = Warn |
 
 ## What it sends
 
@@ -45,7 +45,7 @@ Transfer-Encoding = #transfer-coding
 transfer-coding   = token *( OWS ";" OWS transfer-parameter )
 ```
 
-The `Transfer-Encoding` header carries a list of transfer codings. The only transfer coding that all HTTP/1.1 implementations are required to support is `chunked`. The value `gzip` is a content coding, not a transfer coding -- when it appears alone in `Transfer-Encoding` without `chunked` as the final coding, the server likely cannot parse or frame the message body.
+The `Transfer-Encoding` header carries a list of transfer codings. The only transfer coding that all HTTP/1.1 implementations are required to support is `chunked`. `gzip` is a registered transfer coding as well (RFC 9112 Section 7.2), but a server does not have to support it -- and when it appears alone in `Transfer-Encoding` without `chunked` as the final coding, the length of the message body cannot be determined.
 
 ### RFC Evidence
 
@@ -71,7 +71,7 @@ The specification also requires that non-chunked transfer codings must be follow
 
 ### Scoring Justification
 
-This test is **scored**. The RFC provides a clear SHOULD-level recommendation for `501` when the transfer coding is not understood, and the absence of any alternative framing (no `Content-Length`) makes the request unprocessable. `400`/`501` or close = **Pass**, `2xx` (processing a request with unknown framing) = **Fail**.
+This test is **scored**. The RFC provides a clear SHOULD-level recommendation for `501` when the transfer coding is not understood, and the absence of any alternative framing (no `Content-Length`) makes the request unprocessable. `400` or close = **Pass**, `501` = **Warn** (see below), `2xx` (processing a request with unknown framing) = **Fail**.
 
 ### 501 Not Implemented
 

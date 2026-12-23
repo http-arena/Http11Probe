@@ -10,7 +10,7 @@ weight: 5
 | **Category** | Smuggling |
 | **RFC** | [RFC 9112 §6.1](https://www.rfc-editor.org/rfc/rfc9112#section-6.1) |
 | **Requirement** | MUST reject |
-| **Expected** | `400`/`501` or close |
+| **Expected** | `400` or close = Pass, `501` = Warn |
 
 ## What it sends
 
@@ -20,10 +20,15 @@ weight: 5
 POST / HTTP/1.1\r\n
 Host: localhost:8080\r\n
 Transfer-Encoding: xchunked\r\n
-Content-Length: 5\r\n
+Content-Length: 23\r\n
 \r\n
-hello
+D\r\n
+hello-bananas\r\n
+0\r\n
+\r\n
 ```
+
+The body is a complete message under both framings: `hello-bananas` when the chunks are decoded, or 23 raw octets by Content-Length. The echo shows which framing the server used. With a body that only fits Content-Length, a server that wrongly accepted the coding would fail to read it and answer `400`, exactly like a server that rejected it.
 
 
 ## What the RFC says
@@ -63,7 +68,7 @@ The token `xchunked` is syntactically valid per the ABNF -- it consists entirely
 
 ### Chain of Reasoning
 
-1. The test sends `Transfer-Encoding: xchunked` alongside `Content-Length: 5`.
+1. The test sends `Transfer-Encoding: xchunked` alongside `Content-Length: 23`.
 2. The token `xchunked` is not registered in the HTTP Transfer Coding registry. It is an unknown transfer coding.
 3. RFC 9112 section 6.1 states that a server receiving an unrecognized transfer coding SHOULD respond with `501 (Not Implemented)`. While this is a SHOULD (not MUST), rejecting is the expected behavior.
 4. The presence of both Transfer-Encoding and Content-Length triggers RFC 9112 section 6.3, which states that Transfer-Encoding overrides Content-Length and such a message "ought to be handled as an error."
@@ -74,12 +79,13 @@ The token `xchunked` is syntactically valid per the ABNF -- it consists entirely
 
 This test is **scored** (MUST reject). The MUST-level connection-closure requirement in RFC 9112 section 6.1 applies to all requests containing both Transfer-Encoding and Content-Length. Additionally, `xchunked` is not a recognized transfer coding, so the SHOULD-level guidance to respond with `501` reinforces rejection. The server cannot safely process a body framed with an unknown coding.
 
-- **Pass (400/501 or close):** The server rejects the unknown transfer coding or closes the connection per the dual-header rule.
+- **Pass (400 or close):** The server rejects the request or closes the connection per the dual-header rule.
+- **Warn (501):** Section 6.1 recommends `501` for a coding the server does not know. But chunked is not the final coding here, and for that case Section 6.3 is stricter: "the server MUST respond with the 400 (Bad Request) status code and then close the connection". The other tests with such a Transfer-Encoding score `501` the same way.
 - **Fail (2xx):** The server accepted a request with an unrecognized transfer coding and conflicting Content-Length, violating the connection-closure requirement.
 
 ### Smuggling Attack Scenarios
 
-- **Prefix-Stripping Desync:** An attacker sends `Transfer-Encoding: xchunked`. A front-end proxy does not recognize the coding and falls back to Content-Length framing. A back-end with a buggy parser strips the `x` prefix and processes `chunked` framing. The front-end read 5 bytes using Content-Length; the back-end reads until a chunked terminator. The attacker controls the boundary difference.
+- **Prefix-Stripping Desync:** An attacker sends `Transfer-Encoding: xchunked`. A front-end proxy does not recognize the coding and falls back to Content-Length framing. A back-end with a buggy parser strips the `x` prefix and processes `chunked` framing. The front-end reads as many bytes as Content-Length says; the back-end reads until a chunked terminator. The attacker controls the boundary difference.
 - **Fuzzy Matching Exploit:** Some server implementations perform approximate matching on transfer coding names (e.g., substring search for "chunked"). These servers would process `xchunked`, `chunked1`, or `_chunked` as valid chunked encoding. If a strict front-end rejects the unrecognized coding while a fuzzy-matching back-end accepts it, the desync enables smuggling.
 - **Unknown-TE Fallback Behavior:** Different servers handle unknown transfer codings differently: some respond with `501`, some with `400`, some close the connection, and some ignore the header entirely and fall back to Content-Length. An attacker can probe a proxy chain to find a combination where one hop rejects and another accepts, then exploit the behavioral gap for smuggling.
 

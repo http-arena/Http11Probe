@@ -9,7 +9,7 @@ weight: 3
 | **Test ID** | `NORM-TAB-IN-NAME` |
 | **Category** | Normalization |
 | **Requirement** | SHOULD reject (RFC 9112 §2.2); no MUST applies |
-| **Expected** | Reject/drop (pass), normalize (fail), preserve (warn) |
+| **Expected** | `400` or close (pass), normalize (fail), drop or preserve (warn) |
 
 ## What it sends
 
@@ -35,9 +35,9 @@ The horizontal tab character (0x09) is not a valid `tchar`, so `Content\tLength`
 
 ## Pass / Fail / Warn
 
-**Pass:** Server rejects the request (`400`) or drops the malformed header.
+**Pass:** Server rejects the request (`400` or close).
 **Fail:** Server normalizes `Content\tLength` to `Content-Length` — the echo shows `Content-Length: 99`.
-**Warn:** Server preserves the original name with the tab character.
+**Warn:** Server accepts the request, whether it drops the field or keeps the name with the tab. `RFC9112-5-INVALID-HEADER-NAME` and `MAL-NON-ASCII-HEADER-NAME` score a `2xx` for an invalid name the same way.
 
 ## Why it matters
 

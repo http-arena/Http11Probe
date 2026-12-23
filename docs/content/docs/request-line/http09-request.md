@@ -10,7 +10,7 @@ weight: 5
 | **Category** | Compliance |
 | **RFC** | [RFC 9112 Section 2.3](https://www.rfc-editor.org/rfc/rfc9112#section-2.3) |
 | **Requirement** | SHOULD |
-| **Expected** | `400`, close, or timeout; `505` = Pass |
+| **Expected** | `400`, close, or timeout; `505` = Pass; `426` without `Upgrade`, or an HTTP/0.9 answer = Warn |
 
 ## What it sends
 
@@ -75,7 +75,7 @@ The `request-line` grammar requires three components separated by spaces: `metho
 
 ### Scoring Justification
 
-**Scored (SHOULD) -- Pass/Warn.** The RFC uses SHOULD for invalid request-line handling. Since `GET /\r\n` is clearly an invalid request-line (missing the mandatory HTTP-version), responding with `400` earns a Pass. A connection close or timeout is also acceptable because the server may be waiting for the rest of a partially received HTTP/1.x request-line. A server that processes this as an HTTP/0.9 request and returns content without headers would be a Warn, since it is serving a deprecated protocol with no framing.
+**Scored (SHOULD) -- Pass/Warn.** The RFC uses SHOULD for invalid request-line handling. Since `GET /\r\n` is clearly an invalid request-line (missing the mandatory HTTP-version), responding with `400` earns a Pass. A connection close or timeout is also acceptable because the server may be waiting for the rest of a partially received HTTP/1.x request-line. A server that processes this as an HTTP/0.9 request and returns content without headers scores Warn, since it is serving a deprecated protocol with no framing. The probe recognizes such an answer by bytes that do not start with a status line, and the report shows them.
 
 ### Edge Cases
 
@@ -86,6 +86,10 @@ The `request-line` grammar requires three components separated by spaces: `metho
 ### 505 is also a correct answer
 
 An HTTP/0.9 request is a request in major version 0. RFC 9110 defines a status code for exactly this refusal: "The 505 (HTTP Version Not Supported) status code indicates that the server does not support, or refuses to support, the major version of HTTP that was used in the request message." A `505` scores **Pass**, like `400`.
+
+### 426 needs an Upgrade field
+
+A `426 (Upgrade Required)` refuses the version too, but RFC 9110 §15.5.22 attaches a condition: "The server MUST send an Upgrade header field in a 426 response to indicate the required protocol(s)". With that field a `426` scores **Pass**, without it **Warn**: the request is refused, but the client does not learn what to use instead.
 
 ## Sources
 

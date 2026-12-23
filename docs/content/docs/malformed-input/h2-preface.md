@@ -8,7 +8,7 @@ weight: 17
 |---|---|
 | **Test ID** | `MAL-H2-PREFACE` |
 | **Category** | Malformed Input |
-| **Expected** | `400`/`505`, close, or timeout |
+| **Expected** | `400`/`501`/`505`, close, or timeout = Pass; `426` without an `Upgrade` field = Warn |
 
 ## What it sends
 
@@ -42,7 +42,7 @@ When parsed as HTTP/1.1, `PRI` is an unknown method and `HTTP/2.0` is an unsuppo
 
 ## Why it matters
 
-An HTTP/1.1-only server receiving the H2 preface should recognize it is not a valid HTTP/1.1 request. Parsing it as HTTP/1.1 could lead to unexpected behavior. The server should reject with 400 or 505, close the connection, or timeout.
+An HTTP/1.1-only server receiving the H2 preface should recognize it is not a valid HTTP/1.1 request. Parsing it as HTTP/1.1 could lead to unexpected behavior. The server should reject with 400, 501 or 505, close the connection, or timeout.
 
 ## Deep Analysis
 
@@ -86,6 +86,7 @@ The H2 preface was deliberately designed to cause HTTP/1.1 servers to reject it.
 3. Multiple rejection paths exist:
    - **505 (HTTP Version Not Supported)**: The major version `2` indicates HTTP/2. An HTTP/1.1-only server does not support this version and may respond with 505.
    - **501 (Not Implemented)**: `PRI` is not a recognized HTTP method. Per RFC 9112 Section 3, the server SHOULD respond with 501.
+   - **426 (Upgrade Required)**: This refuses the version too, but "The server MUST send an Upgrade header field in a 426 response" (RFC 9110 Section 15.5.22). Without that field it scores Warn.
    - **400 (Bad Request)**: After the empty line, `SM\r\n\r\n` does not constitute a valid HTTP/1.1 request or response. The overall byte sequence does not match the `HTTP-message` grammar when considered holistically.
    - **Connection close or timeout**: The server may simply close the connection or wait for data it can parse.
 4. The H2 preface was intentionally designed to trigger these rejection paths in HTTP/1.1 servers, ensuring that an HTTP/2 client connecting to an HTTP/1.1-only server fails cleanly rather than producing protocol confusion.

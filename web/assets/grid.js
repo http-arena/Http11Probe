@@ -7,13 +7,6 @@
   if(!DATA || !DATA.servers){ root.innerHTML='<p class="prose">No probe data loaded. Run the pipeline to generate <code>data.js</code>.</p>'; return; }
   const CFG = window.GRID_CONFIG || {};   // {cats,levels,showCatChips,showEntropy,sort}
 
-  // Prune inert tests — ones whose condition can't be elicited from a black-box
-  // echo harness (e.g. "no Content-Length in a 204" when the server never emits a
-  // 204), so they only ever score Warn and add no signal. Filtered here so the
-  // site drops them immediately, without waiting for a full re-probe.
-  const EXCLUDE = new Set(["COMP-NO-CL-IN-204", "COMP-405-ALLOW"]);
-  DATA.servers.forEach(s => { s.results = s.results.filter(r => !EXCLUDE.has(r.id)); });
-
   // ----- server tiers (editable classification) -----
   const TIERS = {
     Reference:["LLM's Choice"],
@@ -342,6 +335,7 @@
       return (pin?`<button class="tip-close" id="tip-close" aria-label="Close">✕</button>`:"")+
         `<div class="tip-h"><b>${esc(c.dataset.s)}</b> · <span class="v-${c.dataset.v}">${(c.dataset.v||"n/a").toUpperCase()}</span> → ${esc(statusText(r))}</div>`+
         `<div class="tip-sub">${esc(t.id)} · ${esc(t.cat)} · ${esc(t.lvl)} · expected ${esc(t.exp||"")}</div>`+
+        (r&&r.behavioralNote?`<div class="tip-note">${esc(r.behavioralNote)}</div>`:"")+
         `<span class="lbl">request sent</span><pre>${esc(req)}</pre>`+
         `<span class="lbl">response</span><pre>${esc(res)}</pre>`;
     }

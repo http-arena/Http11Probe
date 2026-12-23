@@ -309,8 +309,8 @@ public static class SmugglingSuite
             Category = TestCategory.Smuggling,
             RfcReference = "RFC 9112 §6.1",
             PayloadFactory = ctx => MakeRequest(
-                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: xchunked\r\nContent-Length: 5\r\n\r\nhello"),
-            BehavioralAnalyzer = AnalyzeTeWithClFallback,
+                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: xchunked\r\nContent-Length: 23\r\n\r\nD\r\nhello-bananas\r\n0\r\n\r\n"),
+            BehavioralAnalyzer = AnalyzeClTeBoth,
             Expected = new ExpectedBehavior
             {
                 Description = "400/501 or close",
@@ -348,8 +348,8 @@ public static class SmugglingSuite
             Category = TestCategory.Smuggling,
             RfcReference = "RFC 9112 §5",
             PayloadFactory = ctx => MakeRequest(
-                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding : chunked\r\nContent-Length: 5\r\n\r\nhello"),
-            BehavioralAnalyzer = AnalyzeTeWithClFallback,
+                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding : chunked\r\nContent-Length: 23\r\n\r\nD\r\nhello-bananas\r\n0\r\n\r\n"),
+            BehavioralAnalyzer = AnalyzeClTeBoth,
             Expected = new ExpectedBehavior
             {
                 ExpectedStatus = StatusCodeRange.Exact(400),
@@ -667,8 +667,8 @@ public static class SmugglingSuite
             Category = TestCategory.Smuggling,
             RfcReference = "RFC 9112 §6.1",
             PayloadFactory = ctx => MakeRequest(
-                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: \r\nContent-Length: 5\r\n\r\nhello"),
-            BehavioralAnalyzer = AnalyzeTeWithClFallback,
+                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: \r\nContent-Length: 23\r\n\r\nD\r\nhello-bananas\r\n0\r\n\r\n"),
+            BehavioralAnalyzer = AnalyzeClTeBoth,
             Expected = new ExpectedBehavior
             {
                 Description = "400 or close (pass), 501 (warn)",
@@ -700,8 +700,8 @@ public static class SmugglingSuite
             Category = TestCategory.Smuggling,
             RfcReference = "RFC 9112 §6.1",
             PayloadFactory = ctx => MakeRequest(
-                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked\r\nTransfer-Encoding: identity\r\nContent-Length: 5\r\n\r\nhello"),
-            BehavioralAnalyzer = AnalyzeTeWithClFallback,
+                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked\r\nTransfer-Encoding: identity\r\nContent-Length: 23\r\n\r\nD\r\nhello-bananas\r\n0\r\n\r\n"),
+            BehavioralAnalyzer = AnalyzeClTeBoth,
             Expected = new ExpectedBehavior
             {
                 Description = "400 or close (pass), 501 (warn)",
@@ -973,14 +973,14 @@ public static class SmugglingSuite
             {
                 var before = Encoding.ASCII.GetBytes($"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: ");
                 byte[] vtab = [0x0b];
-                var after = Encoding.ASCII.GetBytes("chunked\r\nContent-Length: 5\r\n\r\nhello");
+                var after = Encoding.ASCII.GetBytes("chunked\r\nContent-Length: 23\r\n\r\nD\r\nhello-bananas\r\n0\r\n\r\n");
                 var payload = new byte[before.Length + vtab.Length + after.Length];
                 before.CopyTo(payload, 0);
                 vtab.CopyTo(payload, before.Length);
                 after.CopyTo(payload, before.Length + vtab.Length);
                 return payload;
             },
-            BehavioralAnalyzer = AnalyzeTeWithClFallback,
+            BehavioralAnalyzer = AnalyzeClTeBoth,
             Expected = new ExpectedBehavior
             {
                 Description = "400 or close (pass), 501 (warn)",
@@ -998,14 +998,14 @@ public static class SmugglingSuite
             {
                 var before = Encoding.ASCII.GetBytes($"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: ");
                 byte[] ff = [0x0c];
-                var after = Encoding.ASCII.GetBytes("chunked\r\nContent-Length: 5\r\n\r\nhello");
+                var after = Encoding.ASCII.GetBytes("chunked\r\nContent-Length: 23\r\n\r\nD\r\nhello-bananas\r\n0\r\n\r\n");
                 var payload = new byte[before.Length + ff.Length + after.Length];
                 before.CopyTo(payload, 0);
                 ff.CopyTo(payload, before.Length);
                 after.CopyTo(payload, before.Length + ff.Length);
                 return payload;
             },
-            BehavioralAnalyzer = AnalyzeTeWithClFallback,
+            BehavioralAnalyzer = AnalyzeClTeBoth,
             Expected = new ExpectedBehavior
             {
                 Description = "400 or close (pass), 501 (warn)",
@@ -1023,14 +1023,14 @@ public static class SmugglingSuite
             {
                 var before = Encoding.ASCII.GetBytes($"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked");
                 byte[] nul = [0x00];
-                var after = Encoding.ASCII.GetBytes("\r\nContent-Length: 5\r\n\r\nhello");
+                var after = Encoding.ASCII.GetBytes("\r\nContent-Length: 23\r\n\r\nD\r\nhello-bananas\r\n0\r\n\r\n");
                 var payload = new byte[before.Length + nul.Length + after.Length];
                 before.CopyTo(payload, 0);
                 nul.CopyTo(payload, before.Length);
                 after.CopyTo(payload, before.Length + nul.Length);
                 return payload;
             },
-            BehavioralAnalyzer = AnalyzeTeWithClFallback,
+            BehavioralAnalyzer = AnalyzeClTeBoth,
             Expected = new ExpectedBehavior
             {
                 ExpectedStatus = StatusCodeRange.Exact(400),
@@ -1078,8 +1078,8 @@ public static class SmugglingSuite
             Category = TestCategory.Smuggling,
             RfcReference = "RFC 9112 §7",
             PayloadFactory = ctx => MakeRequest(
-                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: identity\r\nContent-Length: 5\r\n\r\nhello"),
-            BehavioralAnalyzer = AnalyzeTeWithClFallback,
+                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: identity\r\nContent-Length: 23\r\n\r\nD\r\nhello-bananas\r\n0\r\n\r\n"),
+            BehavioralAnalyzer = AnalyzeClTeBoth,
             Expected = new ExpectedBehavior
             {
                 Description = "400/501 or close",
@@ -1196,21 +1196,12 @@ public static class SmugglingSuite
             Scored = false,
             RfcReference = "RFC 9112 §7",
             PayloadFactory = ctx => MakeRequest(
-                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked;ext=val\r\nContent-Length: 5\r\n\r\nhello"),
-            BehavioralAnalyzer = AnalyzeTeWithClFallback,
+                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked;ext=val\r\nContent-Length: 23\r\n\r\nD\r\nhello-bananas\r\n0\r\n\r\n"),
+            BehavioralAnalyzer = AnalyzeClTeBoth,
             Expected = new ExpectedBehavior
             {
-                Description = "400 or 2xx",
-                CustomValidator = (response, state) =>
-                {
-                    if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
-                    if (response.StatusCode == 400)
-                        return TestVerdict.Pass;
-                    if (response.StatusCode is >= 200 and < 300)
-                        return TestVerdict.Warn;
-                    return TestVerdict.Fail;
-                }
+                Description = "400 or close (pass), 501 (warn), chunked framing + close (warn), CL framing or kept open (fail)",
+                CustomValidator = TeClFramingValidator(TestVerdict.Warn)
             }
         };
 
@@ -1527,21 +1518,12 @@ public static class SmugglingSuite
             Scored = false,
             RfcReference = "RFC 9110 §5.5",
             PayloadFactory = ctx => MakeRequest(
-                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding:\tchunked\r\nContent-Length: 5\r\n\r\nhello"),
-            BehavioralAnalyzer = AnalyzeTeWithClFallback,
+                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding:\tchunked\r\nContent-Length: 23\r\n\r\nD\r\nhello-bananas\r\n0\r\n\r\n"),
+            BehavioralAnalyzer = AnalyzeClTeBoth,
             Expected = new ExpectedBehavior
             {
-                Description = "400 or 2xx",
-                CustomValidator = (response, state) =>
-                {
-                    if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
-                    if (response.StatusCode == 400)
-                        return TestVerdict.Pass;
-                    if (response.StatusCode is >= 200 and < 300)
-                        return TestVerdict.Warn;
-                    return TestVerdict.Fail;
-                }
+                Description = "400 or close (pass), chunked framing + close (warn), CL framing or kept open (fail)",
+                CustomValidator = TeClFramingValidator(TestVerdict.Fail)
             }
         };
 

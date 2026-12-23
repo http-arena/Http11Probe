@@ -20,10 +20,15 @@ weight: 52
 POST / HTTP/1.1\r\n
 Host: localhost:8080\r\n
 Transfer-Encoding: \x0bchunked\r\n
-Content-Length: 5\r\n
+Content-Length: 23\r\n
 \r\n
-hello
+D\r\n
+hello-bananas\r\n
+0\r\n
+\r\n
 ```
+
+The body is a complete message under both framings: `hello-bananas` when the chunks are decoded, or 23 raw octets by Content-Length. The echo shows which framing the server used. With a body that only fits Content-Length, a server that wrongly accepted the coding would fail to read it and answer `400`, exactly like a server that rejected it.
 
 ## Why it matters
 

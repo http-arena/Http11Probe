@@ -1,6 +1,6 @@
 ---
 title: "TE Identity — Request Smuggling"
-description: "A request with Transfer-Encoding: identity and Content-Length: 5. The identity encoding was deprecated and removed in HTTP/1.1 (RFC 7230 and later RFC 9112). Tested against RFC 9112 §6.1."
+description: "A request with Transfer-Encoding: identity and Content-Length: 23. The identity encoding was deprecated and removed in HTTP/1.1 (RFC 7230 and later RFC 9112). Tested against RFC 9112 §6.1."
 weight: 30
 ---
 
@@ -14,16 +14,21 @@ weight: 30
 
 ## What it sends
 
-A request with `Transfer-Encoding: identity` and `Content-Length: 5`. The `identity` encoding was deprecated and removed in HTTP/1.1 (RFC 7230 and later RFC 9112).
+A request with `Transfer-Encoding: identity` and `Content-Length: 23`. The `identity` encoding was deprecated and removed in HTTP/1.1 (RFC 7230 and later RFC 9112).
 
 ```http
 POST / HTTP/1.1\r\n
 Host: localhost:8080\r\n
 Transfer-Encoding: identity\r\n
-Content-Length: 5\r\n
+Content-Length: 23\r\n
 \r\n
-hello
+D\r\n
+hello-bananas\r\n
+0\r\n
+\r\n
 ```
+
+The body is a complete message under both framings: `hello-bananas` when the chunks are decoded, or 23 raw octets by Content-Length. The echo shows which framing the server used. With a body that only fits Content-Length, a server that wrongly accepted the coding would fail to read it and answer `400`, exactly like a server that rejected it.
 
 
 ## What the RFC says
@@ -65,7 +70,7 @@ The token `identity` is syntactically valid per the ABNF (it consists entirely o
 
 ### Chain of Reasoning
 
-1. The test sends `Transfer-Encoding: identity` alongside `Content-Length: 5`.
+1. The test sends `Transfer-Encoding: identity` alongside `Content-Length: 23`.
 2. The `identity` coding was listed in RFC 2616 (the original HTTP/1.1 spec) as meaning "no transformation." It was removed in RFC 7230 (the revised HTTP/1.1 message syntax) and remains absent from RFC 9112.
 3. Since `identity` is not registered in the current HTTP Transfer Coding registry, a compliant server does not understand it. RFC 9112 section 6.1 states that a server receiving an unrecognized transfer coding SHOULD respond with `501 (Not Implemented)`.
 4. The presence of both Transfer-Encoding and Content-Length triggers RFC 9112 section 6.3, which states that Transfer-Encoding overrides Content-Length and that such a message "ought to be handled as an error."
@@ -81,7 +86,7 @@ This test is **scored** (MUST reject). Although the SHOULD in RFC 9112 section 6
 
 ### Smuggling Attack Scenarios
 
-- **Legacy vs. Modern Desync:** An attacker sends `Transfer-Encoding: identity` with `Content-Length: 5`. A legacy proxy still running RFC 2616 logic recognizes `identity` as "no transformation" and uses Content-Length for framing. A modern back-end treats `identity` as an unknown coding and responds with an error. But if the proxy already forwarded the body, leftover bytes on the connection become a smuggled request.
+- **Legacy vs. Modern Desync:** An attacker sends `Transfer-Encoding: identity` with `Content-Length: 23`. A legacy proxy still running RFC 2616 logic recognizes `identity` as "no transformation" and uses Content-Length for framing. A modern back-end treats `identity` as an unknown coding and responds with an error. But if the proxy already forwarded the body, leftover bytes on the connection become a smuggled request.
 - **Identity-as-Passthrough Exploit:** Some server implementations treat any unrecognized Transfer-Encoding as a no-op, effectively implementing `identity` behavior. If a front-end rejects the unknown coding but the back-end silently accepts it and uses Content-Length, the attacker controls body-boundary interpretation through the framing disagreement.
 - **Encoding Priority Confusion:** When a server sees `Transfer-Encoding: identity`, it must decide whether Transfer-Encoding is "present" (and thus overrides Content-Length per section 6.3) or "unrecognized" (and thus potentially ignorable). This ambiguity in priority logic is exactly what attackers exploit to create desync conditions.
 

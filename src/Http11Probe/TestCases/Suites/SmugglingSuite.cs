@@ -1580,8 +1580,7 @@ public static class SmugglingSuite
                 $"GET / HTTP/1.1\r\nHost: {ctx.HostHeader}, other.example.com\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                ExpectedStatus = StatusCodeRange.Exact(400),
-                AllowConnectionClose = true
+                ExpectedStatus = StatusCodeRange.Exact(400)
             }
         };
 

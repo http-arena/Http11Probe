@@ -10,7 +10,7 @@ weight: 4
 | **Category** | Compliance |
 | **RFC** | [RFC 9112 Section 3.2](https://www.rfc-editor.org/rfc/rfc9112#section-3.2) |
 | **Requirement** | MUST respond with 400 |
-| **Expected** | `400` or close |
+| **Expected** | `400` |
 
 ## What it sends
 
@@ -69,9 +69,9 @@ The Host header uses only `uri-host` and optionally `port`, deliberately excludi
 
 > "A server MUST respond with a 400 (Bad Request) status code to any HTTP/1.1 request message that lacks a Host header field and to any request message that contains more than one Host header field line or a Host header field with an invalid field value." -- RFC 9112 Section 3.2
 
-**RFC 9110 Section 4.2.1** prohibits userinfo in http URIs:
+**RFC 9110 Section 4.2.4** prohibits userinfo in field values:
 
-> "A sender MUST NOT generate an 'http' URI with an empty host identifier." -- RFC 9110 Section 4.2.1
+> "A sender MUST NOT generate the userinfo subcomponent (and its "@" delimiter) when an "http" or "https" URI reference is generated within a message as a target URI or field value." -- RFC 9110 Section 4.2.4
 
 ### Chain of Reasoning
 
@@ -83,7 +83,7 @@ The Host header uses only `uri-host` and optionally `port`, deliberately excludi
 
 ### Scoring Justification
 
-**Scored (MUST).** The Host value `user@localhost:8080` is an invalid field value because it does not match the `Host = uri-host [ ":" port ]` grammar. RFC 9112 Section 3.2 mandates 400 for invalid Host values. Both 400 and connection close are accepted because the "invalid field value" clause is broader than the "missing Host" and "duplicate Host" clauses, and some servers may close the connection during URI parsing before generating a response.
+**Scored (MUST).** The Host value `user@localhost:8080` is an invalid field value because it does not match the `Host = uri-host [ ":" port ]` grammar. RFC 9112 Section 3.2 mandates 400 for invalid Host values and names no alternative, so closing the connection without an answer is not enough. The same holds for a missing or a duplicate Host.
 
 ## Sources
 

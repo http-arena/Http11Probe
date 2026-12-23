@@ -10,7 +10,7 @@ weight: 52
 | **Category** | Smuggling |
 | **RFC** | [RFC 9110 §7.2](https://www.rfc-editor.org/rfc/rfc9110#section-7.2) |
 | **Requirement** | MUST |
-| **Expected** | `400` or close |
+| **Expected** | `400` |
 
 ## What it sends
 
@@ -67,7 +67,7 @@ Unlike most HTTP headers, Host is a singleton field -- it is not defined as a co
 
 ### Scored / Unscored Justification
 
-This test is **scored**. RFC 9112 Section 3.2 uses unconditional MUST language: the server "MUST respond with a 400 (Bad Request) status code" for requests with an invalid Host field value. A comma-separated Host value is syntactically invalid per the Host ABNF. There is no ambiguity in the requirement and no alternative interpretation that would allow a `2xx` response. A server that accepts this request is in direct violation of a MUST-level requirement and is vulnerable to host-header injection, cache poisoning, and routing confusion attacks.
+This test is **scored**. RFC 9112 Section 3.2 uses unconditional MUST language: the server "MUST respond with a 400 (Bad Request) status code" for requests with an invalid Host field value. A comma-separated Host value is syntactically invalid per the Host ABNF. There is no ambiguity in the requirement and no alternative interpretation that would allow a `2xx` response. The sentence names the status code, so closing the connection without an answer is not enough either. A server that accepts this request is in direct violation of a MUST-level requirement and is vulnerable to host-header injection, cache poisoning, and routing confusion attacks.
 
 ## Sources
 

@@ -288,8 +288,7 @@ function buildSitemap(urls){
 // ---------- run ----------
 // ---------- badges ----------
 // One SVG per server page, badges/{page}.svg, with the score of the results matrix:
-// Pass + Warn over the scored tests, minus the tests grid.js excludes.
-const BADGE_EXCLUDE = new Set(["COMP-NO-CL-IN-204", "COMP-405-ALLOW"]);
+// Pass + Warn over the scored tests.
 function badgeSvg(label, value, color){
   const w = s => Math.round(s.length * 6.5) + 10;
   const lw = w(label), vw = w(value), tw = lw + vw;
@@ -316,7 +315,7 @@ function buildBadges(pages, dataSrc){
   let n = 0;
   for(const s of data.servers || []){
     const page = pageOf[s.name]; if(!page) continue;
-    const scored = s.results.filter(r => r.scored && !BADGE_EXCLUDE.has(r.id));
+    const scored = s.results.filter(r => r.scored);
     const score = scored.filter(r => r.verdict==="Pass" || r.verdict==="Warn").length;
     const fail = scored.length - score;
     const color = fail===0 ? "#4c1" : fail<=5 ? "#dfb317" : "#e05d44";

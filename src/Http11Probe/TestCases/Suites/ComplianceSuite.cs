@@ -1441,6 +1441,57 @@ public static class ComplianceSuite
 
         yield return new TestCase
         {
+            Id = "COMP-405-ALLOW",
+            Description = "405 response must include an Allow header",
+            Category = TestCategory.Compliance,
+            RfcReference = "RFC 9110 §15.5.6",
+            // More servers answer TRACE with 405 than any other method.
+            PayloadFactory = ctx => MakeRequest(
+                $"TRACE / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n\r\n"),
+            Expected = new ExpectedBehavior
+            {
+                Description = "405 with Allow header (pass); no 405 to look at (warn)",
+                CustomValidator = (response, state) =>
+                {
+                    // COMP-METHOD-TRACE judges the other answers.
+                    if (response is null)
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
+                    if (response.StatusCode != 405)
+                        return TestVerdict.Warn;
+                    return response.Headers.ContainsKey("Allow") ? TestVerdict.Pass : TestVerdict.Fail;
+                }
+            },
+            BehavioralAnalyzer = response =>
+                response is { StatusCode: 405 } && response.Headers.TryGetValue("Allow", out var allow) ? $"Allow: {allow}" : null
+        };
+
+        yield return new TestCase
+        {
+            Id = "COMP-NO-CL-IN-204",
+            Description = "204 response must not include a Content-Length header",
+            Category = TestCategory.Compliance,
+            RfcReference = "RFC 9110 §8.6",
+            // Few servers send a 204, so for most of them there is nothing to look at.
+            Scored = false,
+            PayloadFactory = ctx => MakeRequest(
+                $"OPTIONS / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n\r\n"),
+            Expected = new ExpectedBehavior
+            {
+                Description = "204 without Content-Length (pass); no 204 to look at (warn)",
+                CustomValidator = (response, state) =>
+                {
+                    // COMP-OPTIONS-ALLOW judges the other answers.
+                    if (response is null)
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
+                    if (response.StatusCode != 204)
+                        return TestVerdict.Warn;
+                    return response.Headers.ContainsKey("Content-Length") ? TestVerdict.Fail : TestVerdict.Pass;
+                }
+            }
+        };
+
+        yield return new TestCase
+        {
             Id = "COMP-CONTENT-TYPE",
             Description = "Response with content should include Content-Type header",
             Category = TestCategory.Compliance,

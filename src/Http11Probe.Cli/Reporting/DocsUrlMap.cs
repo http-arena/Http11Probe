@@ -25,6 +25,7 @@ internal static class DocsUrlMap
         ["RFC9112-6.1-CL-NON-NUMERIC"] = "content-length/cl-non-numeric",
         ["RFC9112-6.1-CL-PLUS-SIGN"] = "content-length/cl-plus-sign",
         ["COMP-HEAD-CL-MATCHES-GET"] = "content-length/head-cl-matches-get",
+        ["COMP-NO-CL-IN-204"] = "content-length/no-cl-in-204",
 
         // headers
         ["COMP-ACCEPT-NONSENSE"] = "headers/accept-nonsense",
@@ -92,6 +93,7 @@ internal static class DocsUrlMap
         ["COMP-VERSION-MISSING-MINOR"] = "request-line/version-missing-minor",
         ["COMP-VERSION-WHITESPACE"] = "request-line/version-whitespace",
         ["COMP-LONG-URL-OK"] = "request-line/long-url-ok",
+        ["COMP-405-ALLOW"] = "request-line/405-allow",
 
         // range
         ["COMP-RANGE-INVALID"] = "body/range-invalid",

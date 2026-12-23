@@ -10,7 +10,7 @@ weight: 4
 | **Category** | WebSockets |
 | **RFC** | [RFC 6455 Section 4.4](https://www.rfc-editor.org/rfc/rfc6455#section-4.4) |
 | **Requirement** | MUST abort handshake (426 preferred) |
-| **Expected** | `426` or non-`101` |
+| **Expected** | `426` with an `Upgrade` field, or another refusal = Pass; `426` without it, or `2xx` = Warn; `101` = Fail |
 
 ## What it sends
 
@@ -77,7 +77,7 @@ The WebSocket version is communicated via `Sec-WebSocket-Version`, not within th
 
 ### Scoring Justification
 
-**Scored (MUST).** RFC 6455 Section 4.2.2 uses MUST for aborting the handshake on unsupported versions. The ideal response is 426 with `Sec-WebSocket-Version: 13`. Any non-101 response is acceptable (including 2xx from servers that do not support WebSocket). Only 101 is a fail, as it represents switching to an unsupported protocol version. The SHOULD-level preference for 426 specifically means that other 4xx codes are also passing but less informative.
+**Scored (MUST).** RFC 6455 Section 4.2.2 uses MUST for aborting the handshake on unsupported versions. The ideal response is 426 with `Sec-WebSocket-Version: 13`. Any non-101 response is acceptable (including 2xx from servers that do not support WebSocket). Only 101 is a fail, as it represents switching to an unsupported protocol version. A 426 without an `Upgrade` field is a warning: "The server MUST send an Upgrade header field in a 426 response" (RFC 9110 Section 15.5.22). The SHOULD-level preference for 426 specifically means that other 4xx codes are also passing but less informative.
 
 ## Sources
 

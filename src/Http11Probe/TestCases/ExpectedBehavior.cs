@@ -63,6 +63,11 @@ public sealed class ExpectedBehavior
 
         if (response is not null)
         {
+            // RFC 9110 §6.2: "A server MUST NOT send a version to which it is not conformant." Some servers copy the
+            // version of the request into the status line.
+            if (response.HttpVersion is not ("HTTP/1.1" or "HTTP/1.0"))
+                return TestVerdict.Fail;
+
             if (InvalidRequestLine && response.StatusCode == 301)
                 return TestVerdict.Pass;
             if ((AcceptIsWarn || InvalidRequestLine) && response.StatusCode is >= 200 and < 300)

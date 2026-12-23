@@ -161,15 +161,18 @@ public static class ComplianceSuite
             Expected = new ExpectedBehavior
             {
                 InvalidRequestLine = true,
-                Description = "400/505, close, or timeout = warn",
+                Description = "400/505 (pass); 426 without Upgrade or close (warn); a reply that claims HTTP/9.9 (fail)",
                 CustomValidator = (response, state) =>
                 {
                     if (response is null)
-                        return state is ConnectionState.ClosedByServer or ConnectionState.TimedOut
-                            ? TestVerdict.Warn : TestVerdict.Fail;
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
                     if (response.StatusCode is 400 or 505)
                         return TestVerdict.Pass;
-                    return TestVerdict.Fail;
+                        // 426 (Upgrade Required) refuses the version too, but the server "MUST send an Upgrade header field" with it
+                        // (RFC 9110 §15.5.22).
+                        if (response.StatusCode == 426)
+                            return response.Headers.ContainsKey("Upgrade") ? TestVerdict.Pass : TestVerdict.Warn;
+                        return TestVerdict.Fail;
                 }
             }
         };
@@ -1135,7 +1138,7 @@ public static class ComplianceSuite
             PayloadFactory = _ => MakeRequest("GET / HTTP/1.0\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                Description = "2xx (pass); 400 or close (warn)",
+                Description = "2xx (pass); 400, 426, 505 or close (warn)",
                 CustomValidator = (response, state) =>
                 {
                     if (response is null)
@@ -1144,7 +1147,8 @@ public static class ComplianceSuite
                     // in all HTTP/1.1 request messages"). This HTTP/1.0 request is valid, so serving it is right.
                     if (response.StatusCode is >= 200 and < 300)
                         return TestVerdict.Pass;
-                    if (response.StatusCode == 400)
+                    // 426 and 505: the server refuses HTTP/1.0 altogether, as in COMP-HTTP10-DEFAULT-CLOSE.
+                    if (response.StatusCode is 400 or 426 or 505)
                         return TestVerdict.Warn;
                     return TestVerdict.Fail;
                 }
@@ -1162,22 +1166,20 @@ public static class ComplianceSuite
                 $"GET / HTTP/1.2\r\nHost: {ctx.HostHeader}\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                Description = "2xx answered as HTTP/1.1 (pass); 400, 505 or close (warn); a reply that claims HTTP/1.2 (fail)",
+                Description = "2xx answered as HTTP/1.1 (pass); 400, 426, 505 or close (warn); a reply that claims HTTP/1.2 (fail)",
                 CustomValidator = (response, state) =>
                 {
                     if (response is null)
                         return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
-                    // RFC 9110 §6.2: "A server MUST NOT send a version to which it is not conformant."
-                    if (response.HttpVersion == "HTTP/1.2")
-                        return TestVerdict.Fail;
+                    // A reply that claims HTTP/1.2 fails before this validator runs (ExpectedBehavior.Evaluate).
                     // RFC 9110 §6.2: a recipient that implements the major version "SHOULD process the message as
                     // if it were in the highest minor version within that major version to which the recipient
                     // is conformant".
                     if (response.StatusCode is >= 200 and < 300)
                         return TestVerdict.Pass;
                     // Refusing a supported major version: 505 is defined for the major version, and 400 calls a
-                    // valid HTTP-version malformed.
-                    if (response.StatusCode is 400 or 505)
+                    // valid HTTP-version malformed. 426 (Upgrade Required) refuses the version as well.
+                    if (response.StatusCode is 400 or 426 or 505)
                         return TestVerdict.Warn;
                     return TestVerdict.Fail;
                 }

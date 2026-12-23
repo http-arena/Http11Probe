@@ -78,15 +78,16 @@ public static class WebSocketsSuite
                 $"GET / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 99\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                Description = "non-101 (426 preferred)",
+                Description = "426 with Upgrade, or another refusal (pass); 426 without Upgrade, or 2xx (warn)",
                 CustomValidator = (response, state) =>
                 {
                     if (response is null)
                         return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
                     if (response.StatusCode == 101)
                         return TestVerdict.Fail;
+                    // RFC 9110 §15.5.22: "The server MUST send an Upgrade header field in a 426 response".
                     if (response.StatusCode == 426)
-                        return TestVerdict.Pass;
+                        return response.Headers.ContainsKey("Upgrade") ? TestVerdict.Pass : TestVerdict.Warn;
                     // Some servers ignore Upgrade entirely and process the GET.
                     if (response.StatusCode is >= 200 and < 300)
                         return TestVerdict.Warn;

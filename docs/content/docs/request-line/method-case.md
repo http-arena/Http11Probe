@@ -81,7 +81,11 @@ The `method` production is a `token`, which includes both uppercase and lowercas
 
 ### Scoring Justification
 
-**Unscored (no MUST).** The RFC defines method tokens as case-sensitive but does not mandate rejection of unrecognized (lowercase) methods with any specific behavior. A server that rejects `get` with `400`, `405`, or `501` is strictly correct. A server that accepts `get` as `GET` is being lenient but not violating a MUST requirement. Both behaviors are recorded without scoring.
+**Scored (SHOULD).** Method tokens are case-sensitive, so `get` is a method that the server does not know:
+
+> "An origin server that receives a request method that is unrecognized or not implemented SHOULD respond with the 501 (Not Implemented) status code." -- RFC 9110 Section 9.1
+
+`501` passes, and so do `400` and `405`, which refuse the method as well. A server that accepts `get` as `GET`, or closes without an answer, gets a Warn. Another status, or no answer at all, is a Fail.
 
 ### Edge Cases
 

@@ -766,7 +766,6 @@ public static class ComplianceSuite
             Id = "COMP-METHOD-CONNECT",
             Description = "CONNECT to an origin server must be rejected",
             Category = TestCategory.Compliance,
-            RfcLevel = RfcLevel.Should,
             RfcReference = "RFC 9110 §9.3.6",
             PayloadFactory = _ => MakeRequest(
                 "CONNECT example.com:443 HTTP/1.1\r\nHost: example.com:443\r\n\r\n"),
@@ -883,7 +882,7 @@ public static class ComplianceSuite
             Id = "COMP-METHOD-TRACE",
             Description = "TRACE request — should be disabled in production",
             Category = TestCategory.Compliance,
-            RfcLevel = RfcLevel.Should,
+            RfcLevel = RfcLevel.NotApplicable,
             RfcReference = "RFC 9110 §9.3.8",
             Scored = false,
             PayloadFactory = ctx => MakeRequest(
@@ -1189,7 +1188,7 @@ public static class ComplianceSuite
             Id = "COMP-TRACE-WITH-BODY",
             Description = "TRACE with Content-Length body should be rejected",
             Category = TestCategory.Compliance,
-            RfcLevel = RfcLevel.Should,
+            RfcLevel = RfcLevel.NotApplicable,
             Scored = false,
             RfcReference = "RFC 9110 §9.3.8",
             PayloadFactory = ctx => MakeRequest(
@@ -1351,7 +1350,6 @@ public static class ComplianceSuite
             Description = "Date header should use IMF-fixdate format",
             Category = TestCategory.Compliance,
             Scored = false,
-            RfcLevel = RfcLevel.Should,
             RfcReference = "RFC 9110 §5.6.7",
             PayloadFactory = ctx => MakeRequest(
                 $"GET / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n\r\n"),
@@ -1554,7 +1552,7 @@ public static class ComplianceSuite
             Id = "COMP-DUPLICATE-CT",
             Description = "Duplicate Content-Type headers with different values",
             Category = TestCategory.Compliance,
-            RfcLevel = RfcLevel.Should,
+            RfcLevel = RfcLevel.NotApplicable,
             RfcReference = "RFC 9110 §5.3",
             PayloadFactory = ctx => MakeRequest(
                 $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 5\r\nContent-Type: text/plain\r\nContent-Type: text/html\r\n\r\nhello"),

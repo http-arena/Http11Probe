@@ -76,18 +76,14 @@ breadcrumbs: false
 
 ## Dockerfile
 
-```dockerfile
-[Complete Dockerfile contents]
-```
+{{</* source file="YourServer/Dockerfile" lang="dockerfile" */>}}
 
 ## Source — `filename.ext`
 
-```language
-[Complete source file contents]
-```
+{{</* source file="YourServer/filename.ext" lang="language" */>}}
 ````
 
-The Dockerfile section comes first, then one **Source** section per source file (excluding `probe.json`), each with the right syntax-highlight language for that file.
+The `source` tag inserts the file from `src/Servers/` when the site is built, so the page always shows what the probe runs. The Dockerfile section comes first, then one **Source** section per source file (excluding `probe.json`), each with the right syntax-highlight language for that file. Copy the **Test Results** section at the end from another server page and put your server's name from `probe.json` into `renderServerPage`.
 
 ## Verify
 

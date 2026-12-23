@@ -10,7 +10,7 @@ weight: 26
 | **Category** | Compliance |
 | **RFC** | [RFC 9112 §9.6](https://www.rfc-editor.org/rfc/rfc9112#section-9.6), [RFC 9110 §7.6.1](https://www.rfc-editor.org/rfc/rfc9110#section-7.6.1) |
 | **Requirement** | MUST close the connection |
-| **Expected** | `2xx`, then close |
+| **Expected** | `2xx` that says `Connection: close`, then closed = Pass; closed without saying so = Warn |
 
 ## What it sends
 
@@ -27,6 +27,8 @@ Host: localhost:8080\r\n
 ## What the RFC says
 
 > "A server that receives a "close" connection option MUST initiate closure of the connection (see below) after it sends the final response to the request that contained the "close" connection option." -- RFC 9112 Section 9.6
+
+> "The server SHOULD send a "close" connection option in its final response on that connection." -- RFC 9112 Section 9.6
 
 > "Connection = #connection-option" -- RFC 9110 Section 7.6.1
 
@@ -48,7 +50,8 @@ The client says that it will not send another request, and some clients read unt
 
 **Scored (MUST).**
 
-- **Pass:** `2xx`, and the server closes the connection.
+- **Pass:** `2xx` with `Connection: close`, and the server closes the connection.
+- **Warn:** the server closes, but its response does not say so. The close is a MUST, the announcement a SHOULD, as in `COMP-CONNECTION-CLOSE`.
 - **Fail:** the connection stays open, the request is refused, or there is no answer.
 
 ## Sources

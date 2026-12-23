@@ -21,5 +21,8 @@ public sealed class TestResult
     
     public bool DrainCaughtData { get; init; }
     
+    /// <summary>The server refused connections, either when the test began or right after one of its requests.</summary>
+    public bool ServerDown { get; init; }
+    
     public TimeSpan Duration { get; init; }
 }

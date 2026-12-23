@@ -41,7 +41,7 @@ RFCs use specific keywords defined in [RFC 2119](https://www.rfc-editor.org/rfc/
 
 **Waiting is not closing.** A server that sends nothing and keeps the connection open until the probe gives up has neither answered nor rejected the request, so that is a fail. The exception is a test whose request is incomplete under some valid reading (nothing sent, an unterminated header section, a body still owed, a valid but enormous length). There, waiting is the correct behavior.
 
-**A crash is not a close.** If the server stops accepting connections right after a request, that test fails, whatever a close would otherwise have scored. The probe then waits up to 20 seconds for the server to come back (CI restarts a crashed server) before it goes on.
+**A crash is not a close.** If the server stops accepting connections right after a request, the probe waits up to 20 seconds for it to come back (CI restarts a crashed server) and repeats the test. If the server goes down again, that test fails, whatever a close would otherwise have scored. If it does not, an earlier request brought it down, and the answer to the repeat counts.
 
 ## Reading Test IDs
 

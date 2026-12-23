@@ -11,9 +11,9 @@ This dashboard classifies every Http11Probe test by its [RFC 2119](https://www.r
 
 | Requirement Level | Count | Meaning (RFC 2119) |
 |---|---|---|
-| **MUST** | 93 | Absolute requirement — no compliant implementation may deviate |
-| **SHOULD** | 45 | Recommended — valid exceptions exist but must be understood |
-| **MAY** | 10 | Truly optional — either behavior is fully compliant |
+| **MUST** | 96 | Absolute requirement — no compliant implementation may deviate |
+| **SHOULD** | 43 | Recommended — valid exceptions exist but must be understood |
+| **MAY** | 9 | Truly optional — either behavior is fully compliant |
 | **"ought to"** | 1 | Weaker than SHOULD — recommended but not normative |
 | **Unscored** | 52 | Informational — no pass/fail judgement |
 | **N/A** | 23 | Best-practice / no single RFC verb applies |
@@ -22,7 +22,7 @@ This dashboard classifies every Http11Probe test by its [RFC 2119](https://www.r
 
 ---
 
-## MUST-Level Requirements (93 tests)
+## MUST-Level Requirements (96 tests)
 
 These tests enforce absolute RFC requirements. A compliant server has no discretion — it **MUST** behave as specified.
 
@@ -132,10 +132,13 @@ The RFC requires rejection, but the mechanism (400 status or connection close) h
 | 91 | `COMP-ABSOLUTE-FORM` | Compliance | [RFC 9112 §3.2.2](https://www.rfc-editor.org/rfc/rfc9112#section-3.2.2) | "A server **MUST** accept the absolute-form in requests even though most HTTP/1.1 clients will only send the absolute-form to a proxy." Aimed at `/echo`: a `2xx` from the echo passes, a static `2xx` warns, a `404` or refusal fails. |
 | 92 | `COMP-GET-CL-ZERO` | Compliance | [RFC 9110 §8.6](https://www.rfc-editor.org/rfc/rfc9110#section-8.6) | "Any Content-Length field value greater than or equal to zero is valid." Zero declares that the GET has no content, and "A recipient **MUST** interpret a received protocol element according to the semantics defined for it" (RFC 9110 §2.4). |
 | 93 | `COMP-HEAD-CL-ZERO` | Compliance | [RFC 9110 §8.6](https://www.rfc-editor.org/rfc/rfc9110#section-8.6) | Same rule for HEAD. A `405` or `501` warns: the server does not support HEAD at all, which `COMP-HEAD-NO-BODY` scores. |
+| 94 | `MAL-CL-TAB-BEFORE-VALUE` | Malformed | [RFC 9110 §5.5](https://www.rfc-editor.org/rfc/rfc9110#section-5.5) | A tab before the value is optional whitespace, and "a field parsing implementation **MUST** exclude such whitespace prior to evaluating the field value." Refusing the request = fail. |
+| 95 | `SMUG-CL-EXTRA-LEADING-SP` | Smuggling | [RFC 9110 §5.5](https://www.rfc-editor.org/rfc/rfc9110#section-5.5) | Same rule, with two spaces before the value. |
+| 96 | `SMUG-CL-TRAILING-SPACE` | Smuggling | [RFC 9110 §5.5](https://www.rfc-editor.org/rfc/rfc9110#section-5.5) | Same rule, with a space behind the value. |
 
 ---
 
-## SHOULD-Level Requirements (45 tests)
+## SHOULD-Level Requirements (43 tests)
 
 The RFC recommends this behavior. Valid exceptions exist but must be understood and justified.
 
@@ -150,46 +153,44 @@ The RFC recommends this behavior. Valid exceptions exist but must be understood 
 | 7 | `COMP-REQUEST-LINE-TAB` | Compliance | [RFC 9112 §3](https://www.rfc-editor.org/rfc/rfc9112#section-3) | Grammar: `request-line = method SP request-target SP HTTP-version`. SP is specifically 0x20. Tab is not SP. RFC 9112 §3.2: "A recipient **SHOULD NOT** attempt to autocorrect and then process the request without a redirect". **SHOULD** reject; **MAY** accept, since RFC 9112 §3 lets recipients parse on whitespace-delimited word boundaries. |
 | 8 | `COMP-METHOD-CONNECT` | Compliance | [RFC 9110 §9.3.6](https://www.rfc-editor.org/rfc/rfc9110#section-9.3.6) | "An origin server **MAY** accept a CONNECT request, but most origin servers do not implement CONNECT." Origin server **SHOULD** reject with 400/405/501. |
 | 9 | `SMUG-CL-LEADING-ZEROS` | Smuggling | [RFC 9110 §8.6](https://www.rfc-editor.org/rfc/rfc9110#section-8.6) | `Content-Length = 1*DIGIT`, so "005" is a valid decimal 5. Accepting (2xx) = pass; rejecting = warn. |
-| 10 | `SMUG-CL-TRAILING-SPACE` | Smuggling | [RFC 9110 §5.5](https://www.rfc-editor.org/rfc/rfc9110#section-5.5) | Trailing OWS is not part of the field value: a field parsing implementation **MUST** exclude it before evaluating the value. Accepting (2xx) = pass; rejecting = warn. |
-| 11 | `SMUG-CL-EXTRA-LEADING-SP` | Smuggling | [RFC 9110 §5.5](https://www.rfc-editor.org/rfc/rfc9110#section-5.5) | Extra leading whitespace is OWS, which a field parsing implementation **MUST** exclude before evaluating the value. Accepting (2xx) = pass; rejecting = warn. |
-| 12 | `SMUG-CL-DOUBLE-ZERO` | Smuggling | [RFC 9110 §8.6](https://www.rfc-editor.org/rfc/rfc9110#section-8.6) | "00" is a valid decimal 0 under `1*DIGIT`. Accepting (2xx) = pass; rejecting = warn. |
-| 13 | `SMUG-CL-LEADING-ZEROS-OCTAL` | Smuggling | [RFC 9110 §8.6](https://www.rfc-editor.org/rfc/rfc9110#section-8.6) | "0200" is decimal 200 under `1*DIGIT`. Accepting (2xx) = pass; reading it as octal 128 (a second response from the leftover bytes) = fail; rejecting = warn. |
-| 14 | `SMUG-TE-DOUBLE-CHUNKED` | Smuggling | [RFC 9112 §6.1](https://www.rfc-editor.org/rfc/rfc9112#section-6.1) | "A sender **MUST NOT** apply the chunked transfer coding more than once." Duplicate chunked with CL — ambiguous. **SHOULD** reject. |
-| 15 | `SMUG-TE-CASE-MISMATCH` | Smuggling | [RFC 9112 §7](https://www.rfc-editor.org/rfc/rfc9112#section-7) | "All transfer-coding names are case-insensitive and ought to be registered within the HTTP Transfer Coding registry, as defined in Section 7.3." "Chunked" (capital C) is the chunked coding. |
-| 16 | `SMUG-TE-TRAILING-COMMA` | Smuggling | [RFC 9110 §5.6.1](https://www.rfc-editor.org/rfc/rfc9110#section-5.6.1) | "A sender **MUST NOT** generate empty list elements." But "A recipient **MUST** parse and ignore a reasonable number of empty list elements." **SHOULD** handle gracefully. |
-| 17 | `SMUG-TE-LEADING-COMMA` | Smuggling | [RFC 9110 §5.6.1](https://www.rfc-editor.org/rfc/rfc9110#section-5.6.1) | Same — leading comma creates empty list element. "A recipient **MUST** parse and ignore a reasonable number of empty list elements." **SHOULD** handle. |
-| 18 | `MAL-BINARY-GARBAGE` | Malformed | [RFC 9112 §2.2](https://www.rfc-editor.org/rfc/rfc9112#section-2.2) | "The server **SHOULD** respond with a 400 (Bad Request) response and close the connection." |
-| 19 | `MAL-LONG-URL` | Malformed | [RFC 9112 §3](https://www.rfc-editor.org/rfc/rfc9112#section-3) | "A server that receives a request-target longer than any URI it wishes to parse **MUST** respond with a 414 (URI Too Long) status code." (MUST for 414 specifically, but SHOULD for having a limit.) |
-| 20 | `MAL-LONG-METHOD` | Malformed | [RFC 9112 §3](https://www.rfc-editor.org/rfc/rfc9112#section-3) | "A server that receives a method longer than any that it implements **SHOULD** respond with a 501 (Not Implemented) status code." |
-| 21 | `MAL-LONG-HEADER-VALUE` | Malformed | [RFC 9110 §5.4](https://www.rfc-editor.org/rfc/rfc9110#section-5.4) | "A server that receives a request header field line, field value, or set of fields larger than it wishes to process **MUST** respond with an appropriate 4xx (Client Error) status code." (MUST for 4xx, SHOULD for having a limit.) |
-| 22 | `MAL-LONG-HEADER-NAME` | Malformed | [RFC 9110 §5.4](https://www.rfc-editor.org/rfc/rfc9110#section-5.4) | Same as above. |
-| 23 | `COMP-UNKNOWN-METHOD` | Compliance | [RFC 9110 §9.1](https://www.rfc-editor.org/rfc/rfc9110#section-9.1) | "An origin server that receives a request method that is unrecognized or not implemented **SHOULD** respond with the 501 (Not Implemented) status code." `501` passes; `405`, `400`, close or `2xx` warn. |
-| 24 | `COMP-OPTIONS-ALLOW` | Compliance | [RFC 9110 §9.3.7](https://www.rfc-editor.org/rfc/rfc9110#section-9.3.7) | "A server generating a successful response to OPTIONS **SHOULD** send any header that might indicate optional features implemented by the server and applicable to the target resource (e.g., Allow)." |
-| 25 | `COMP-CONTENT-TYPE` | Compliance | [RFC 9110 §8.3](https://www.rfc-editor.org/rfc/rfc9110#section-8.3) | "A sender that generates a message containing content **SHOULD** generate a Content-Type header field in the message." |
-| 26 | `COMP-LONG-URL-OK` | Compliance | [RFC 9112 §3](https://www.rfc-editor.org/rfc/rfc9112#section-3) | "It is RECOMMENDED that all HTTP senders and recipients support, at a minimum, request-line lengths of 8000 octets." Server **SHOULD** accept ~7900-char path. |
-| 27 | `COMP-DUPLICATE-CT` | Compliance | [RFC 9110 §5.3](https://www.rfc-editor.org/rfc/rfc9110#section-5.3) | "A sender **MUST NOT** generate multiple header fields with the same field name." Content-Type is not list-based — duplicate values **SHOULD** be rejected with 400. |
-| 28 | `COMP-HOST-EMPTY-VALUE` | Compliance | [RFC 9112 §3.3](https://www.rfc-editor.org/rfc/rfc9112#section-3.3) | "If the target URI's authority component is empty and its URI scheme requires a non-empty authority (as is the case for "http" and "https"), the server can reject the request or determine whether a configured default applies that is consistent with the incoming connection's context." Origin-form with an empty Host has no authority; a client **MUST** send exactly this when the target URI has none (RFC 9112 §3.2). 400 = pass, 2xx = warn. |
-| 29 | `MAL-CONTROL-CHARS-HEADER` | Malformed | [RFC 9110 §5.5](https://www.rfc-editor.org/rfc/rfc9110#section-5.5) | "Field values containing other CTL characters are also invalid; however, recipients **MAY** retain such characters for the sake of robustness when they appear within a safe context." No reject-or-replace MUST (unlike CR/LF/NUL); RFC 9112 §2.2 **SHOULD** 400. 2xx = warn. |
-| 30 | `COMP-VERSION-MISSING-MINOR` | Compliance | [RFC 9112 §2.3](https://www.rfc-editor.org/rfc/rfc9112#section-2.3) | Invalid request-line. RFC 9112 §3.2: "Recipients of an invalid request-line **SHOULD** respond with either a 400 (Bad Request) error or a 301 (Moved Permanently) redirect." No rule makes it a MUST. |
-| 31 | `COMP-VERSION-LEADING-ZEROS` | Compliance | [RFC 9112 §2.3](https://www.rfc-editor.org/rfc/rfc9112#section-2.3) | Invalid request-line. RFC 9112 §3.2: "Recipients of an invalid request-line **SHOULD** respond with either a 400 (Bad Request) error or a 301 (Moved Permanently) redirect." No rule makes it a MUST. |
-| 32 | `COMP-VERSION-WHITESPACE` | Compliance | [RFC 9112 §2.3](https://www.rfc-editor.org/rfc/rfc9112#section-2.3) | Invalid request-line. RFC 9112 §3.2: "Recipients of an invalid request-line **SHOULD** respond with either a 400 (Bad Request) error or a 301 (Moved Permanently) redirect." No rule makes it a MUST. |
-| 33 | `COMP-VERSION-CASE` | Compliance | [RFC 9112 §2.3](https://www.rfc-editor.org/rfc/rfc9112#section-2.3) | Invalid request-line. RFC 9112 §3.2: "Recipients of an invalid request-line **SHOULD** respond with either a 400 (Bad Request) error or a 301 (Moved Permanently) redirect." No rule makes it a MUST. |
-| 34 | `RFC9112-3-MISSING-TARGET` | Compliance | [RFC 9112 §3](https://www.rfc-editor.org/rfc/rfc9112#section-3) | Invalid request-line. RFC 9112 §3.2: "Recipients of an invalid request-line **SHOULD** respond with either a 400 (Bad Request) error or a 301 (Moved Permanently) redirect." No rule makes it a MUST. |
-| 35 | `COMP-SPACE-IN-TARGET` | Compliance | [RFC 9112 §3.2](https://www.rfc-editor.org/rfc/rfc9112#section-3.2) | Invalid request-line. RFC 9112 §3.2: "Recipients of an invalid request-line **SHOULD** respond with either a 400 (Bad Request) error or a 301 (Moved Permanently) redirect." No rule makes it a MUST. |
-| 36 | `MAL-NUL-IN-URL` | Malformed | [RFC 9112 §2.2](https://www.rfc-editor.org/rfc/rfc9112#section-2.2) | Invalid request-line. RFC 9112 §3.2: "Recipients of an invalid request-line **SHOULD** respond with either a 400 (Bad Request) error or a 301 (Moved Permanently) redirect." No rule makes it a MUST. |
-| 37 | `MAL-NON-ASCII-URL` | Malformed | [RFC 9112 §3](https://www.rfc-editor.org/rfc/rfc9112#section-3) | Invalid request-line. RFC 9112 §3.2: "Recipients of an invalid request-line **SHOULD** respond with either a 400 (Bad Request) error or a 301 (Moved Permanently) redirect." No rule makes it a MUST. |
-| 38 | `RFC9112-5-EMPTY-HEADER-NAME` | Compliance | [RFC 9112 §5](https://www.rfc-editor.org/rfc/rfc9112#section-5) | Field-line grammar violation. RFC 9112 §2.2: a server **SHOULD** respond with 400 to octets that do not match the HTTP-message grammar. No rule makes it a MUST. |
-| 39 | `RFC9112-5-INVALID-HEADER-NAME` | Compliance | [RFC 9112 §5](https://www.rfc-editor.org/rfc/rfc9112#section-5) | Field-line grammar violation. RFC 9112 §2.2: a server **SHOULD** respond with 400 to octets that do not match the HTTP-message grammar. No rule makes it a MUST. |
-| 40 | `RFC9112-5-HEADER-NO-COLON` | Compliance | [RFC 9112 §5](https://www.rfc-editor.org/rfc/rfc9112#section-5) | Field-line grammar violation. RFC 9112 §2.2: a server **SHOULD** respond with 400 to octets that do not match the HTTP-message grammar. No rule makes it a MUST. |
-| 41 | `MAL-NON-ASCII-HEADER-NAME` | Malformed | [RFC 9112 §5](https://www.rfc-editor.org/rfc/rfc9112#section-5) | Field-line grammar violation. RFC 9112 §2.2: a server **SHOULD** respond with 400 to octets that do not match the HTTP-message grammar. No rule makes it a MUST. |
-| 42 | `NORM-TAB-IN-NAME` | Normalization | [RFC 9112 §5](https://www.rfc-editor.org/rfc/rfc9112#section-5) | Field-line grammar violation. RFC 9112 §2.2: a server **SHOULD** respond with 400 to octets that do not match the HTTP-message grammar. No rule makes it a MUST. |
-| 43 | `COMP-HTTP12-VERSION` | Compliance | [RFC 9110 §6.2](https://www.rfc-editor.org/rfc/rfc9110#section-6.2) | A recipient that implements the major version "**SHOULD** process the message as if it were in the highest minor version within that major version to which the recipient is conformant", and "A server **MUST NOT** send a version to which it is not conformant." `HTTP/1.2` answered as HTTP/1.1 passes; `400`, `505` or close warn; a reply that claims `HTTP/1.2` fails. |
-| 44 | `COMP-METHOD-CASE` | Compliance | [RFC 9110 §9.1](https://www.rfc-editor.org/rfc/rfc9110#section-9.1) | Methods are case-sensitive. Lowercase "get" is an unknown method. Server **SHOULD** respond 501. |
-| 45 | `MAL-URL-BACKSLASH` | Malformed | N/A | Backslash is not a valid URI character. Some servers normalize to `/`. |
+| 10 | `SMUG-CL-DOUBLE-ZERO` | Smuggling | [RFC 9110 §8.6](https://www.rfc-editor.org/rfc/rfc9110#section-8.6) | "00" is a valid decimal 0 under `1*DIGIT`. Accepting (2xx) = pass; rejecting = warn. |
+| 11 | `SMUG-CL-LEADING-ZEROS-OCTAL` | Smuggling | [RFC 9110 §8.6](https://www.rfc-editor.org/rfc/rfc9110#section-8.6) | "0200" is decimal 200 under `1*DIGIT`. Accepting (2xx) = pass; reading it as octal 128 (a second response from the leftover bytes) = fail; rejecting = warn. |
+| 12 | `SMUG-TE-DOUBLE-CHUNKED` | Smuggling | [RFC 9112 §6.1](https://www.rfc-editor.org/rfc/rfc9112#section-6.1) | "A sender **MUST NOT** apply the chunked transfer coding more than once." Duplicate chunked with CL — ambiguous. **SHOULD** reject. |
+| 13 | `SMUG-TE-CASE-MISMATCH` | Smuggling | [RFC 9112 §7](https://www.rfc-editor.org/rfc/rfc9112#section-7) | "All transfer-coding names are case-insensitive and ought to be registered within the HTTP Transfer Coding registry, as defined in Section 7.3." "Chunked" (capital C) is the chunked coding. |
+| 14 | `SMUG-TE-TRAILING-COMMA` | Smuggling | [RFC 9110 §5.6.1](https://www.rfc-editor.org/rfc/rfc9110#section-5.6.1) | "A sender **MUST NOT** generate empty list elements." But "A recipient **MUST** parse and ignore a reasonable number of empty list elements." **SHOULD** handle gracefully. |
+| 15 | `SMUG-TE-LEADING-COMMA` | Smuggling | [RFC 9110 §5.6.1](https://www.rfc-editor.org/rfc/rfc9110#section-5.6.1) | Same — leading comma creates empty list element. "A recipient **MUST** parse and ignore a reasonable number of empty list elements." **SHOULD** handle. |
+| 16 | `MAL-BINARY-GARBAGE` | Malformed | [RFC 9112 §2.2](https://www.rfc-editor.org/rfc/rfc9112#section-2.2) | "The server **SHOULD** respond with a 400 (Bad Request) response and close the connection." |
+| 17 | `MAL-LONG-URL` | Malformed | [RFC 9112 §3](https://www.rfc-editor.org/rfc/rfc9112#section-3) | "A server that receives a request-target longer than any URI it wishes to parse **MUST** respond with a 414 (URI Too Long) status code." (MUST for 414 specifically, but SHOULD for having a limit.) |
+| 18 | `MAL-LONG-METHOD` | Malformed | [RFC 9112 §3](https://www.rfc-editor.org/rfc/rfc9112#section-3) | "A server that receives a method longer than any that it implements **SHOULD** respond with a 501 (Not Implemented) status code." |
+| 19 | `MAL-LONG-HEADER-VALUE` | Malformed | [RFC 9110 §5.4](https://www.rfc-editor.org/rfc/rfc9110#section-5.4) | "A server that receives a request header field line, field value, or set of fields larger than it wishes to process **MUST** respond with an appropriate 4xx (Client Error) status code." (MUST for 4xx, SHOULD for having a limit.) |
+| 20 | `MAL-LONG-HEADER-NAME` | Malformed | [RFC 9110 §5.4](https://www.rfc-editor.org/rfc/rfc9110#section-5.4) | Same as above. |
+| 21 | `COMP-UNKNOWN-METHOD` | Compliance | [RFC 9110 §9.1](https://www.rfc-editor.org/rfc/rfc9110#section-9.1) | "An origin server that receives a request method that is unrecognized or not implemented **SHOULD** respond with the 501 (Not Implemented) status code." `501` passes; `405`, `400`, close or `2xx` warn. |
+| 22 | `COMP-OPTIONS-ALLOW` | Compliance | [RFC 9110 §9.3.7](https://www.rfc-editor.org/rfc/rfc9110#section-9.3.7) | "A server generating a successful response to OPTIONS **SHOULD** send any header that might indicate optional features implemented by the server and applicable to the target resource (e.g., Allow)." |
+| 23 | `COMP-CONTENT-TYPE` | Compliance | [RFC 9110 §8.3](https://www.rfc-editor.org/rfc/rfc9110#section-8.3) | "A sender that generates a message containing content **SHOULD** generate a Content-Type header field in the message." |
+| 24 | `COMP-LONG-URL-OK` | Compliance | [RFC 9112 §3](https://www.rfc-editor.org/rfc/rfc9112#section-3) | "It is RECOMMENDED that all HTTP senders and recipients support, at a minimum, request-line lengths of 8000 octets." Server **SHOULD** accept ~7900-char path. |
+| 25 | `COMP-DUPLICATE-CT` | Compliance | [RFC 9110 §5.3](https://www.rfc-editor.org/rfc/rfc9110#section-5.3) | "A sender **MUST NOT** generate multiple header fields with the same field name." Content-Type is not list-based — duplicate values **SHOULD** be rejected with 400. |
+| 26 | `COMP-HOST-EMPTY-VALUE` | Compliance | [RFC 9112 §3.3](https://www.rfc-editor.org/rfc/rfc9112#section-3.3) | "If the target URI's authority component is empty and its URI scheme requires a non-empty authority (as is the case for "http" and "https"), the server can reject the request or determine whether a configured default applies that is consistent with the incoming connection's context." Origin-form with an empty Host has no authority; a client **MUST** send exactly this when the target URI has none (RFC 9112 §3.2). 400 = pass, 2xx = warn. |
+| 27 | `MAL-CONTROL-CHARS-HEADER` | Malformed | [RFC 9110 §5.5](https://www.rfc-editor.org/rfc/rfc9110#section-5.5) | "Field values containing other CTL characters are also invalid; however, recipients **MAY** retain such characters for the sake of robustness when they appear within a safe context." No reject-or-replace MUST (unlike CR/LF/NUL); RFC 9112 §2.2 **SHOULD** 400. 2xx = warn. |
+| 28 | `COMP-VERSION-MISSING-MINOR` | Compliance | [RFC 9112 §2.3](https://www.rfc-editor.org/rfc/rfc9112#section-2.3) | Invalid request-line. RFC 9112 §3.2: "Recipients of an invalid request-line **SHOULD** respond with either a 400 (Bad Request) error or a 301 (Moved Permanently) redirect." No rule makes it a MUST. |
+| 29 | `COMP-VERSION-LEADING-ZEROS` | Compliance | [RFC 9112 §2.3](https://www.rfc-editor.org/rfc/rfc9112#section-2.3) | Invalid request-line. RFC 9112 §3.2: "Recipients of an invalid request-line **SHOULD** respond with either a 400 (Bad Request) error or a 301 (Moved Permanently) redirect." No rule makes it a MUST. |
+| 30 | `COMP-VERSION-WHITESPACE` | Compliance | [RFC 9112 §2.3](https://www.rfc-editor.org/rfc/rfc9112#section-2.3) | Invalid request-line. RFC 9112 §3.2: "Recipients of an invalid request-line **SHOULD** respond with either a 400 (Bad Request) error or a 301 (Moved Permanently) redirect." No rule makes it a MUST. |
+| 31 | `COMP-VERSION-CASE` | Compliance | [RFC 9112 §2.3](https://www.rfc-editor.org/rfc/rfc9112#section-2.3) | Invalid request-line. RFC 9112 §3.2: "Recipients of an invalid request-line **SHOULD** respond with either a 400 (Bad Request) error or a 301 (Moved Permanently) redirect." No rule makes it a MUST. |
+| 32 | `RFC9112-3-MISSING-TARGET` | Compliance | [RFC 9112 §3](https://www.rfc-editor.org/rfc/rfc9112#section-3) | Invalid request-line. RFC 9112 §3.2: "Recipients of an invalid request-line **SHOULD** respond with either a 400 (Bad Request) error or a 301 (Moved Permanently) redirect." No rule makes it a MUST. |
+| 33 | `COMP-SPACE-IN-TARGET` | Compliance | [RFC 9112 §3.2](https://www.rfc-editor.org/rfc/rfc9112#section-3.2) | Invalid request-line. RFC 9112 §3.2: "Recipients of an invalid request-line **SHOULD** respond with either a 400 (Bad Request) error or a 301 (Moved Permanently) redirect." No rule makes it a MUST. |
+| 34 | `MAL-NUL-IN-URL` | Malformed | [RFC 9112 §2.2](https://www.rfc-editor.org/rfc/rfc9112#section-2.2) | Invalid request-line. RFC 9112 §3.2: "Recipients of an invalid request-line **SHOULD** respond with either a 400 (Bad Request) error or a 301 (Moved Permanently) redirect." No rule makes it a MUST. |
+| 35 | `MAL-NON-ASCII-URL` | Malformed | [RFC 9112 §3](https://www.rfc-editor.org/rfc/rfc9112#section-3) | Invalid request-line. RFC 9112 §3.2: "Recipients of an invalid request-line **SHOULD** respond with either a 400 (Bad Request) error or a 301 (Moved Permanently) redirect." No rule makes it a MUST. |
+| 36 | `RFC9112-5-EMPTY-HEADER-NAME` | Compliance | [RFC 9112 §5](https://www.rfc-editor.org/rfc/rfc9112#section-5) | Field-line grammar violation. RFC 9112 §2.2: a server **SHOULD** respond with 400 to octets that do not match the HTTP-message grammar. No rule makes it a MUST. |
+| 37 | `RFC9112-5-INVALID-HEADER-NAME` | Compliance | [RFC 9112 §5](https://www.rfc-editor.org/rfc/rfc9112#section-5) | Field-line grammar violation. RFC 9112 §2.2: a server **SHOULD** respond with 400 to octets that do not match the HTTP-message grammar. No rule makes it a MUST. |
+| 38 | `RFC9112-5-HEADER-NO-COLON` | Compliance | [RFC 9112 §5](https://www.rfc-editor.org/rfc/rfc9112#section-5) | Field-line grammar violation. RFC 9112 §2.2: a server **SHOULD** respond with 400 to octets that do not match the HTTP-message grammar. No rule makes it a MUST. |
+| 39 | `MAL-NON-ASCII-HEADER-NAME` | Malformed | [RFC 9112 §5](https://www.rfc-editor.org/rfc/rfc9112#section-5) | Field-line grammar violation. RFC 9112 §2.2: a server **SHOULD** respond with 400 to octets that do not match the HTTP-message grammar. No rule makes it a MUST. |
+| 40 | `NORM-TAB-IN-NAME` | Normalization | [RFC 9112 §5](https://www.rfc-editor.org/rfc/rfc9112#section-5) | Field-line grammar violation. RFC 9112 §2.2: a server **SHOULD** respond with 400 to octets that do not match the HTTP-message grammar. No rule makes it a MUST. |
+| 41 | `COMP-HTTP12-VERSION` | Compliance | [RFC 9110 §6.2](https://www.rfc-editor.org/rfc/rfc9110#section-6.2) | A recipient that implements the major version "**SHOULD** process the message as if it were in the highest minor version within that major version to which the recipient is conformant", and "A server **MUST NOT** send a version to which it is not conformant." `HTTP/1.2` answered as HTTP/1.1 passes; `400`, `505` or close warn; a reply that claims `HTTP/1.2` fails. |
+| 42 | `COMP-METHOD-CASE` | Compliance | [RFC 9110 §9.1](https://www.rfc-editor.org/rfc/rfc9110#section-9.1) | Methods are case-sensitive. Lowercase "get" is an unknown method. Server **SHOULD** respond 501. |
+| 43 | `MAL-URL-BACKSLASH` | Malformed | N/A | Backslash is not a valid URI character. Some servers normalize to `/`. |
 
 ---
 
-## MAY-Level Requirements (10 tests)
+## MAY-Level Requirements (9 tests)
 
 The RFC explicitly permits either behavior. Both acceptance and rejection are fully compliant.
 
@@ -201,10 +202,9 @@ The RFC explicitly permits either behavior. Both acceptance and rejection are fu
 | 4 | `SMUG-CHUNK-EXT-LF` | Smuggling | [RFC 9112 §2.2](https://www.rfc-editor.org/rfc/rfc9112#section-2.2) | "A recipient **MAY** recognize a single LF as a line terminator." Bare LF in chunk extension — **MAY** accept. |
 | 5 | `SMUG-CHUNK-LF-TERM` | Smuggling | [RFC 9112 §2.2](https://www.rfc-editor.org/rfc/rfc9112#section-2.2) | Same — bare LF as chunk data terminator. **MAY** accept. |
 | 6 | `SMUG-CHUNK-LF-TRAILER` | Smuggling | [RFC 9112 §2.2](https://www.rfc-editor.org/rfc/rfc9112#section-2.2) | Same — bare LF in chunked trailer termination. **MAY** accept. |
-| 7 | `MAL-CL-TAB-BEFORE-VALUE` | Malformed | [RFC 9110 §5.6.3](https://www.rfc-editor.org/rfc/rfc9110#section-5.6.3) | `OWS = *( SP / HTAB )`. Tab is valid optional whitespace after the colon. Accepting (2xx) = pass; rejecting = warn. |
-| 8 | `COMP-OPTIONS-STAR` | Compliance | [RFC 9110 §9.1](https://www.rfc-editor.org/rfc/rfc9110#section-9.1) | "All general-purpose servers **MUST** support the methods GET and HEAD. All other methods are OPTIONAL." 2xx, 405 or 501 = pass; 400/404 = warn. |
-| 9 | `SMUG-CLTE-PIPELINE` | Smuggling | [RFC 9112 §6.1](https://www.rfc-editor.org/rfc/rfc9112#section-6.1) | "Regardless, the server **MUST** close the connection after responding to such a request to avoid the potential attacks." CL+TE combined — **MUST** close connection. |
-| 10 | `SMUG-TECL-PIPELINE` | Smuggling | [RFC 9112 §6.1](https://www.rfc-editor.org/rfc/rfc9112#section-6.1) | Same as above — TE+CL combined in reverse smuggling direction. **MUST** close connection. |
+| 7 | `COMP-OPTIONS-STAR` | Compliance | [RFC 9110 §9.1](https://www.rfc-editor.org/rfc/rfc9110#section-9.1) | "All general-purpose servers **MUST** support the methods GET and HEAD. All other methods are OPTIONAL." 2xx, 405 or 501 = pass; 400/404 = warn. |
+| 8 | `SMUG-CLTE-PIPELINE` | Smuggling | [RFC 9112 §6.1](https://www.rfc-editor.org/rfc/rfc9112#section-6.1) | "Regardless, the server **MUST** close the connection after responding to such a request to avoid the potential attacks." CL+TE combined — **MUST** close connection. |
+| 9 | `SMUG-TECL-PIPELINE` | Smuggling | [RFC 9112 §6.1](https://www.rfc-editor.org/rfc/rfc9112#section-6.1) | Same as above — TE+CL combined in reverse smuggling direction. **MUST** close connection. |
 
 ---
 
@@ -327,8 +327,8 @@ These tests don't map to a single RFC 2119 keyword but enforce defensive best pr
 
 | Level | Tests |
 |-------|-------|
-| MUST | 41 |
-| SHOULD | 9 |
+| MUST | 43 |
+| SHOULD | 7 |
 | MAY | 5 |
 | "ought to" | 1 |
 | Unscored | 20 |
@@ -338,9 +338,8 @@ These tests don't map to a single RFC 2119 keyword but enforce defensive best pr
 
 | Level | Tests |
 |-------|-------|
-| MUST | 6 |
+| MUST | 7 |
 | SHOULD | 10 |
-| MAY | 1 |
 | Unscored | 1 |
 | N/A | 8 |
 

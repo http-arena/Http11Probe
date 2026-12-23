@@ -483,27 +483,17 @@ public static class MalformedInputSuite
         yield return new TestCase
         {
             Id = "MAL-CL-TAB-BEFORE-VALUE",
-            Description = "Content-Length with tab as OWS — valid per RFC but unusual",
+            Description = "Content-Length with a tab before the value — valid whitespace, must be accepted",
             Category = TestCategory.MalformedInput,
-            RfcLevel = RfcLevel.May,
             RfcReference = "RFC 9110 §5.5",
             PayloadFactory = ctx => MakeRequest(
                 $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length:\t5\r\n\r\nhello"),
             Expected = new ExpectedBehavior
             {
-                Description = "2xx (pass), 400 or close (warn)",
-                CustomValidator = (response, state) =>
-                {
-                    // HTAB is OWS, and RFC 9110 §5.5 says a parser MUST exclude it before evaluating the value.
-                    // Accepting is correct; rejecting is strict but harmless.
-                    if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
-                    if (response.StatusCode is >= 200 and < 300)
-                        return TestVerdict.Pass;
-                    if (response.StatusCode == 400)
-                        return TestVerdict.Warn;
-                    return TestVerdict.Fail;
-                }
+                Description = "2xx + echo",
+                // RFC 9110 §5.5: a parser "MUST exclude such whitespace prior to evaluating the field value", so this is
+                // Content-Length: 5. A refusal is wrong, and so is reading another length out of it.
+                CustomValidator = ComplianceSuite.EchoValidator("hello")
             }
         };
 

@@ -437,27 +437,17 @@ public static class SmugglingSuite
         yield return new TestCase
         {
             Id = "SMUG-CL-TRAILING-SPACE",
-            Description = "Content-Length with trailing space — OWS trimming is valid per RFC 9110 §5.5",
+            Description = "Content-Length with a space behind the value — valid whitespace, must be accepted",
             Category = TestCategory.Smuggling,
-            RfcLevel = RfcLevel.Should,
             RfcReference = "RFC 9110 §5.5",
             PayloadFactory = ctx => MakeRequest(
                 $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 5 \r\n\r\nhello"),
             Expected = new ExpectedBehavior
             {
-                Description = "2xx (pass), 400 or close (warn)",
-                CustomValidator = (response, state) =>
-                {
-                    // The value is valid: RFC 9110 §5.5 says a parser MUST exclude leading and trailing whitespace
-                    // before evaluating it. Accepting is correct; rejecting is strict but harmless.
-                    if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
-                    if (response.StatusCode is >= 200 and < 300)
-                        return TestVerdict.Pass;
-                    if (response.StatusCode == 400)
-                        return TestVerdict.Warn;
-                    return TestVerdict.Fail;
-                }
+                Description = "2xx + echo",
+                // RFC 9110 §5.5: a parser "MUST exclude such whitespace prior to evaluating the field value", so this is
+                // Content-Length: 5. A refusal is wrong, and so is reading another length out of it.
+                CustomValidator = ComplianceSuite.EchoValidator("hello")
             }
         };
 
@@ -481,27 +471,17 @@ public static class SmugglingSuite
         yield return new TestCase
         {
             Id = "SMUG-CL-EXTRA-LEADING-SP",
-            Description = "Content-Length with extra leading whitespace (double space OWS)",
+            Description = "Content-Length with two spaces before the value — valid whitespace, must be accepted",
             Category = TestCategory.Smuggling,
-            RfcLevel = RfcLevel.Should,
             RfcReference = "RFC 9110 §5.5",
             PayloadFactory = ctx => MakeRequest(
                 $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length:  5\r\n\r\nhello"),
             Expected = new ExpectedBehavior
             {
-                Description = "2xx (pass), 400 or close (warn)",
-                CustomValidator = (response, state) =>
-                {
-                    // The value is valid: RFC 9110 §5.5 says a parser MUST exclude leading and trailing whitespace
-                    // before evaluating it. Accepting is correct; rejecting is strict but harmless.
-                    if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
-                    if (response.StatusCode is >= 200 and < 300)
-                        return TestVerdict.Pass;
-                    if (response.StatusCode == 400)
-                        return TestVerdict.Warn;
-                    return TestVerdict.Fail;
-                }
+                Description = "2xx + echo",
+                // RFC 9110 §5.5: a parser "MUST exclude such whitespace prior to evaluating the field value", so this is
+                // Content-Length: 5. A refusal is wrong, and so is reading another length out of it.
+                CustomValidator = ComplianceSuite.EchoValidator("hello")
             }
         };
 

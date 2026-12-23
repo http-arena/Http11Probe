@@ -10,7 +10,7 @@ weight: 7
 | **Category** | Smuggling |
 | **RFC** | [RFC 9112 §5.1](https://www.rfc-editor.org/rfc/rfc9112#section-5.1) |
 | **Requirement** | MUST |
-| **Expected** | `400` or close |
+| **Expected** | `400` |
 
 ## What it sends
 

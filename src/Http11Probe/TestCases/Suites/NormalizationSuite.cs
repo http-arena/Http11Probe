@@ -65,7 +65,7 @@ public static class NormalizationSuite
     }
 
     private static Func<HttpResponse?, ConnectionState, TestVerdict> MakeValidator(
-        string standardName, string malformedName, string probeValue)
+        string standardName, string malformedName, string probeValue, TestVerdict dropped = TestVerdict.Pass)
     {
         return (response, state) =>
         {
@@ -83,7 +83,7 @@ public static class NormalizationSuite
                     response.Body ?? "", standardName, malformedName, probeValue);
                 if (normalized) return TestVerdict.Fail;
                 if (preserved) return TestVerdict.Warn;
-                return TestVerdict.Pass;
+                return dropped;
             }
             return TestVerdict.Fail;
         };
@@ -190,13 +190,13 @@ public static class NormalizationSuite
             Id = "NORM-SP-BEFORE-COLON-CL",
             Description = "Space before colon in Content-Length — checks if server strips whitespace before colon",
             Category = TestCategory.Normalization,
-            RfcReference = "RFC 9112 §5",
+            RfcReference = "RFC 9112 §5.1",
             PayloadFactory = ctx => MakeRequest(
                 $"POST /echo HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 11\r\nContent-Length : 5\r\n\r\nhello world"),
             Expected = new ExpectedBehavior
             {
-                Description = "Reject/drop (pass), normalize (fail), preserve (warn)",
-                CustomValidator = MakeValidator("Content-Length", "Content-Length ", "5")
+                // The MUST names one answer. Dropping the field, or passing it on, still processes the message.
+                ExpectedStatus = StatusCodeRange.Exact(400)
             },
             BehavioralAnalyzer = MakeAnalyzer("Content-Length", "Content-Length ", "5")
         };
@@ -211,8 +211,8 @@ public static class NormalizationSuite
                 $"POST /echo HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 11\r\nContent\tLength: 99\r\n\r\nhello world"),
             Expected = new ExpectedBehavior
             {
-                Description = "Reject/drop (pass), normalize (fail), preserve (warn)",
-                CustomValidator = MakeValidator("Content-Length", "Content\tLength", "99")
+                Description = "400 or close (pass), normalize (fail), drop or preserve (warn)",
+                CustomValidator = MakeValidator("Content-Length", "Content\tLength", "99", dropped: TestVerdict.Warn)
             },
             BehavioralAnalyzer = MakeAnalyzer("Content-Length", "Content\tLength", "99")
         };

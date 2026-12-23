@@ -430,6 +430,8 @@ public static class MalformedInputSuite
             PayloadFactory = _ => Encoding.ASCII.GetBytes("PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
+                // "SM" and an empty line follow what looks like the header section.
+                BytesAfterRequest = true,
                 // A server that speaks HTTP/2 with prior knowledge waits for the client's SETTINGS frame.
                 AllowTimeout = true,
                 Description = "400/505/close/timeout",

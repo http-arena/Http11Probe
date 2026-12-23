@@ -1882,6 +1882,7 @@ public static class ComplianceSuite
                 $"GET / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nX-After-Close: 1\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
+                BytesAfterRequest = true,
                 Description = "one 2xx response, then close",
                 CustomValidator = (response, state) =>
                 {

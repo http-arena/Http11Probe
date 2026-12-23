@@ -841,6 +841,7 @@ public static class SmugglingSuite
             },
             Expected = new ExpectedBehavior
             {
+                BytesAfterRequest = true,
                 Description = "400 or close (pass); LF read as the line end, \"ABCDE\" (warn); LF kept inside the extension, \"0\" (fail)",
                 CustomValidator = (response, state) =>
                 {
@@ -1056,6 +1057,7 @@ public static class SmugglingSuite
             },
             Expected = new ExpectedBehavior
             {
+                BytesAfterRequest = true,
                 Description = "400 or 2xx",
                 CustomValidator = (response, state) =>
                 {

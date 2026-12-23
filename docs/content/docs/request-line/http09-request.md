@@ -10,7 +10,7 @@ weight: 5
 | **Category** | Compliance |
 | **RFC** | [RFC 9112 Section 2.3](https://www.rfc-editor.org/rfc/rfc9112#section-2.3) |
 | **Requirement** | SHOULD |
-| **Expected** | `400`, close, or timeout; `505` = Pass |
+| **Expected** | `400`, close, or timeout; `505` = Pass; an HTTP/0.9 answer = Warn |
 
 ## What it sends
 
@@ -75,7 +75,7 @@ The `request-line` grammar requires three components separated by spaces: `metho
 
 ### Scoring Justification
 
-**Scored (SHOULD) -- Pass/Warn.** The RFC uses SHOULD for invalid request-line handling. Since `GET /\r\n` is clearly an invalid request-line (missing the mandatory HTTP-version), responding with `400` earns a Pass. A connection close or timeout is also acceptable because the server may be waiting for the rest of a partially received HTTP/1.x request-line. A server that processes this as an HTTP/0.9 request and returns content without headers would be a Warn, since it is serving a deprecated protocol with no framing.
+**Scored (SHOULD) -- Pass/Warn.** The RFC uses SHOULD for invalid request-line handling. Since `GET /\r\n` is clearly an invalid request-line (missing the mandatory HTTP-version), responding with `400` earns a Pass. A connection close or timeout is also acceptable because the server may be waiting for the rest of a partially received HTTP/1.x request-line. A server that processes this as an HTTP/0.9 request and returns content without headers scores Warn, since it is serving a deprecated protocol with no framing. The probe recognizes such an answer by bytes that do not start with a status line, and the report shows them.
 
 ### Edge Cases
 

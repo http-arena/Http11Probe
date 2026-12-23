@@ -282,6 +282,7 @@ public static class ComplianceSuite
             {
                 // With no version and no empty line this is not a complete HTTP/1.x message, so waiting is a valid reading.
                 AllowTimeout = true,
+                Http09AnswerIsWarn = true,
                 Description = "400/close/timeout",
                 CustomValidator = (response, state) =>
                 {

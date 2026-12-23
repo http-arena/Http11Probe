@@ -8,7 +8,7 @@ weight: 12
 |---|---|
 | **Test ID** | `MAL-INCOMPLETE-REQUEST` |
 | **Category** | Malformed Input |
-| **Expected** | `400`, close, or timeout |
+| **Expected** | `400`, `408`, close, or timeout |
 
 ## What it sends
 
@@ -80,6 +80,7 @@ The third quote describes the expected parsing flow: the server reads header lin
 7. The server may:
    - **Return 400**: It has enough data to recognize a request was started but not completed. Per RFC 9112 Section 2.2, this is the SHOULD response.
    - **Close silently**: The request was never complete, so no response is strictly required.
+   - **Return 408**: It waited for the rest and gave up. RFC 9110 Section 15.5.9: "The 408 (Request Timeout) status code indicates that the server did not receive a complete request message within the time that it was prepared to wait."
    - **Timeout**: If the connection was not closed by the client but merely stalled, the server waits for more data until its timeout expires.
 
 ### Security implications

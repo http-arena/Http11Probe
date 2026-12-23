@@ -197,6 +197,11 @@ public static class SmugglingSuite
 
     private static bool IsDigit(char c) => c is >= '0' and <= '9';
 
+    /// <summary>Status of every response read in a step: the answers to pipelined requests can arrive together.</summary>
+    private static IEnumerable<int> AllStatuses(StepResult step) =>
+        System.Text.RegularExpressions.Regex.Matches(step.Response?.RawResponse ?? "", @"HTTP/\d\.\d (\d{3})")
+            .Select(m => int.Parse(m.Groups[1].Value));
+
     // Detect multiple HTTP responses in a single read buffer (e.g., when embedded request bytes are parsed as a second request).
     // We intentionally match the status line prefix pattern rather than "HTTP/" anywhere to avoid
     // false-positives from echoed request bodies like "GET / HTTP/1.1".
@@ -3044,61 +3049,60 @@ public static class SmugglingSuite
         yield return new SequenceTestCase
         {
             Id = "SMUG-PIPELINE-SAFE",
-            Description = "Baseline — two clean GET requests on one keep-alive connection",
+            Description = "Baseline — two GET requests in one write, then a third on the same connection",
             Category = TestCategory.Smuggling,
-            RfcReference = "RFC 9112 §9.3",
+            RfcReference = "RFC 9112 §9.3.2",
             Scored = false,
-            RfcLevel = RfcLevel.Should,
             Expected = new ExpectedBehavior
             {
-                Description = "2xx + 2xx"
+                Description = "2xx + 2xx + 2xx (pass); close (warn)"
             },
             Steps =
             [
                 new SequenceStep
                 {
-                    Label = "First GET",
+                    Label = "Two GETs in one write",
                     PayloadFactory = ctx => MakeRequest(
+                        $"GET / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n\r\n" +
                         $"GET / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n\r\n")
                 },
                 new SequenceStep
                 {
-                    Label = "Second GET",
+                    Label = "Third GET",
                     PayloadFactory = ctx => MakeRequest(
                         $"GET / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n\r\n")
                 }
             ],
             Validator = steps =>
             {
-                var step1 = steps[0];
-                var step2 = steps[1];
+                var statuses = steps.SelectMany(AllStatuses).ToList();
+                var closed = steps.Any(s => s.ConnectionState == ConnectionState.ClosedByServer);
 
-                // Step 1 must succeed
-                if (step1.Response?.StatusCode is not (>= 200 and < 300))
+                if (statuses.Any(s => s is < 200 or >= 300))
                     return TestVerdict.Fail;
 
-                // Connection closed after step 1 — server doesn't support pipelining
-                if (!step2.Executed)
-                    return TestVerdict.Warn;
-
-                // Both steps got 2xx — pipelining works
-                if (step2.Response?.StatusCode is >= 200 and < 300)
+                // Both answers to the pipelined pair, and then a close: the third GET was never the question.
+                if (statuses.Count >= 3 || closed && AllStatuses(steps[0]).Count() >= 2)
                     return TestVerdict.Pass;
 
-                return TestVerdict.Warn;
+                // A close tells the client which requests were not served, and it can repeat them. A server that closes
+                // with the second GET unread resets the connection, which can destroy its first answer too. With the
+                // connection open, the client takes the answer to the third GET for the one that is missing.
+                return closed ? TestVerdict.Warn : TestVerdict.Fail;
             },
             BehavioralAnalyzer = steps =>
             {
-                var step1 = steps[0];
-                var step2 = steps[1];
+                var statuses = steps.SelectMany(AllStatuses).ToList();
+                var closed = steps.Any(s => s.ConnectionState == ConnectionState.ClosedByServer);
+                var answers = statuses.Count == 0 ? "no answer" : string.Join("/", statuses);
 
-                if (step1.Response?.StatusCode is not (>= 200 and < 300))
-                    return $"First GET failed with {step1.Response?.StatusCode.ToString() ?? "no response"}";
-                if (!step2.Executed)
-                    return $"First GET returned {step1.Response.StatusCode}, but server closed connection — no pipelining support";
-                if (step2.Response?.StatusCode is >= 200 and < 300)
-                    return $"Both GETs returned {step1.Response.StatusCode}/{step2.Response.StatusCode} — pipelining works";
-                return $"First GET: {step1.Response.StatusCode}, second GET: {step2.Response?.StatusCode.ToString() ?? "no response"}";
+                if (statuses.Any(s => s is < 200 or >= 300))
+                    return $"A clean GET was not served: {answers}";
+                if (statuses.Count >= 3 || closed && AllStatuses(steps[0]).Count() >= 2)
+                    return $"Pipelining works: {answers}";
+                return closed
+                    ? $"Server closed the connection after {answers} to pipelined GETs — no pipelining support"
+                    : $"Three GETs on an open connection, but {(statuses.Count == 0 ? answers : $"only {answers}")} — a request was dropped";
             }
         };
     }

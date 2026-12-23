@@ -10,7 +10,7 @@ weight: 1
 | **Category** | Cookies |
 | **Scored** | No |
 | **RFC Level** | N/A |
-| **Expected** | `2xx with Cookie in body` |
+| **Expected** | `2xx` with `foo=bar` in the body; `2xx` without it = Warn |
 
 ## What it sends
 
@@ -25,12 +25,13 @@ Cookie: foo=bar\r\n
 
 ## Why it matters
 
-Baseline test — verifies the server's echo endpoint reflects Cookie headers, which is required for all other cookie tests to work.
+Baseline test: shows whether the echo endpoint reflects the `Cookie` field. The other tests that send a cookie to `/echo` can only judge what they see there. The `COOK-PARSED-*` tests ask `/cookie` for the parsed cookies instead.
 
 ## Verdicts
 
-- **Pass** — 2xx and body contains `Cookie:` header
-- **Fail** — No response or missing header
+- **Pass** — 2xx and the body contains `foo=bar`
+- **Warn** — 2xx without the cookie. Some frameworks keep cookies apart from the other fields, so the echo does not show them; that is not a fault of the server. Also a close without an answer
+- **Fail** — Any other status, or no response
 
 ## Sources
 

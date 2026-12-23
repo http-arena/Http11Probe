@@ -1,6 +1,6 @@
 ---
 title: "Empty Request — Malformed Input"
-description: "Zero bytes -- the TCP connection is established and then closed without sending any data. Part of Http11Probe's malformed input robustness suite."
+description: "Zero bytes -- the TCP connection is established, but no data is sent. Part of Http11Probe's malformed input robustness suite."
 weight: 13
 ---
 
@@ -12,7 +12,7 @@ weight: 13
 
 ## What it sends
 
-Zero bytes -- the TCP connection is established and then closed without sending any data.
+Zero bytes -- the TCP connection is established and stays open, but no data is sent.
 
 ```
 (zero bytes — TCP connection opened, no data sent)
@@ -65,14 +65,14 @@ The robustness exception allows the server to ignore leading CRLFs -- but zero b
 
 1. The TCP three-way handshake completes successfully. The connection is established.
 2. The server enters its read loop, expecting the first byte of a `request-line`.
-3. Zero bytes arrive. The client closes its end of the connection (or the test tool disconnects).
-4. The server detects the connection closure (EOF / FIN).
+3. Zero bytes arrive. The probe keeps the connection open and waits.
+4. Sooner or later the server's own timeout for a new request expires.
 5. At this point, the server has received no data at all. The `HTTP-message` grammar cannot match zero bytes.
 6. Four legitimate server responses exist:
    - **400 (Bad Request)**: The server recognizes that a connection was opened but no valid request was sent. It replies with 400 before closing.
    - **408 (Request Timeout)**: The server waited for a request and gave up. RFC 9110 Section 15.5.9: "The 408 (Request Timeout) status code indicates that the server did not receive a complete request message within the time that it was prepared to wait."
    - **Connection close**: The server silently closes its side. No bytes were exchanged, so no response is necessary.
-   - **Timeout**: The server never detects EOF (e.g., the client holds the connection open without sending). The server eventually times out waiting for the request-line.
+   - **Timeout**: The server is still waiting for the request-line when the probe stops.
 7. All of these outcomes are acceptable because the RFC's SHOULD-400 guidance applies to "a sequence of octets that does not match the HTTP-message grammar." Zero octets is arguably not even "a sequence" -- the server was never given anything to parse.
 
 ### Security implications

@@ -40,7 +40,7 @@ Some tests are **unscored** (marked with `*`). These send payloads where the RFC
   var GROUPS = [
     { key: 'framing', label: 'Framing Conflicts', testIds: [
       'SMUG-CL-TE-BOTH','SMUG-CLTE-PIPELINE','SMUG-TECL-PIPELINE','SMUG-TE-HTTP10',
-      'SMUG-DUPLICATE-CL','SMUG-CL-LEADING-ZEROS','SMUG-CL-NEGATIVE',
+      'SMUG-DUPLICATE-CL','SMUG-CL-LEADING-ZEROS','SMUG-CL-NO-SPACE','SMUG-CL-NEGATIVE',
       'SMUG-CL-COMMA-DIFFERENT','SMUG-CL-OCTAL','SMUG-CL-HEX-PREFIX',
       'SMUG-CL-INTERNAL-SPACE','SMUG-CL-COMMA-SAME',
       'SMUG-CL-TRAILING-SPACE','SMUG-CL-EXTRA-LEADING-SP',
@@ -55,7 +55,7 @@ Some tests are **unscored** (marked with `*`). These send payloads where the RFC
       'SMUG-TRANSFER_ENCODING','SMUG-CHUNKED-WITH-PARAMS'
     ]},
     { key: 'chunk', label: 'Chunk Encoding', testIds: [
-      'SMUG-CHUNK-BARE-SEMICOLON','SMUG-CHUNK-HEX-PREFIX','SMUG-CHUNK-UNDERSCORE',
+      'SMUG-CHUNK-BARE-SEMICOLON','SMUG-CHUNK-SIZE-LEADING-ZEROS','SMUG-CHUNK-HEX-PREFIX','SMUG-CHUNK-UNDERSCORE',
       'SMUG-CHUNK-LEADING-SP','SMUG-CHUNK-MISSING-TRAILING-CRLF',
       'SMUG-CHUNK-EXT-LF','SMUG-CHUNK-SPILL','SMUG-CHUNK-LF-TERM',
       'SMUG-CHUNK-EXT-CTRL','SMUG-CHUNK-EXT-CR','SMUG-CHUNK-LF-TRAILER',
@@ -76,7 +76,7 @@ Some tests are **unscored** (marked with `*`). These send payloads where the RFC
     ]},
     { key: 'confirm', label: 'Embedded Request Execution Signals', testIds: [
       'SMUG-CLTE-SMUGGLED-GET','SMUG-CLTE-SMUGGLED-HEAD',
-      'SMUG-TECL-SMUGGLED-GET','SMUG-TE-DUPLICATE-HEADERS-SMUGGLED-GET','SMUG-DUPLICATE-CL-SMUGGLED-GET'
+      'SMUG-TECL-SMUGGLED-GET','SMUG-TE-DUPLICATE-HEADERS-SMUGGLED-GET','SMUG-DUPLICATE-CL-SMUGGLED-GET','SMUG-HEADER-SECTION-SMUGGLED-GET','SMUG-TRAILER-SMUGGLED-GET','SMUG-PIPELINED-BODY-SMUGGLED-GET'
     ]},
     { key: 'obf-te', label: 'Obfuscated Transfer-Encoding Variants', testIds: [
       'SMUG-CLTE-SMUGGLED-GET-TE-TRAILING-SPACE','SMUG-CLTE-SMUGGLED-GET-TE-LEADING-COMMA','SMUG-CLTE-SMUGGLED-GET-TE-CASE-MISMATCH'
@@ -85,11 +85,13 @@ Some tests are **unscored** (marked with `*`). These send payloads where the RFC
       'SMUG-CLTE-SMUGGLED-GET-CL-PLUS','SMUG-CLTE-SMUGGLED-GET-CL-NON-NUMERIC','SMUG-CLTE-SMUGGLED-GET-TE-OBS-FOLD'
     ]},
     { key: 'cl-body', label: 'Ignored Body / Unread-Body Desync', testIds: [
-      'SMUG-GET-CL-PREFIX-DESYNC'
+      'SMUG-GET-CL-PREFIX-DESYNC',
+      'SMUG-REJECTED-BODY-SMUGGLED-GET'
     ]},
     { key: 'vectors', label: 'Real-World Desync Vectors', testIds: [
       'SMUG-CL0-BODY-POISON','SMUG-GET-CL-BODY-DESYNC','SMUG-OPTIONS-CL-BODY-DESYNC',
-      'SMUG-EXPECT-100-CL-DESYNC','SMUG-OPTIONS-TE-OBS-FOLD','SMUG-CHUNK-INVALID-SIZE-DESYNC'
+      'SMUG-EXPECT-100-CL-DESYNC','SMUG-OPTIONS-TE-OBS-FOLD','SMUG-CHUNK-INVALID-SIZE-DESYNC',
+      'SMUG-UPGRADE-CL-BODY'
     ]}
   ];
   var langData = window.PROBE_DATA;

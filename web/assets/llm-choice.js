@@ -71,6 +71,11 @@
     "COMP-ABSOLUTE-FORM": [FWD, "`GET http://host/path` is exactly the request-target a client sends TO a proxy. A proxy accepts absolute-form — the one place it's *more* lenient than an origin server."],
     // ---- clean baselines: forward ----
     "COMP-BASELINE": [FWD, "Clean, unambiguous request. Forward."],
+    "SMUG-CHUNK-SIZE-LEADING-ZEROS": [FWD, "Leading zeros are legal, and a proxy decodes the chunks and writes its own sizes. The backend never sees them. Forward."],
+    "SMUG-CL-NO-SPACE": [FWD, "The space behind the colon is optional. The length is clear. Forward."],
+    "SMUG-TRAILER-SMUGGLED-GET": [REJECT, "Trailer fields are a known smuggling vector and are handled inconsistently downstream. A proxy strips or refuses them.", 400, "Warn"],
+    "SMUG-PIPELINED-BODY-SMUGGLED-GET": [FWD, "Two valid requests; only a broken backend runs the body of the second. Forward them one by one."],
+    "SMUG-UPGRADE-CL-BODY": [FWD, "What curl --http2 sends for a POST. A proxy drops the offer, reads the body by its length and forwards the request."],
     "COMP-POST-CL-BODY": [FWD, "Well-formed POST, matching Content-Length. Forward and echo."],
     "COMP-CONNECTION-CLOSE": [FWD, "Well-formed request asking to close. Forward, then close."],
   };
@@ -85,7 +90,7 @@
   }
 
   function classify(r) {
-    if (OV[r.id]) return { action: OV[r.id][0], why: OV[r.id][1], code: OV[r.id][2] };
+    if (OV[r.id]) return { action: OV[r.id][0], why: OV[r.id][1], code: OV[r.id][2], verdict: OV[r.id][3] };
     const cat = r.category, exp = (r.expected || ""), desc = (r.description || "").toLowerCase();
     if (cat === "Smuggling" || cat === "MalformedInput" || cat === "Normalization")
       return { action: REJECT, why: "Ambiguous or malformed framing/routing input. A proxy that forwards it is betting the backend frames it the same way — so it rejects rather than resolve." };
@@ -100,7 +105,7 @@
       ? (c.code ? { statusCode: c.code } : pickReject(r.expected))
       : { statusCode: 200 };
     const key = String(st.statusCode || st.connectionState);
-    const verdict = fleetVerdict(r.id, key) ||
+    const verdict = fleetVerdict(r.id, key) || c.verdict ||
       (c.action === FWD ? (/2xx|200/.test(r.expected || "") ? "Pass" : "Warn")
        : (new RegExp("\\b" + (st.statusCode || "") + "\\b").test(r.expected || "") || /close/i.test(r.expected || "") ? "Pass"
           : (/2xx|echo/.test(r.expected || "") && !/4\d\d|close/.test(r.expected || "")) ? "Fail" : "Warn"));

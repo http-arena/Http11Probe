@@ -1101,6 +1101,7 @@ public static class SmugglingSuite
             Id = "SMUG-TRANSFER_ENCODING",
             Description = "Transfer_Encoding (underscore) header with CL — a valid but unknown field that must not act as Transfer-Encoding",
             Category = TestCategory.Smuggling,
+            RfcLevel = RfcLevel.NotApplicable,
             RfcReference = "RFC 9112 §6.1",
             Scored = false,
             PayloadFactory = ctx => MakeRequest(
@@ -1130,6 +1131,7 @@ public static class SmugglingSuite
             Id = "SMUG-CL-COMMA-SAME",
             Description = "Content-Length with comma-separated identical values — some servers merge",
             Category = TestCategory.Smuggling,
+            RfcLevel = RfcLevel.May,
             RfcReference = "RFC 9110 §8.6",
             Scored = false,
             PayloadFactory = ctx => MakeRequest(
@@ -1147,6 +1149,7 @@ public static class SmugglingSuite
             Id = "SMUG-CL-COMMA-TRIPLE",
             Description = "Content-Length with three comma-separated identical values — extended merge test",
             Category = TestCategory.Smuggling,
+            RfcLevel = RfcLevel.May,
             RfcReference = "RFC 9110 §8.6",
             Scored = false,
             PayloadFactory = ctx => MakeRequest(
@@ -1164,6 +1167,7 @@ public static class SmugglingSuite
             Id = "SMUG-CHUNKED-WITH-PARAMS",
             Description = "Transfer-Encoding: chunked;ext=val — parameters on chunked encoding",
             Category = TestCategory.Smuggling,
+            RfcLevel = RfcLevel.Should,
             Scored = false,
             RfcReference = "RFC 9112 §7.1",
             PayloadFactory = ctx => MakeRequest(

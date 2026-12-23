@@ -54,15 +54,19 @@ public static class MalformedInputSuite
             Expected = new ExpectedBehavior
             {
                 AcceptIsWarn = true,
-                Description = "400/414/431 or close",
+                Description = "414; 400, 431 or close = warn",
                 CustomValidator = (response, state) =>
                 {
+                    // RFC 9112 §3: a target longer than the server wishes to parse "MUST" get a 414. The other
+                    // refusals keep the server safe, but do not tell the client what was wrong.
                     if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
-                    // 414 is ideal, 400 and 431 are also acceptable
-                    return response.StatusCode is 400 or 414 or 431
-                        ? TestVerdict.Pass
-                        : TestVerdict.Fail;
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
+                    return response.StatusCode switch
+                    {
+                        414 => TestVerdict.Pass,
+                        400 or 431 => TestVerdict.Warn,
+                        _ => TestVerdict.Fail
+                    };
                 }
             }
         };

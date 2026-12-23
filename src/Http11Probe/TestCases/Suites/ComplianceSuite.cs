@@ -1865,9 +1865,9 @@ public static class ComplianceSuite
             Expected = new ExpectedBehavior
             {
                 Description = "400 or close (pass), replaced with SP (warn), NUL passed through (fail)",
-                CustomValidator = (response, state) => ValidateControlCharEcho(response, state, "X-Nul"),
+                CustomValidator = (response, state) => ValidateControlCharEcho(response, state, "X-Nul", '\0'),
             },
-            BehavioralAnalyzer = response => AnalyzeControlCharEcho(response, "X-Nul", "NUL")
+            BehavioralAnalyzer = response => AnalyzeControlCharEcho(response, "X-Nul", '\0', "NUL")
         };
 
         yield return new TestCase
@@ -1881,9 +1881,9 @@ public static class ComplianceSuite
             Expected = new ExpectedBehavior
             {
                 Description = "400 or close (pass), replaced with SP (warn), CR passed through (fail)",
-                CustomValidator = (response, state) => ValidateControlCharEcho(response, state, "X-Cr"),
+                CustomValidator = (response, state) => ValidateControlCharEcho(response, state, "X-Cr", '\r'),
             },
-            BehavioralAnalyzer = response => AnalyzeControlCharEcho(response, "X-Cr", "bare CR")
+            BehavioralAnalyzer = response => AnalyzeControlCharEcho(response, "X-Cr", '\r', "bare CR")
         };
 
         yield return new TestCase
@@ -2092,17 +2092,24 @@ public static class ComplianceSuite
     /// RFC 9110 §5.5 / RFC 9112 §2.2: a CR or NUL in a field value must make the message invalid,
     /// or be replaced with SP before the value is used. The probe value is "a&lt;CTL&gt;b".
     /// </summary>
-    private static EchoOutcome ClassifyControlCharEcho(HttpResponse response, string name)
+    private static EchoOutcome ClassifyControlCharEcho(HttpResponse response, string name, char control)
     {
         var values = EchoValues(response, name);
         if (values.Count == 0)
-            return IsEchoBody(GetEffectiveBody(response)) ? EchoOutcome.Dropped : EchoOutcome.Unverifiable;
+        {
+            var body = GetEffectiveBody(response);
+            if (!IsEchoBody(body))
+                return EchoOutcome.Unverifiable;
+            // An echo can print the value under another name. The raw octet in it still shows that the
+            // application received the value unchanged.
+            return body.Contains($"a{control}b", StringComparison.Ordinal) ? EchoOutcome.Violation : EchoOutcome.Dropped;
+        }
         // "a b" = replaced with SP. Anything else — the raw octet, "ab" (stripped, which can join
         // tokens), or "a" (treated as a line break) — is neither rejection nor replacement.
         return values.Count == 1 && values[0] == "a b" ? EchoOutcome.Sanitized : EchoOutcome.Violation;
     }
 
-    private static TestVerdict ValidateControlCharEcho(HttpResponse? response, ConnectionState state, string name)
+    private static TestVerdict ValidateControlCharEcho(HttpResponse? response, ConnectionState state, string name, char control)
     {
         if (response is null)
             return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
@@ -2110,19 +2117,20 @@ public static class ComplianceSuite
             return TestVerdict.Pass;
         if (response.StatusCode is < 200 or >= 300)
             return TestVerdict.Fail;
-        return ClassifyControlCharEcho(response, name) == EchoOutcome.Violation
+        return ClassifyControlCharEcho(response, name, control) == EchoOutcome.Violation
             ? TestVerdict.Fail
             : TestVerdict.Warn;
     }
 
-    private static string? AnalyzeControlCharEcho(HttpResponse? response, string name, string what)
+    private static string? AnalyzeControlCharEcho(HttpResponse? response, string name, char control, string what)
     {
         if (response is null || response.StatusCode is < 200 or >= 300) return null;
-        return ClassifyControlCharEcho(response, name) switch
+        return ClassifyControlCharEcho(response, name, control) switch
         {
             EchoOutcome.Sanitized => $"Replaced the {what} with SP",
             EchoOutcome.Unverifiable => $"Static response — cannot see how the {what} was handled",
             EchoOutcome.Dropped => $"Accepted, but {name} is missing from the echo",
+            _ when EchoValues(response, name).Count == 0 => $"Accepted; the echo contains the {what}, but not under the name {name}",
             _ => DescribeEchoMismatch(response, name, null)
         };
     }

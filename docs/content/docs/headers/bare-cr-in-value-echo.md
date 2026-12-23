@@ -48,8 +48,8 @@ Some parsers treat a bare CR as a line break and others treat it as data. A valu
 **Scored (MUST).**
 
 - **Pass:** `400` or connection close.
-- **Warn:** `2xx` with `X-Cr: a b` in the echo, the permitted replacement. Also Warn for a static body, or when the echo omits `X-Cr`.
-- **Fail:** `2xx` where the echo shows the CR, its removal, or a split value; any other status; or a timeout.
+- **Warn:** `2xx` with `X-Cr: a b` in the echo, the permitted replacement. Also Warn for a static body, or when the echo shows the value nowhere.
+- **Fail:** `2xx` where the echo shows the CR (under any name), its removal, or a split value; any other status; or a timeout.
 
 ## Sources
 

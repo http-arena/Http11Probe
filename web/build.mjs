@@ -11,6 +11,7 @@ const __dir = path.dirname(fileURLToPath(import.meta.url));
 const CONTENT = path.resolve(__dir, "../docs/content");
 const DIST = path.resolve(__dir, "dist");
 const ASSETS = path.resolve(__dir, "assets");
+const SERVERS = path.resolve(__dir, "../src/Servers");
 const GH = "https://github.com/MDA2AV/Http11Probe";
 const SITE = "https://www.http-probe.com";
 
@@ -68,9 +69,19 @@ function preprocess(body, urlDir){
     (_,inner)=>`\n<div class="callout">\n\n${inner.trim()}\n\n</div>\n`);
   // relref -> best-effort local link
   body = body.replace(/\{\{<\s*relref\s+"([^"]+)"\s*>\}\}/g, (_,t)=>"/docs/"+t.replace(/\.md$/,"").replace(/^\//,"")+".html");
-  // strip remaining shortcodes (hero, icon, etc.)
-  body = body.replace(/\{\{[<%]\s*\/?[^}]*?[%>]\}\}/g, "");
+  // the others: source inserts a file from src/Servers, so that a server page always shows what the probe runs;
+  // an escaped shortcode ({{</* card ... */>}}) shows the shortcode itself; the rest (hero, icon, etc.) is stripped
+  body = body.replace(/\{\{[<%]([^}]*?)[%>]\}\}/g, (_,tag)=>{
+    const escaped = tag.match(/^\/\*(.*)\*\/$/);
+    if(escaped) return `{{<${escaped[1]}>}}`;
+    const source = tag.match(/^\s*source\s+file="([^"]+)"\s+lang="([^"]*)"\s*$/);
+    return source ? codeBlock(read(path.join(SERVERS, source[1])), source[2]) : "";
+  });
   return body;
+}
+function codeBlock(code, lang){
+  const fence="`".repeat(Math.max(3, ...[...code.matchAll(/`+/g)].map(m=>m[0].length+1)));
+  return `${fence}${lang}\n${code.replace(/^\uFEFF/,"").trimEnd()}\n${fence}`;
 }
 
 // ---------- content model ----------

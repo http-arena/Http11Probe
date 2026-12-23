@@ -5,48 +5,15 @@ toc: true
 breadcrumbs: false
 ---
 
-**Language:** TypeScript · [View source on GitHub](https://github.com/MDA2AV/tree/main/src/Servers/DenoServer)
+**Language:** TypeScript · [View source on GitHub](https://github.com/MDA2AV/Http11Probe/tree/main/src/Servers/DenoServer)
 
 ## Dockerfile
 
-```dockerfile
-FROM denoland/deno:latest
-COPY src/Servers/DenoServer/server.ts /app/server.ts
-WORKDIR /app
-RUN deno cache server.ts
-EXPOSE 8080
-CMD ["deno", "run", "--allow-net", "server.ts"]
-```
+{{< source file="DenoServer/Dockerfile" lang="dockerfile" >}}
 
 ## Source
 
-```typescript
-Deno.serve({ port: 8080, hostname: "0.0.0.0" }, async (req) => {
-  const url = new URL(req.url);
-  if (url.pathname === "/echo") {
-    let body = "";
-    for (const [name, value] of req.headers) {
-      body += name + ": " + value + "\n";
-    }
-    return new Response(body, { headers: { "content-type": "text/plain" } });
-  }
-  if (url.pathname === "/cookie") {
-    let body = "";
-    const raw = req.headers.get("cookie") || "";
-    for (const pair of raw.split(";")) {
-      const trimmed = pair.trimStart();
-      const eq = trimmed.indexOf("=");
-      if (eq > 0) body += trimmed.substring(0, eq) + "=" + trimmed.substring(eq + 1) + "\n";
-    }
-    return new Response(body, { headers: { "content-type": "text/plain" } });
-  }
-  if (req.method === "POST") {
-    const body = await req.text();
-    return new Response(body, { headers: { "content-type": "text/plain" } });
-  }
-  return new Response("OK", { headers: { "content-type": "text/plain" } });
-});
-```
+{{< source file="DenoServer/server.ts" lang="typescript" >}}
 
 ## Test Results
 

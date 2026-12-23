@@ -19,6 +19,8 @@ class OkHttpSession : HttpSession
 {
     public OkHttpSession(NetCoreServer.HttpServer server) : base(server) { }
 
+    // MakeGetResponse builds a 200 with a body. MakeOkResponse is already complete without one:
+    // a SetBody after it would be sent behind the end of the response.
     protected override void OnReceivedRequest(HttpRequest request)
     {
         if (request.Url == "/echo")
@@ -29,7 +31,7 @@ class OkHttpSession : HttpSession
                 var (name, value) = request.Header(i);
                 sb.AppendLine($"{name}: {value}");
             }
-            SendResponseAsync(Response.MakeOkResponse(200).SetBody(sb.ToString()));
+            SendResponseAsync(Response.MakeGetResponse(sb.ToString()));
         }
         else if (request.Url == "/cookie")
         {
@@ -48,24 +50,12 @@ class OkHttpSession : HttpSession
                     }
                 }
             }
-            SendResponseAsync(Response.MakeOkResponse(200).SetBody(sb.ToString()));
+            SendResponseAsync(Response.MakeGetResponse(sb.ToString()));
         }
         else if (request.Method == "POST" && request.Body.Length > 0)
-        {
-            // NetCoreServer's Body may include unparsed headers; strip them.
-            var body = request.Body;
-            var sep = body.IndexOf("\r\n\r\n");
-            if (sep >= 0)
-                body = body[(sep + 4)..];
-            // Build response manually — MakeOkResponse + SetBody produces
-            // a duplicate Content-Length, resulting in a malformed response.
-            var bytes = System.Text.Encoding.UTF8.GetBytes(body);
-            var raw = $"HTTP/1.1 200 OK\r\nContent-Length: {bytes.Length}\r\n\r\n";
-            SendAsync(System.Text.Encoding.UTF8.GetBytes(raw));
-            SendAsync(bytes);
-        }
+            SendResponseAsync(Response.MakeGetResponse(request.Body));
         else
-            SendResponseAsync(Response.MakeOkResponse(200).SetBody("OK"));
+            SendResponseAsync(Response.MakeGetResponse("OK"));
     }
 
     protected override void OnReceivedRequestError(HttpRequest request, string error)

@@ -1294,19 +1294,7 @@ public static class ComplianceSuite
             Expected = new ExpectedBehavior
             {
                 Description = "2xx that says Connection: close, then close (pass); closed without saying so (warn)",
-                CustomValidator = (response, state) =>
-                {
-                    if (response is null)
-                        return TestVerdict.Fail;
-                    if (response.StatusCode is < 200 or >= 300 || state != ConnectionState.ClosedByServer)
-                        return TestVerdict.Fail;
-                    // RFC 9112 §9.6: "The server SHOULD send a "close" connection option in its final response on that
-                    // connection." Without it, a client that reuses the connection finds it closed.
-                    return response.Headers.TryGetValue("Connection", out var options)
-                        && options.Split(',', StringSplitOptions.TrimEntries).Contains("close", StringComparer.OrdinalIgnoreCase)
-                            ? TestVerdict.Pass
-                            : TestVerdict.Warn;
-                }
+                CustomValidator = AnnouncedClose
             }
         };
 
@@ -1321,11 +1309,8 @@ public static class ComplianceSuite
                 $"GET / HTTP/1.1\r\nTE: deflate,gzip;q=0.3\r\nConnection: TE, close\r\nHost: {ctx.HostHeader}\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                Description = "2xx + close",
-                CustomValidator = (response, state) =>
-                    response?.StatusCode is >= 200 and < 300 && state == ConnectionState.ClosedByServer
-                        ? TestVerdict.Pass
-                        : TestVerdict.Fail
+                Description = "2xx that says Connection: close, then close (pass); closed without saying so (warn)",
+                CustomValidator = AnnouncedClose
             }
         };
 
@@ -3051,6 +3036,19 @@ public static class ComplianceSuite
         return body.Length > 5 && body.StartsWith("hello", StringComparison.Ordinal)
             ? string.Concat(body.Skip(5).Take(40).Select(c => char.IsControl(c) ? $"\\x{(int)c:x2}" : c.ToString()))
             : null;
+    }
+
+    /// <summary>For a request with the close option: a 2xx and a close pass, a close that the response does not announce is a Warn.</summary>
+    private static TestVerdict AnnouncedClose(HttpResponse? response, ConnectionState state)
+    {
+        if (response?.StatusCode is not (>= 200 and < 300) || state != ConnectionState.ClosedByServer)
+            return TestVerdict.Fail;
+        // RFC 9112 §9.6: "The server SHOULD send a "close" connection option in its final response on that
+        // connection." Without it, a client that reuses the connection finds it closed.
+        return response.Headers.TryGetValue("Connection", out var options)
+            && options.Split(',', StringSplitOptions.TrimEntries).Contains("close", StringComparer.OrdinalIgnoreCase)
+                ? TestVerdict.Pass
+                : TestVerdict.Warn;
     }
 
     /// <summary>True when the response ends before its framing says so: some of the Content-Length octets or the last chunk are missing.</summary>

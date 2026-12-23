@@ -27,10 +27,5 @@ The HTTP `Upgrade` mechanism allows a client to request switching to a different
   {{< card link="upgrade-missing-conn" title="UPGRADE-MISSING-CONN" subtitle="Upgrade without Connection: Upgrade must not switch." >}}
   {{< card link="upgrade-unknown" title="UPGRADE-UNKNOWN" subtitle="Upgrade to unknown protocol must not return 101." >}}
   {{< card link="upgrade-http10" title="UPGRADE-HTTP10" subtitle="Upgrade header in HTTP/1.0 request must be ignored." >}}
-{{< /cards >}}
-
-### Unscored
-
-{{< cards >}}
   {{< card link="upgrade-invalid-ver" title="UPGRADE-INVALID-VER" subtitle="WebSocket upgrade with unsupported version. Ideally 426." >}}
 {{< /cards >}}

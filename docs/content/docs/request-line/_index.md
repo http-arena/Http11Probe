@@ -36,11 +36,21 @@ Note this is a SHOULD, not a MUST: the RFC recommends 400 (or a 301 redirect) bu
   {{< card link="absolute-form-scheme-case" title="ABSOLUTE-FORM-SCHEME-CASE" subtitle="Absolute-form request-target with the scheme in uppercase. Servers MUST accept it." >}}
   {{< card link="absolute-form-empty-host" title="ABSOLUTE-FORM-EMPTY-HOST" subtitle="Absolute-form request-target without a host. MUST be rejected, unless a configured default applies." >}}
   {{< card link="bare-cr-in-target" title="BARE-CR-IN-TARGET" subtitle="Bare CR in the middle of the request-target. MUST be rejected or replaced with SP." >}}
+  {{< card link="method-case" title="METHOD-CASE" subtitle="Lowercase method 'get'. Methods are case-sensitive." >}}
+  {{< card link="http12-version" title="HTTP12-VERSION" subtitle="HTTP/1.2. A higher minor version is handled like HTTP/1.1." >}}
+  {{< card link="long-url-ok" title="LONG-URL-OK" subtitle="Request-line of almost 8000 octets. Servers should support it." >}}
+  {{< card link="request-line-tab" title="REQUEST-LINE-TAB" subtitle="Tab in place of a space in the request-line." >}}
+  {{< card link="space-in-target" title="SPACE-IN-TARGET" subtitle="Unencoded space inside the request-target." >}}
+  {{< card link="version-case" title="VERSION-CASE" subtitle="Lowercase http/1.1. The version is case-sensitive." >}}
+  {{< card link="version-leading-zeros" title="VERSION-LEADING-ZEROS" subtitle="HTTP/01.01, with leading zeros in the version." >}}
+  {{< card link="version-missing-minor" title="VERSION-MISSING-MINOR" subtitle="HTTP/1 without a minor version." >}}
+  {{< card link="version-whitespace" title="VERSION-WHITESPACE" subtitle="HTTP/ 1.1, with a space inside the version." >}}
 {{< /cards >}}
 
 ### Unscored
 
 {{< cards >}}
-  {{< card link="method-case" title="METHOD-CASE" subtitle="Lowercase method 'get'. Methods are case-sensitive." >}}
   {{< card link="method-trace" title="METHOD-TRACE" subtitle="TRACE request — should be disabled in production." >}}
+  {{< card link="trace-sensitive" title="TRACE-SENSITIVE" subtitle="TRACE with an Authorization field. The echo should leave it out." >}}
+  {{< card link="trace-with-body" title="TRACE-WITH-BODY" subtitle="TRACE with a body." >}}
 {{< /cards >}}

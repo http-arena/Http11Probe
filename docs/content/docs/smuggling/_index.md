@@ -128,15 +128,19 @@ For these, `400` is the strict/safe response and `2xx` is RFC-compliant. Http11P
   {{< card link="multiple-host-comma" title="MULTIPLE-HOST-COMMA" subtitle="Host with comma-separated values." >}}
   {{< card link="rejected-body-smuggled-get" title="REJECTED-BODY-SMUGGLED-GET" subtitle="The body of a rejected request must not run as the next request." >}}
   {{< card link="upgrade-cl-body" title="UPGRADE-CL-BODY" subtitle="A POST with an h2c offer and a body. The body must not run as the next request." >}}
+  {{< card link="cl-trailing-space" title="CL-TRAILING-SPACE" subtitle="Trailing space in CL value. OWS trimming is valid." >}}
+  {{< card link="cl-extra-leading-sp" title="CL-EXTRA-LEADING-SP" subtitle="Extra space after CL colon. OWS is valid." >}}
+  {{< card link="te-double-chunked" title="TE-DOUBLE-CHUNKED" subtitle="Duplicate 'chunked' TE with CL." >}}
+  {{< card link="te-case-mismatch" title="TE-CASE-MISMATCH" subtitle="'Chunked' vs 'chunked'. Case is valid per RFC." >}}
+  {{< card link="clte-conn-close" title="CLTE-CONN-CLOSE" subtitle="Content-Length and Transfer-Encoding. The server must close after its answer." >}}
+  {{< card link="tecl-conn-close" title="TECL-CONN-CLOSE" subtitle="The same with the two fields in the other order." >}}
+  {{< card link="clte-desync" title="CLTE-DESYNC" subtitle="CL.TE desync. The octets behind the last chunk must not become a request." >}}
+  {{< card link="tecl-desync" title="TECL-DESYNC" subtitle="TE.CL desync. The chunked body ends before Content-Length does." >}}
 {{< /cards >}}
 
 ### Unscored
 
 {{< cards >}}
-  {{< card link="cl-trailing-space" title="CL-TRAILING-SPACE" subtitle="Trailing space in CL value. OWS trimming is valid." >}}
-  {{< card link="cl-extra-leading-sp" title="CL-EXTRA-LEADING-SP" subtitle="Extra space after CL colon. OWS is valid." >}}
-  {{< card link="te-double-chunked" title="TE-DOUBLE-CHUNKED" subtitle="Duplicate 'chunked' TE with CL." >}}
-  {{< card link="te-case-mismatch" title="TE-CASE-MISMATCH" subtitle="'Chunked' vs 'chunked'. Case is valid per RFC." >}}
   {{< card link="transfer-encoding-underscore" title="TRANSFER_ENCODING" subtitle="Underscore instead of hyphen in header name." >}}
   {{< card link="cl-comma-same" title="CL-COMMA-SAME" subtitle="Comma-separated identical CL values." >}}
   {{< card link="cl-comma-triple" title="CL-COMMA-TRIPLE" subtitle="Three comma-separated identical CL values." >}}
@@ -156,4 +160,5 @@ For these, `400` is the strict/safe response and `2xx` is RFC-compliant. Http11P
 		  {{< card link="options-cl-body-desync" title="OPTIONS-CL-BODY-DESYNC" subtitle="OPTIONS with body plus follow-up desync check." >}}
 	  {{< card link="te-tab-before-value" title="TE-TAB-BEFORE-VALUE" subtitle="Tab as OWS before Transfer-Encoding value." >}}
 	  {{< card link="absolute-uri-host-mismatch" title="ABSOLUTE-URI-HOST-MISMATCH" subtitle="Absolute-form URI with different Host header." >}}
+  {{< card link="pipeline-safe" title="PIPELINE-SAFE" subtitle="Baseline: two GETs in one write, then a third." >}}
 {{< /cards >}}

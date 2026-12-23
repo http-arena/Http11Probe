@@ -56,10 +56,10 @@ function frontmatter(src){
 function preprocess(body, urlDir){
   // cards block
   body = body.replace(/\{\{<\s*cards\s*>\}\}([\s\S]*?)\{\{<\s*\/cards\s*>\}\}/g, (_,inner)=>{
-    const cards=[...inner.matchAll(/\{\{<\s*card\s+([^>]*?)\s*(?:\/)?>\}\}/g)].map(c=>{
+    const cards=[...inner.matchAll(/\{\{<\s*card\s+((?:"[^"]*"|[^">])*?)\s*(?:\/)?>\}\}/g)].map(c=>{
       const a={}; for(const at of c[1].matchAll(/(\w+)="([^"]*)"/g)) a[at[1]]=at[2];
       const ext = exists(path.join(CONTENT, urlDir, a.link||"", "_index.md")) ? "/" : ".html";   // category or page
-      const href = a.link ? (a.link.startsWith("/")||a.link.startsWith("http") ? a.link : `${urlDir}/${a.link}${ext}`) : "#";
+      const href = a.link ? (a.link.startsWith("/")||/^https?:/.test(a.link) ? a.link : `${urlDir}/${a.link}${ext}`) : "#";
       return `<a class="card" href="${href}"><div class="card-t">${esc(a.title||a.link||"")}</div>`+
              (a.subtitle?`<div class="card-s">${esc(a.subtitle)}</div>`:"")+`</a>`;
     }).join("");

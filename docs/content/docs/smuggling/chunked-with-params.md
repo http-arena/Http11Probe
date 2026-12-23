@@ -10,7 +10,7 @@ weight: 32
 | **Category** | Smuggling |
 | **RFC** | [RFC 9112 §7.1](https://www.rfc-editor.org/rfc/rfc9112#section-7.1) |
 | **Requirement** | Unscored |
-| **Expected** | `400` or close = Pass; `501` = Warn; chunked framing + close = Warn; Content-Length framing, or a `2xx` that keeps the connection open = Fail |
+| **Expected** | `400`, `501` or close = Pass; chunked framing + close = Warn; Content-Length framing, or a `2xx` that keeps the connection open = Fail |
 
 ## What it sends
 
@@ -41,7 +41,7 @@ The `chunked` encoding name has parameters appended (`;ext=val`).
 
 ## Why this test is unscored
 
-The RFC says parameters on `chunked` SHOULD be treated as an error -- this is a SHOULD-level requirement, not MUST. Some servers strip the parameters and decode the chunked body normally; others reject with 400. Both are defensible. What is not defensible is ignoring the field and framing by Content-Length, or keeping the connection open after a request that carries both: "Regardless, the server MUST close the connection after responding to such a request to avoid the potential attacks" (RFC 9112 Section 6.1). Those are a **Fail**.
+The RFC says parameters on `chunked` SHOULD be treated as an error -- this is a SHOULD-level requirement, not MUST. Some servers strip the parameters and decode the chunked body normally; others reject with `400`, or with `501`, the code RFC 9112 §7 has for a transfer coding the server does not understand. All of these are defensible. What is not defensible is ignoring the field and framing by Content-Length, or keeping the connection open after a request that carries both: "Regardless, the server MUST close the connection after responding to such a request to avoid the potential attacks" (RFC 9112 Section 6.1). Those are a **Fail**.
 
 ## Why it matters
 
@@ -83,7 +83,7 @@ This is a SHOULD-level requirement (not MUST), meaning implementations are stron
 2. It must parse the transfer coding token. The coding name is `chunked`.
 3. After the coding name, `;ext=val` appears as a parameter on the coding itself (not a chunk extension on a chunk-size line).
 4. Per §7.1, the chunked coding defines no parameters. The text says their presence "SHOULD be treated as an error."
-5. A strict server rejects with 400. A lenient server strips the parameter and processes the body as chunked. Both behaviors are defensible under SHOULD-level language.
+5. A strict server rejects with 400 or 501. A lenient server strips the parameter and processes the body as chunked. Both behaviors are defensible under SHOULD-level language.
 6. Critically, this request also includes `Content-Length: 23`. If the server rejects the Transfer-Encoding value and falls back to Content-Length, it reads the chunked body as 23 raw octets rather than as chunked data.
 
 ### Real-World Smuggling Scenario

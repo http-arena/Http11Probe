@@ -1201,7 +1201,7 @@ public static class SmugglingSuite
             Expected = new ExpectedBehavior
             {
                 Description = "400 or close (pass), 501 (warn), chunked framing + close (warn), CL framing or kept open (fail)",
-                CustomValidator = TeClFramingValidator(TestVerdict.Warn)
+                CustomValidator = TeClFramingValidator(TestVerdict.Pass)
             }
         };
 

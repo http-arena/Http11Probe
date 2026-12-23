@@ -17,6 +17,12 @@ public sealed class ExpectedBehavior
     public bool AllowTimeout { get; init; }
 
     /// <summary>
+    /// The payload goes on behind the end of the request, under some reading of it: a second request, or octets that are
+    /// left over. A second final response is then an answer to those octets and no fault.
+    /// </summary>
+    public bool BytesAfterRequest { get; init; }
+
+    /// <summary>
     /// The RFC asks for rejection only at SHOULD level (an invalid construct a recipient may recover from, RFC 9110
     /// §2.4), so a 2xx is a deviation from the recommendation, not a violation: Warn instead of Fail.
     /// </summary>

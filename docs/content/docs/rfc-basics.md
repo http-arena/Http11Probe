@@ -43,6 +43,8 @@ RFCs use specific keywords defined in [RFC 2119](https://www.rfc-editor.org/rfc/
 
 **A crash is not a close.** If the server stops accepting connections right after a request, the probe waits up to 20 seconds for it to come back (CI restarts a crashed server) and repeats the test. If the server goes down again, that test fails, whatever a close would otherwise have scored. If it does not, an earlier request brought it down, and the answer to the repeat counts.
 
+**One request, one final answer.** RFC 9110 Section 15 describes the answers to a request as any number of interim (1xx) responses, "followed by exactly one 'final' response". If a second final response follows, the server took a part of the request for another request (`200`, then `400`), or it served what it had just refused (`505`, then `200`). That is a fail. If the server refused the request twice and then closed the connection, a pass becomes a warn. Tests whose payload goes on behind the end of the request are exempt.
+
 ## Reading Test IDs
 
 Every test has an ID that encodes its source:

@@ -136,6 +136,21 @@ public sealed class TestRunner
             var verdict = testCase.Expected.Evaluate(response, connectionState, bytesWithoutStatusLine is not null);
             var behavioralNote = testCase.BehavioralAnalyzer?.Invoke(response);
 
+            // The verdict so far is about the first response. RFC 9110 §15 allows "exactly one" final response to a request.
+            if (response?.SecondFinalStatus is { } second && !testCase.Expected.BytesAfterRequest)
+            {
+                // Refused twice (400, 400) and then closed: the request is still refused, so the test cannot fail for it.
+                // Otherwise the server took a part of the request for another request (200, 400), served what it had just
+                // refused (505, 200), or left an answer on an open connection that belongs to no request.
+                var refusedTwice = response.StatusCode >= 400 && second is 400 or >= 500 && connectionState == ConnectionState.ClosedByServer;
+                if (!refusedTwice)
+                    verdict = TestVerdict.Fail;
+                else if (verdict == TestVerdict.Pass)
+                    verdict = TestVerdict.Warn;
+
+                behavioralNote = $"Two final responses to one request: {response.StatusCode}, then {second}";
+            }
+
             // Many tests accept a close with no response as a rejection, and a crash looks the same on the wire.
             // If the server no longer accepts connections, this request took it down: that is a failure.
             var crashed = response is null && connectionState == ConnectionState.ClosedByServer && !await IsServerAliveAsync();

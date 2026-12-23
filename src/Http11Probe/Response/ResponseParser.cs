@@ -1,9 +1,67 @@
+using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Http11Probe.Response;
 
 public static class ResponseParser
 {
+    private static readonly Regex StatusLine = new(@"\GHTTP/\d\.\d (\d{3})");
+
+    /// <summary>
+    /// Goes through the bytes message by message and returns the status of the second final (non-1xx) response, if there
+    /// is one. It stops where a message has no usable framing: everything behind it is then part of its body.
+    /// </summary>
+    private static int? FindSecondFinalStatus(string text)
+    {
+        var finalResponses = 0;
+        int? position = 0;
+
+        while (position is { } start && StatusLine.Match(text, start) is { Success: true } match)
+        {
+            var status = int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);
+            if (status >= 200 && ++finalResponses == 2)
+                return status;
+
+            var headerEnd = text.IndexOf("\r\n\r\n", start, StringComparison.Ordinal);
+            position = headerEnd < 0 ? null : FindMessageEnd(text, text[start..headerEnd], headerEnd + 4, status);
+        }
+
+        return null;
+    }
+
+    private static int? FindMessageEnd(string text, string headers, int body, int status)
+    {
+        // A response to HEAD has no body, whatever its Content-Length says: the next status line follows at once.
+        if (status is < 200 or 204 or 304 || StatusLine.IsMatch(text, body))
+            return body;
+
+        if (Regex.IsMatch(headers, @"\r\nTransfer-Encoding:[^\r]*chunked", RegexOptions.IgnoreCase))
+        {
+            while (true)
+            {
+                var lineEnd = text.IndexOf("\r\n", body, StringComparison.Ordinal);
+                if (lineEnd < 0 || !int.TryParse(text[body..lineEnd].Split(';')[0].Trim(), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var size))
+                    return null;
+
+                if (size == 0)
+                {
+                    var trailerEnd = text.IndexOf("\r\n\r\n", lineEnd, StringComparison.Ordinal);
+                    return trailerEnd < 0 ? null : trailerEnd + 4;
+                }
+
+                if (size < 0 || size > text.Length - lineEnd - 4)
+                    return null;
+                body = lineEnd + 2 + size + 2;
+            }
+        }
+
+        var length = Regex.Match(headers, @"\r\nContent-Length:[ \t]*(\d+)", RegexOptions.IgnoreCase);
+        return length.Success && int.TryParse(length.Groups[1].Value, out var octets) && octets <= text.Length - body
+            ? body + octets
+            : null;
+    }
+
     public static HttpResponse? TryParse(ReadOnlySpan<byte> data, int length)
     {
         if (length == 0)
@@ -95,6 +153,7 @@ public static class ResponseParser
             StatusCode = statusCode,
             ReasonPhrase = reasonPhrase,
             HttpVersion = httpVersion,
+            SecondFinalStatus = FindSecondFinalStatus(text),
             Headers = headers,
             IsEmpty = false,
             RawResponse = Truncate(text),

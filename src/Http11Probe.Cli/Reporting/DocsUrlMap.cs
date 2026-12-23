@@ -27,6 +27,7 @@ internal static class DocsUrlMap
         ["COMP-POST-CL-TRUNCATED-EOF"] = "body/post-cl-truncated-eof",
 
         // content-length
+        ["COMP-NO-CL-IN-204"] = "content-length/no-cl-in-204",
         ["RFC9112-6.1-CL-NON-NUMERIC"] = "content-length/cl-non-numeric",
         ["RFC9112-6.1-CL-PLUS-SIGN"] = "content-length/cl-plus-sign",
         ["COMP-HEAD-CL-MATCHES-GET"] = "content-length/head-cl-matches-get",
@@ -100,6 +101,7 @@ internal static class DocsUrlMap
         ["RFC9112-3-MISSING-TARGET"] = "request-line/missing-target",
         ["RFC9112-3-MULTI-SP-REQUEST-LINE"] = "request-line/multi-sp-request-line",
         ["COMP-OPTIONS-ALLOW"] = "request-line/options-allow",
+        ["COMP-405-ALLOW"] = "request-line/405-allow",
         ["COMP-OPTIONS-STAR"] = "request-line/options-star",
         ["COMP-REQUEST-LINE-TAB"] = "request-line/request-line-tab",
         ["COMP-SPACE-IN-TARGET"] = "request-line/space-in-target",

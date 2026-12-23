@@ -66,6 +66,7 @@ Each test sends a request that violates a specific **MUST** or **MUST NOT** requ
       'COMP-ACCEPT-NONSENSE'
     ]},
     { key: 'methods-headers', label: 'Methods & Headers', testIds: [
+      'COMP-405-ALLOW','COMP-NO-CL-IN-204',
       'COMP-METHOD-CONNECT',
       'COMP-UNKNOWN-TE-501','COMP-TE-GZIP-CHUNKED','COMP-EXPECT-UNKNOWN','COMP-EXPECT-CASE','COMP-METHOD-TRACE',
       'COMP-TRACE-WITH-BODY','COMP-TRACE-SENSITIVE',

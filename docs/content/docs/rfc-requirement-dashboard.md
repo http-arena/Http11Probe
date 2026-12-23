@@ -1,6 +1,6 @@
 ---
 title: "RFC Requirement Dashboard"
-description: "Complete RFC 2119 requirement-level analysis for all 252 Http11Probe tests"
+description: "Complete RFC 2119 requirement-level analysis for all 254 Http11Probe tests"
 weight: 2
 breadcrumbs: false
 ---
@@ -11,18 +11,18 @@ This dashboard classifies every Http11Probe test by its [RFC 2119](https://www.r
 
 | Requirement Level | Count | Meaning (RFC 2119) |
 |---|---|---|
-| **MUST** | 119 | Absolute requirement — no compliant implementation may deviate |
+| **MUST** | 120 | Absolute requirement — no compliant implementation may deviate |
 | **SHOULD** | 44 | Recommended — valid exceptions exist but must be understood |
 | **MAY** | 9 | Truly optional — either behavior is fully compliant |
 | **"ought to"** | 1 | Weaker than SHOULD — recommended but not normative |
-| **Unscored** | 54 | Informational — no pass/fail judgement |
+| **Unscored** | 55 | Informational — no pass/fail judgement |
 | **N/A** | 25 | Best-practice / no single RFC verb applies |
 
-**Total: 252 tests**
+**Total: 254 tests**
 
 ---
 
-## MUST-Level Requirements (119 tests)
+## MUST-Level Requirements (120 tests)
 
 These tests enforce absolute RFC requirements. A compliant server has no discretion — it **MUST** behave as specified.
 
@@ -158,6 +158,7 @@ The RFC requires rejection, but the mechanism (400 status or connection close) h
 | 116 | `COMP-304-CONTENT-LENGTH` | Compliance | [RFC 9110 §8.6](https://www.rfc-editor.org/rfc/rfc9110#section-8.6) | "...a server **MUST NOT** send Content-Length in such a response unless its field value equals the decimal number of octets that would have been sent in the content of a 200 (OK) response to the same request." No 304 to look at = warn. |
 | 117 | `SMUG-TE-VTAB-NO-CL` | Smuggling | [RFC 9112 §6.3](https://www.rfc-editor.org/rfc/rfc9112#section-6.3) | "If a Transfer-Encoding header field is present in a request and the chunked transfer coding is not the final encoding... the server **MUST** respond with the 400 (Bad Request) status code and then close the connection." `<VTAB>chunked` without Content-Length. 501 = warn. |
 | 118 | `SMUG-CL-FORMFEED` | Smuggling | [RFC 9110 §8.6](https://www.rfc-editor.org/rfc/rfc9110#section-8.6) | "Content-Length = 1*DIGIT"; a form feed is neither a digit nor OWS. "The recipient **MUST** treat it as an unrecoverable error" (RFC 9112 §6.3). |
+| 119 | `COMP-405-ALLOW` | Compliance | [RFC 9110 §15.5.6](https://www.rfc-editor.org/rfc/rfc9110#section-15.5.6) | "The origin server **MUST** generate an Allow header field in a 405 response." Sent is TRACE. No 405 to look at = warn. |
 
 ---
 
@@ -242,7 +243,7 @@ Weaker than SHOULD — recommends but does not normatively require.
 
 ---
 
-## Unscored Tests (54 tests)
+## Unscored Tests (55 tests)
 
 These tests are informational: whatever their verdict, they do not count towards the score.
 
@@ -302,6 +303,7 @@ These tests are informational: whatever their verdict, they do not count towards
 | 52 | `COMP-HTTP10-NO-HOST` | Compliance | [RFC 9112 §3.2](https://www.rfc-editor.org/rfc/rfc9112#section-3.2) | "A client **MUST** send a Host header field in all HTTP/1.1 request messages." This requirement applies only to HTTP/1.1. HTTP/1.0 without Host is valid. Serving it (`2xx`) passes; `400` or close warns. |
 | 53 | `CAP-INM-POST` | Capabilities | [RFC 9110 §13.1.2](https://www.rfc-editor.org/rfc/rfc9110#section-13.1.2) | "...the origin server **MUST** respond with either a) the 304... if the request method is GET or HEAD or b) the 412 (Precondition Failed) status code for all other request methods." Sent is a POST. 412 = pass; 304 = fail; anything else = warn. |
 | 54 | `CAP-IF-RANGE-MISMATCH` | Capabilities | [RFC 9110 §13.1.5](https://www.rfc-editor.org/rfc/rfc9110#section-13.1.5) | "A recipient of an If-Range header field **MUST** ignore the Range header field if the If-Range condition evaluates to false." 206, then 200 = pass; no range support = warn; 206 twice = fail. |
+| 55 | `COMP-NO-CL-IN-204` | Compliance | [RFC 9110 §8.6](https://www.rfc-editor.org/rfc/rfc9110#section-8.6) | "A server **MUST NOT** send a Content-Length header field in any response with a status code of 1xx (Informational) or 204 (No Content)." Sent is OPTIONS. No 204 to look at = warn. |
 
 ---
 
@@ -341,14 +343,14 @@ These tests don't map to a single RFC 2119 keyword but enforce defensive best pr
 
 ## Requirement Level by Suite
 
-### Compliance Suite (103 tests)
+### Compliance Suite (105 tests)
 
 | Level | Tests |
 |-------|-------|
-| MUST | 61 |
+| MUST | 62 |
 | SHOULD | 26 |
 | MAY | 4 |
-| Unscored | 9 |
+| Unscored | 10 |
 | N/A | 3 |
 
 ### Smuggling Suite (90 tests)
@@ -429,7 +431,7 @@ These tests don't map to a single RFC 2119 keyword but enforce defensive best pr
 | RFC 9110 §7.2 | 2 | Host header semantics |
 | RFC 9110 §7.8 | 6 | Upgrade |
 | RFC 9110 §8.3 | 1 | Content-Type |
-| RFC 9110 §8.6 | 19 | Content-Length semantics |
+| RFC 9110 §8.6 | 20 | Content-Length semantics |
 | RFC 9110 §9.1-9.3 | 14 | Methods (GET, HEAD, CONNECT, OPTIONS, TRACE) |
 | RFC 9110 §10.1.1 | 5 | Expect header |
 | RFC 9110 §6.5 | 6 | Trailer field restrictions |
@@ -438,6 +440,7 @@ These tests don't map to a single RFC 2119 keyword but enforce defensive best pr
 | RFC 9110 §14.2 | 3 | Range requests |
 | RFC 9110 §15.2 | 1 | 1xx status codes |
 | RFC 9110 §15.4.5 | 1 | 304 Not Modified response requirements |
+| RFC 9110 §15.5.6 | 1 | 405 Method Not Allowed |
 | RFC 9110 §15.5.16 | 1 | 415 Unsupported Media Type |
 | RFC 3986 §3.2.2 | 1 | Host syntax of URIs |
 | RFC 6455 | 2 | WebSocket handshake |

@@ -31,6 +31,7 @@ Note this is a SHOULD, not a MUST: the RFC recommends 400 (or a 301 redirect) bu
   {{< card link="head-error-no-body" title="HEAD-ERROR-NO-BODY" subtitle="An error response to HEAD must not contain a body." >}}
   {{< card link="unknown-method" title="UNKNOWN-METHOD" subtitle="Unrecognized method should be rejected with 501 or 405." >}}
   {{< card link="options-allow" title="OPTIONS-ALLOW" subtitle="OPTIONS response should include Allow header." >}}
+  {{< card link="405-allow" title="405-ALLOW" subtitle="A 405 response must have an Allow header." >}}
   {{< card link="absolute-form" title="ABSOLUTE-FORM" subtitle="Absolute-form request-target (http://host/). MUST be accepted." >}}
   {{< card link="absolute-form-scheme-case" title="ABSOLUTE-FORM-SCHEME-CASE" subtitle="Absolute-form request-target with the scheme in uppercase. Servers MUST accept it." >}}
   {{< card link="absolute-form-empty-host" title="ABSOLUTE-FORM-EMPTY-HOST" subtitle="Absolute-form request-target without a host. MUST be rejected, unless a configured default applies." >}}

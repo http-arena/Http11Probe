@@ -1,6 +1,6 @@
 ---
 title: "No CL In 204 — HTTP/1.1 Compliance"
-description: "An OPTIONS request to the root path. Some servers respond with 204 No Content, which triggers the validation. Tested against RFC 9110 §8.6."
+description: "An OPTIONS request to the root path. If the answer is a 204, it must not have a Content-Length. Tested against RFC 9110 §8.6."
 weight: 3
 ---
 
@@ -8,17 +8,14 @@ weight: 3
 |---|---|
 | **Test ID** | `COMP-NO-CL-IN-204` |
 | **Category** | Compliance |
+| **Scored** | No |
 | **RFC** | [RFC 9110 §8.6](https://www.rfc-editor.org/rfc/rfc9110#section-8.6) |
-| **Requirement** | MUST NOT |
-| **Expected** | `204` without `Content-Length` |
-
-{{< callout type="warning" >}}
-**Retired.** This test was removed in [#143](https://github.com/MDA2AV/Http11Probe/pull/143): the probe's endpoints never produce a `204` response, so the test could only ever score Warn. The page is kept for reference.
-{{< /callout >}}
+| **RFC Level** | MUST NOT |
+| **Expected** | `204` without `Content-Length` = Pass; no `204` to look at = Warn; `204` with `Content-Length` = Fail |
 
 ## What it sends
 
-An OPTIONS request to the root path. Some servers respond with `204 No Content`, which triggers the validation.
+An OPTIONS request to the root path. Some servers answer it with `204 No Content`.
 
 ```http
 OPTIONS / HTTP/1.1\r\n
@@ -32,8 +29,23 @@ Host: localhost:8080\r\n
 
 ## Why it matters
 
-A `204 No Content` response explicitly signals that there is no body. Including `Content-Length` contradicts this, and some clients or proxies may attempt to read body bytes based on the Content-Length value. On persistent connections, this causes desync — the client reads the next response's bytes as body data for the 204, corrupting the entire connection. If the server does not return 204 for this request, the test reports a warning since the prohibition cannot be verified.
+A `204` never has content. A length in it is wrong or useless: `0` says nothing new, and with any other value a client that believes the field waits for octets that never come, or takes the next answer for them.
+
+## Deep Analysis
+
+### Chain of Reasoning
+
+1. The rule covers every `204`, also one with `Content-Length: 0`.
+2. A server may answer OPTIONS with another status, a `200` for example. Then there is nothing to look at.
+
+### Scoring Justification
+
+**Unscored.** Few servers answer OPTIONS with a `204`. For all others there is nothing to look at, and a Warn that says so should not count as a point.
+
+- **Pass:** `204` without `Content-Length`.
+- **Warn:** another status, or a close without an answer. `COMP-OPTIONS-ALLOW` looks at these.
+- **Fail:** `204` with `Content-Length`, or no answer.
 
 ## Sources
 
-- [RFC 9110 §8.6 -- Content-Length](https://www.rfc-editor.org/rfc/rfc9110#section-8.6)
+- [RFC 9110 §8.6](https://www.rfc-editor.org/rfc/rfc9110#section-8.6)

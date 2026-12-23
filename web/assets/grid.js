@@ -7,13 +7,6 @@
   if(!DATA || !DATA.servers){ root.innerHTML='<p class="prose">No probe data loaded. Run the pipeline to generate <code>data.js</code>.</p>'; return; }
   const CFG = window.GRID_CONFIG || {};   // {cats,levels,showCatChips,showEntropy,sort}
 
-  // Prune inert tests — ones whose condition can't be elicited from a black-box
-  // echo harness (e.g. "no Content-Length in a 204" when the server never emits a
-  // 204), so they only ever score Warn and add no signal. Filtered here so the
-  // site drops them immediately, without waiting for a full re-probe.
-  const EXCLUDE = new Set(["COMP-NO-CL-IN-204", "COMP-405-ALLOW"]);
-  DATA.servers.forEach(s => { s.results = s.results.filter(r => !EXCLUDE.has(r.id)); });
-
   // ----- server tiers (editable classification) -----
   const TIERS = {
     Reference:["LLM's Choice"],

@@ -684,22 +684,23 @@ public static class ComplianceSuite
         yield return new TestCase
         {
             Id = "COMP-ABSOLUTE-FORM-EMPTY-HOST",
-            Description = "Absolute-form request-target with an empty host must be rejected",
+            Description = "Absolute-form request-target with an empty host must be rejected, unless a configured default applies",
             Category = TestCategory.Compliance,
             RfcReference = "RFC 9110 §4.2.1",
             PayloadFactory = ctx => MakeRequest($"GET http:///echo HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                Description = "400 or close (pass); another 4xx (warn); 2xx or 3xx (fail)",
+                Description = "400/421 or close (pass); 2xx, 3xx or another 4xx (warn)",
                 CustomValidator = (response, state) =>
                 {
                     if (response is null)
                         return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
-                    if (response.StatusCode == 400)
+                    if (response.StatusCode is 400 or 421)
                         return TestVerdict.Pass;
-                    // A 404 refuses too, but not because the URI is invalid. A server without support for
-                    // absolute-form answers every such target like this (COMP-ABSOLUTE-FORM).
-                    return response.StatusCode is > 400 and < 500 ? TestVerdict.Warn : TestVerdict.Fail;
+                    // 2xx, 3xx: as in COMP-HOST-EMPTY-VALUE, RFC 9112 §3.3 allows a configured default for an empty authority.
+                    // 404: refused, but maybe for another reason. A server without support for absolute-form answers every
+                    // such target like this (COMP-ABSOLUTE-FORM).
+                    return response.StatusCode is >= 200 and < 500 ? TestVerdict.Warn : TestVerdict.Fail;
                 }
             },
             BehavioralAnalyzer = response =>
@@ -829,7 +830,7 @@ public static class ComplianceSuite
             EndStreamAfterPayload = true,
             Expected = new ExpectedBehavior
             {
-                Description = "close, with or without an error status (pass); error status, but no close (warn); 2xx (fail)",
+                Description = "close, with or without an error status (pass); 2xx and close (warn); error status without a close (warn); 2xx without a close (fail)",
                 CustomValidator = (response, state) =>
                 {
                     var closed = state == ConnectionState.ClosedByServer;
@@ -837,9 +838,12 @@ public static class ComplianceSuite
                         return closed ? TestVerdict.Pass : TestVerdict.Fail;
                     if (response.StatusCode >= 300)
                         return closed ? TestVerdict.Pass : TestVerdict.Warn;
+                    if (!closed)
+                        return TestVerdict.Fail;
                     // A server that streams its answer has sent the status before the body ended. It can still cut the
-                    // answer off, which tells the client the same.
-                    return closed && IsCutOff(response) ? TestVerdict.Pass : TestVerdict.Fail;
+                    // answer off, which tells the client the same. A complete 2xx does not show whose fault it is: the
+                    // server can have reported the missing half to an application that ignores the error.
+                    return IsCutOff(response) ? TestVerdict.Pass : TestVerdict.Warn;
                 }
             },
             BehavioralAnalyzer = response =>

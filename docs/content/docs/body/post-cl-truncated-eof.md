@@ -10,7 +10,7 @@ weight: 18
 | **Category** | Compliance |
 | **RFC** | [RFC 9112 §6.3](https://www.rfc-editor.org/rfc/rfc9112#section-6.3), [RFC 9112 §8](https://www.rfc-editor.org/rfc/rfc9112#section-8) |
 | **Requirement** | MUST treat the message as incomplete and close |
-| **Expected** | Close, with or without an error status = Pass; error status, but no close = Warn; `2xx` = Fail |
+| **Expected** | Close, with or without an error status = Pass; `2xx` and close = Warn; error status without a close = Warn; `2xx` without a close = Fail |
 
 ## What it sends
 
@@ -46,16 +46,15 @@ This is what an upload looks like when the client gives up or its process ends. 
 2. Only `Content-Length` says where the body ends, and the end of the stream does not change that. The message is incomplete, and the server MUST treat it as such.
 3. An error status is allowed before the close. A `2xx` says that the request was processed.
 4. A server that streams its answer can have sent the `200` before the stream ended. It can then cut its own answer off, which tells the client the same.
+5. A complete `2xx` does not show whose fault it is. The server can have passed the half on as a complete body. Or it has reported the missing half, and the application ignored the error: in Go, for example, reading the body then returns `io.ErrUnexpectedEOF`. From the outside both look the same, so this is a Warn.
 
 ### Scoring Justification
 
 **Scored (MUST).**
 
 - **Pass:** a close without an answer, or behind a `3xx`, `4xx` or `5xx`. Also a `2xx` that ends before its own framing says so.
-- **Warn:** `3xx`, `4xx` or `5xx`, but the connection stays open.
-- **Fail:** a complete `2xx`, or neither an answer nor a close.
-
-A `2xx` can also come from an application that ignores the error its server reports. The probe cannot tell the two apart.
+- **Warn:** a complete `2xx`, then a close. Or a `3xx`, `4xx` or `5xx`, but the connection stays open.
+- **Fail:** a `2xx`, and the connection stays open. Or neither an answer nor a close.
 
 ## Sources
 

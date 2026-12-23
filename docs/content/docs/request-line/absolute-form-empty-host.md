@@ -9,8 +9,8 @@ weight: 35
 | **Test ID** | `COMP-ABSOLUTE-FORM-EMPTY-HOST` |
 | **Category** | Compliance |
 | **RFC** | [RFC 9110 §4.2.1](https://www.rfc-editor.org/rfc/rfc9110#section-4.2.1), [RFC 9112 §3.2.2](https://www.rfc-editor.org/rfc/rfc9112#section-3.2.2) |
-| **Requirement** | MUST reject |
-| **Expected** | `400` or close = Pass; another `4xx` = Warn; anything else = Fail |
+| **Requirement** | MUST reject, unless a configured default host applies |
+| **Expected** | `400`/`421` or close = Pass; `2xx`, `3xx` or another `4xx` = Warn; anything else = Fail |
 
 ## What it sends
 
@@ -39,19 +39,19 @@ The host of an absolute-form request comes from the request-target, and `Host` h
 ### Chain of Reasoning
 
 1. `http:///echo` has an authority, and this authority is empty. The `http` scheme does not allow that.
-2. A server that reads the request-target processes the URI, so it MUST reject it.
-3. RFC 9112 §3.3 lets a server use a configured default when the authority is empty, and it makes no exception for absolute-form. Does that permit a `2xx` here? This test says no. §3.3 describes what a server "can" do, while RFC 9110 has a MUST for exactly this URI.
-4. The default is meant for requests that name no host at all. In the older [RFC 7230 §5.5](https://www.rfc-editor.org/rfc/rfc7230#section-5.5) it was only used if the request-target is not in absolute-form, and the [discussion](https://github.com/httpwg/http-core/issues/722) behind the new wording is about "receiving a message without Host or absolute-form".
-5. An empty `Host` field is another case. A client has to send it if its URI has no authority, so [`COMP-HOST-EMPTY-VALUE`](/docs/host-header/host-empty-value.html) accepts the default. No client has to send `http:///`.
-6. The MUST names no status code. `400` is the code for an invalid request, and closing the connection refuses the request as well.
+2. A server that reads the request-target processes the URI, so RFC 9110 §4.2.1 tells it to reject the request.
+3. RFC 9112 §3.3 says that in absolute-form the target URI is the request-target, and that a server can use a configured default if the authority of the target URI is empty. It makes no exception for absolute-form.
+4. So a `2xx` can come from a server that follows RFC 9112. The answer does not show whether the server used such a default, or took the received `Host`, which it MUST ignore here. That is worth a Warn, but not a Fail. [`COMP-HOST-EMPTY-VALUE`](/docs/host-header/host-empty-value.html) treats an empty `Host` in the same way.
+5. The MUST names no status code. `400` is the code for an invalid request, `421` says that the server does not answer for this authority, and closing the connection refuses the request as well.
 
 ### Scoring Justification
 
 **Scored (MUST).**
 
-- **Pass:** `400`, or a close without an answer.
+- **Pass:** `400`, `421`, or a close without an answer.
+- **Warn:** `2xx` or `3xx`. The server accepted a target that names no host, which RFC 9112 §3.3 permits if a configured default applies.
 - **Warn:** another `4xx`. The request is refused, but a `404` can have another reason: a server without support for absolute-form gives it for every such target.
-- **Fail:** `2xx` or `3xx`, `5xx`, or no answer.
+- **Fail:** `5xx`, or no answer.
 
 A server without support for absolute-form refuses every such target (see [`COMP-ABSOLUTE-FORM`](/docs/request-line/absolute-form.html)). Its Pass or Warn here says nothing about the empty host.
 

@@ -29,7 +29,7 @@ HTTP/1.1 defines two mechanisms for framing a request body: **Content-Length** (
   {{< card link="post-cl-zero" title="POST-CL-ZERO" subtitle="POST with Content-Length: 0, no body. Must return 2xx." >}}
   {{< card link="post-no-cl-no-te" title="POST-NO-CL-NO-TE" subtitle="POST with neither CL nor TE. Implicit zero-length body." >}}
   {{< card link="post-cl-undersend" title="POST-CL-UNDERSEND" subtitle="POST with CL:10 but only 5 bytes sent. Incomplete body." >}}
-  {{< card link="post-cl-truncated-eof" title="POST-CL-TRUNCATED-EOF" subtitle="The stream ends after 5 of 10 octets. The request must not be processed as complete." >}}
+  {{< card link="post-cl-truncated-eof" title="POST-CL-TRUNCATED-EOF" subtitle="The stream ends after 5 of 10 octets. The message is incomplete, and the connection MUST be closed." >}}
   {{< card link="get-with-cl-body" title="GET-WITH-CL-BODY" subtitle="GET with Content-Length and body. Unusual but allowed." >}}
   {{< card link="chunked-body" title="CHUNKED-BODY" subtitle="Valid single-chunk POST. Must return 2xx." >}}
   {{< card link="chunked-multi" title="CHUNKED-MULTI" subtitle="Valid multi-chunk POST. Must return 2xx." >}}

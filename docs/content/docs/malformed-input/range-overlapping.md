@@ -9,7 +9,7 @@ weight: 25
 | **Test ID** | `MAL-RANGE-OVERLAPPING` (unscored) |
 | **Category** | Malformed Input |
 | **RFC** | [RFC 9110 Section 14.2](https://www.rfc-editor.org/rfc/rfc9110#section-14.2) |
-| **Expected** | Any response = Warn |
+| **Expected** | Any response, or close = Warn; no response = Fail |
 
 ## What it sends
 
@@ -34,7 +34,7 @@ A server may respond with 200 (ignoring the Range header), 206 (Partial Content)
 
 ## Why this test is unscored
 
-The RFC does not forbid overlapping ranges. A server may legitimately respond with `200` (ignoring the Range header), `206` (honoring the ranges), `400` (rejecting as abusive), or `416` (Range Not Satisfiable). Because all of these responses are defensible, no single outcome can be graded as correct, so this test is reported as Warn for any response.
+The RFC does not forbid overlapping ranges. A server may legitimately respond with `200` (ignoring the Range header), `206` (honoring the ranges), `400` (rejecting as abusive), or `416` (Range Not Satisfiable). Because all of these responses are defensible, no single outcome can be graded as correct, so this test is reported as Warn for any response. A close without a response is reported as Warn too: it is no better than an answer.
 
 ## Why it matters
 

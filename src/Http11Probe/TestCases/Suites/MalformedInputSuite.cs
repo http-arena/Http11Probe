@@ -642,8 +642,9 @@ public static class MalformedInputSuite
                 Description = "200/206/400/416",
                 CustomValidator = (response, state) =>
                 {
+                    // A close is no better than an answer, so it does not pass either.
                     if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
                     // Any of these is acceptable
                     if (response.StatusCode is 200 or 206 or 400 or 416 or 431)
                         return TestVerdict.Warn;

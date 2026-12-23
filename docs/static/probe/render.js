@@ -1312,11 +1312,22 @@ window.ProbeRender = (function () {
       byCat[cat].push(r);
     });
 
-    // Render each category into its own div
-    SERVER_CAT_ORDER.forEach(function (cat) {
+    // Render each category into its own div. A category that the page has no place for gets one at the end.
+    var lastEl = null;
+    var otherCats = Object.keys(byCat).filter(function (cat) { return SERVER_CAT_ORDER.indexOf(cat) < 0; });
+    SERVER_CAT_ORDER.concat(otherCats).forEach(function (cat) {
       var catEl = document.getElementById('results-' + cat.toLowerCase());
-      if (!catEl) return;
       var results = byCat[cat];
+      if (!catEl && results && lastEl) {
+        var heading = document.createElement('h3');
+        heading.id = cat.toLowerCase();
+        heading.textContent = cat;
+        catEl = document.createElement('div');
+        catEl.id = 'results-' + cat.toLowerCase();
+        lastEl.after(heading, catEl);
+      }
+      if (!catEl) return;
+      lastEl = catEl;
       if (!results || results.length === 0) {
         catEl.innerHTML = '<p style="font-size:13px;color:#656d76;"><em>No results for this category yet.</em></p>';
         return;

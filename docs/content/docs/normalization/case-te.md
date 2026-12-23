@@ -1,6 +1,6 @@
 ---
 title: "Case TE — Header Normalization"
-description: "A POST request to /echo with a valid Content-Length: 11 for body framing, plus an all-uppercase TRANSFER-ENCODING: chunked header."
+description: "A POST request with TRANSFER-ENCODING: chunked in capitals and a valid chunked body. Field names are case-insensitive, so it must work like Transfer-Encoding. Tested against RFC 9110 §5.1."
 weight: 4
 ---
 
@@ -9,37 +9,41 @@ weight: 4
 | **Test ID** | `NORM-CASE-TE` |
 | **Category** | Normalization |
 | **Scored** | No |
-| **Expected** | Reject/drop (pass), normalize casing (fail), preserve (warn) |
+| **RFC** | [RFC 9110 §5.1](https://www.rfc-editor.org/rfc/rfc9110#section-5.1) |
+| **Expected** | `2xx` with the body echoed |
 
 ## What it sends
 
-A POST request to `/echo` with a valid `Content-Length: 11` for body framing, plus an all-uppercase `TRANSFER-ENCODING: chunked` header.
+A POST request with a valid chunked body, framed by `TRANSFER-ENCODING` in capitals.
 
 ```http
-POST /echo HTTP/1.1\r\n
+POST / HTTP/1.1\r\n
 Host: localhost:8080\r\n
-Content-Length: 11\r\n
 TRANSFER-ENCODING: chunked\r\n
 \r\n
-hello world
+5\r\n
+hello\r\n
+0\r\n
+\r\n
 ```
 
 ## What the RFC says
 
 RFC 9110 Section 5.1:
 
-> "Each field name [...] is case-insensitive."
+> "Field names are case-insensitive and ought to be registered within the "Hypertext Transfer Protocol (HTTP) Field Name Registry"; see Section 16.3.1."
 
-This means `TRANSFER-ENCODING` and `Transfer-Encoding` are semantically identical. Servers are required to treat them the same way.
+`TRANSFER-ENCODING` and `Transfer-Encoding` are the same field, so the server has to decode the body as chunks.
 
-## Pass / Fail / Warn
+## Pass / Fail
 
-**Pass:** Server rejects (CL/TE conflict) or drops the header.
-**Fail:** Server normalizes casing to `Transfer-Encoding` or `transfer-encoding` in the echo output.
-**Warn:** Server preserves the original `TRANSFER-ENCODING` casing.
+**Pass:** Server answers `2xx` and echoes `hello`. A static `2xx` response also passes, because it does not show the body.
+**Fail:** Any other answer. The usual sign of a server that does not recognize the name is an empty echo: it sees a request without a body.
+
+A server that cannot read a chunked body at all fails here too. `COMP-CHUNKED-BODY` sends the same body under the usual name, so compare the two before blaming the capitals.
 
 ## Why it matters
 
-This test is **unscored** because case normalization of header names is RFC-compliant and common. It provides visibility into how the server processes header name casing, which is informational for understanding proxy-chain behavior.
+A server that misses the field sees no body and reads the chunks as the next request on the connection. If a proxy in front of it does know the field, the two disagree about where the request ends, which is how request smuggling starts.
 
-If the server processes `TRANSFER-ENCODING: chunked` as a real Transfer-Encoding header, the CL/TE conflict would cause the request to be rejected (which is Pass). The interesting case is when the echo reveals casing transformation without the server acting on the value.
+Until December 2026 this test sent the field next to a valid `Content-Length` and failed servers that showed its name in another casing. That is allowed, so the test now checks what the RFC requires. It stays **unscored**.

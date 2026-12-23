@@ -11,7 +11,7 @@ weight: 16
 | **Type** | Sequence (2 steps) |
 | **Scored** | No |
 | **RFC** | [RFC 9110 §13.1.3](https://www.rfc-editor.org/rfc/rfc9110#section-13.1.3) |
-| **RFC Level** | SHOULD |
+| **RFC Level** | MUST |
 | **Expected** | `200` |
 
 ## What it does
@@ -23,7 +23,6 @@ This is a **sequence test** — it sends an `If-Modified-Since` header with an u
 ```http
 GET / HTTP/1.1\r\n
 Host: localhost:8080\r\n
-Connection: keep-alive\r\n
 \r\n
 ```
 
@@ -51,8 +50,8 @@ If a server treats an unparseable date as "very old" and returns `304`, it could
 ## Verdicts
 
 - **Pass** — Step 2 returns `200` (correctly ignores invalid date)
-- **Warn** — Server returns `304` (treated garbage as a valid date)
-- **Fail** — Unexpected error (non-2xx/304 response)
+- **Warn** — The connection closes before step 2
+- **Fail** — Server returns `304` (treated garbage as a valid date), or any other status
 
 ## Sources
 

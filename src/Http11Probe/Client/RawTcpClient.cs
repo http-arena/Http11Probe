@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Sockets;
+using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Http11Probe.Client;
 
@@ -10,6 +12,9 @@ public sealed class RawTcpClient : IAsyncDisposable
     // MAL-LONG-HEADER-VALUE, MAL-LONG-METHOD) — so a server that echoes one back in an error
     // response doesn't get cut off and misread as a truncated reply.
     private const int ReadBufferSize = 128 * 1024;
+
+    // A response to HEAD has no body, whatever its Content-Length says.
+    private bool _sentHead;
 
     private Socket? _socket;
     private readonly TimeSpan _connectTimeout;
@@ -55,6 +60,7 @@ public sealed class RawTcpClient : IAsyncDisposable
         if (_socket is null)
             throw new InvalidOperationException("Not connected.");
 
+        _sentHead = data.Span.StartsWith("HEAD "u8);
         var sent = 0;
         while (sent < data.Length)
         {
@@ -109,6 +115,13 @@ public sealed class RawTcpClient : IAsyncDisposable
             await Task.Delay(100, cts.Token);
             var beforeDrain = totalRead;
             totalRead = await DrainAvailable(buffer, totalRead, cts.Token);
+
+            // A body that is still shorter than its own framing says gets up to 1 s more
+            for (var i = 0; i < 10 && !IsBodyComplete(buffer.AsSpan(0, totalRead)) && CheckConnectionState() == ConnectionState.Open; i++)
+            {
+                await Task.Delay(100);
+                totalRead = await DrainAvailable(buffer, totalRead, CancellationToken.None);
+            }
             var drainCaughtData = totalRead > beforeDrain;
 
             return (buffer, totalRead, ConnectionState.Open, drainCaughtData);
@@ -141,10 +154,15 @@ public sealed class RawTcpClient : IAsyncDisposable
             if (!_socket.Poll(0, SelectMode.SelectRead))
                 break;
 
-            var read = await _socket.ReceiveAsync(
-                buffer.AsMemory(totalRead),
-                SocketFlags.None,
-                ct);
+            int read;
+            try
+            {
+                read = await _socket.ReceiveAsync(buffer.AsMemory(totalRead), SocketFlags.None, ct);
+            }
+            catch (SocketException)
+            {
+                break; // reset: keep what has arrived before it
+            }
 
             if (read == 0) break; // peer closed
             totalRead += read;
@@ -181,16 +199,39 @@ public sealed class RawTcpClient : IAsyncDisposable
     /// Polls up to <paramref name="checks"/> times (<paramref name="intervalMs"/> apart), returning as
     /// soon as the peer closes. Gives slow-to-close peers — e.g. proxies that tear the socket down shortly
     /// after responding — time to actually close, instead of a single early snapshot.
+    /// What still arrives is read and dropped: unread data would hide the close behind it.
     /// </summary>
     public async Task<ConnectionState> WaitForCloseAsync(int checks, int intervalMs)
     {
+        var dropped = new byte[ReadBufferSize];
         for (var i = 0; ; i++)
         {
+            await DrainAvailable(dropped, 0, CancellationToken.None);
             var state = CheckConnectionState();
             if (state != ConnectionState.Open || i >= checks)
                 return state;
             await Task.Delay(intervalMs);
         }
+    }
+
+    /// <summary>
+    /// False if the body of the first response is shorter than its own framing says. A body without a length ends with
+    /// the connection, so there is nothing to compare it with.
+    /// </summary>
+    private bool IsBodyComplete(ReadOnlySpan<byte> data)
+    {
+        var text = Encoding.Latin1.GetString(data);
+        var headerEnd = text.IndexOf("\r\n\r\n", StringComparison.Ordinal);
+        if (_sentHead || headerEnd < 0 || Regex.IsMatch(text, @"^HTTP/\d\.\d (1\d\d|204|304)"))
+            return true;
+
+        var headers = text[..headerEnd];
+        var body = text[(headerEnd + 4)..];
+        if (Regex.IsMatch(headers, @"\r\nTransfer-Encoding:[^\r]*chunked", RegexOptions.IgnoreCase))
+            return Regex.IsMatch(body, @"(^|\r\n)0+[ \t]*(;[^\r\n]*)?\r\n([^\r\n]+\r\n)*\r\n");
+
+        var length = Regex.Match(headers, @"\r\nContent-Length:[ \t]*(\d+)", RegexOptions.IgnoreCase);
+        return !length.Success || !long.TryParse(length.Groups[1].Value, out var octets) || body.Length >= octets;
     }
 
     private static int FindHeaderTerminator(ReadOnlySpan<byte> data)

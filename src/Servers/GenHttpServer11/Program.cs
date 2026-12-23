@@ -51,7 +51,7 @@ static string ParseCookies(IRequest request)
     {
         var cookie = cookies[i];
 
-        sb.AppendLine($"{cookie.Key}: {cookie.Value}");
+        sb.AppendLine($"{cookie.Key}={cookie.Value}");
     }
 
     return sb.ToString();

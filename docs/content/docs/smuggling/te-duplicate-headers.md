@@ -21,10 +21,15 @@ POST / HTTP/1.1\r\n
 Host: localhost:8080\r\n
 Transfer-Encoding: chunked\r\n
 Transfer-Encoding: identity\r\n
-Content-Length: 5\r\n
+Content-Length: 23\r\n
 \r\n
-hello
+D\r\n
+hello-bananas\r\n
+0\r\n
+\r\n
 ```
+
+The body is a complete message under both framings: `hello-bananas` when the chunks are decoded, or 23 raw octets by Content-Length. The echo shows which framing the server used. With a body that only fits Content-Length, a server that wrongly accepted the coding would fail to read it and answer `400`, exactly like a server that rejected it.
 
 Two separate `Transfer-Encoding` headers with different values, plus a `Content-Length`.
 
@@ -66,7 +71,7 @@ The `#` rule means Transfer-Encoding is a comma-separated list. When multiple he
 
 ### Chain of Reasoning
 
-1. The test sends two separate `Transfer-Encoding` header lines: one with `chunked` and one with `identity`. A `Content-Length: 5` header is also present.
+1. The test sends two separate `Transfer-Encoding` header lines: one with `chunked` and one with `identity`. A `Content-Length: 23` header is also present.
 2. Per HTTP semantics, multiple header lines with the same field name are combined as a comma-separated list. The effective value is `Transfer-Encoding: chunked, identity`.
 3. The `identity` transfer coding was removed from the registry in RFC 7230 and is absent from RFC 9112. It is an unrecognized transfer coding.
 4. With `chunked` not as the final encoding (it appears before `identity`), RFC 9112 section 6.3 requires: "the server MUST respond with the 400 (Bad Request) status code and then close the connection."

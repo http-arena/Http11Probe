@@ -23,7 +23,6 @@ This is a **sequence test** — it sends two requests on the same TCP connection
 ```http
 GET / HTTP/1.1\r\n
 Host: localhost:8080\r\n
-Connection: keep-alive\r\n
 \r\n
 ```
 

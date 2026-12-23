@@ -31,9 +31,9 @@ The method `get` is lowercase instead of the standard `GET`.
 
 > "The request method is case-sensitive." — RFC 9112 Section 3.1
 
-## Why this test is unscored
+## How the answer is scored
 
-The RFC states that method tokens are case-sensitive, but there is no MUST-level requirement that servers reject lowercase methods. Many servers accept `get` as equivalent to `GET` in practice. Both behaviors are common, and neither represents a security risk -- this test observes the behavior without scoring it.
+The RFC states that method tokens are case-sensitive, but there is no MUST-level requirement that servers reject lowercase methods. Many servers accept `get` as equivalent to `GET` in practice. Both behaviors are common, and neither represents a security risk, so accepting it is a Warn, which counts toward the score like a Pass.
 
 ## Why it matters
 

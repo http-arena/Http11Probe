@@ -9,7 +9,7 @@ weight: 14
 | **Test ID** | `COMP-METHOD-TRACE` |
 | **Category** | Compliance |
 | **RFC** | [RFC 9110 Section 9.3.8](https://www.rfc-editor.org/rfc/rfc9110#section-9.3.8) |
-| **Requirement** | SHOULD disable |
+| **Requirement** | None (disabling TRACE is best practice) |
 | **Expected** | `405` or `501` preferred; `200` is a warning |
 
 ## What it sends

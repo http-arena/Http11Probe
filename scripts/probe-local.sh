@@ -220,7 +220,8 @@ for row in $(echo "$SERVERS" | jq -r '.[] | @base64'); do
   docker_cmd build -t "$tag" -f "src/Servers/$dir/Dockerfile" .
 
   cleanup
-  docker_cmd run -d --name probe-target --network host --restart on-failure "$tag" >/dev/null
+  # The memory cap keeps a runaway server from taking the whole machine down.
+  docker_cmd run -d --name probe-target --network host --restart on-failure --memory 2g --memory-swap 2g "$tag" >/dev/null
 
   # Wait up to 30s for server readiness.
   ready=0

@@ -54,15 +54,19 @@ public static class MalformedInputSuite
             Expected = new ExpectedBehavior
             {
                 AcceptIsWarn = true,
-                Description = "400/414/431 or close",
+                Description = "414; 400, 431 or close = warn",
                 CustomValidator = (response, state) =>
                 {
+                    // RFC 9112 §3: a target longer than the server wishes to parse "MUST" get a 414. The other
+                    // refusals keep the server safe, but do not tell the client what was wrong.
                     if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
-                    // 414 is ideal, 400 and 431 are also acceptable
-                    return response.StatusCode is 400 or 414 or 431
-                        ? TestVerdict.Pass
-                        : TestVerdict.Fail;
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
+                    return response.StatusCode switch
+                    {
+                        414 => TestVerdict.Pass,
+                        400 or 431 => TestVerdict.Warn,
+                        _ => TestVerdict.Fail
+                    };
                 }
             }
         };
@@ -157,8 +161,8 @@ public static class MalformedInputSuite
             RfcReference = "RFC 9110 §5.5",
             PayloadFactory = ctx =>
             {
-                // Inject BEL (0x07), BS (0x08), VT (0x0B) into header value
-                var request = $"GET / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nX-Test: abc\x07\x08\x0Bdef\r\n\r\n";
+                // Inject BEL (0x07), BS (0x08), VT (0x0B) into header value. \u, because \x takes up to four digits: \x0Bde is U+0BDE, sent as '?'.
+                var request = $"GET / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nX-Test: abc\u0007\u0008\u000Bdef\r\n\r\n";
                 return Encoding.ASCII.GetBytes(request);
             },
             Expected = new ExpectedBehavior
@@ -191,12 +195,12 @@ public static class MalformedInputSuite
             {
                 // The header section never ends, so waiting for the rest is correct.
                 AllowTimeout = true,
-                Description = "400/close/timeout",
+                Description = "400/408/close/timeout",
                 CustomValidator = (response, state) =>
                 {
-                    // If server sent a response, only 400 is acceptable
+                    // If server sent a response, only a refusal is acceptable: 400, or 408 when the server stops waiting
                     if (response is not null)
-                        return response.StatusCode == 400 ? TestVerdict.Pass : TestVerdict.Fail;
+                        return response.StatusCode is 400 or 408 ? TestVerdict.Pass : TestVerdict.Fail;
                     // No response: close or timeout is acceptable
                     if (state is ConnectionState.TimedOut or ConnectionState.ClosedByServer)
                         return TestVerdict.Pass;
@@ -216,12 +220,12 @@ public static class MalformedInputSuite
             {
                 // Nothing is sent, so waiting for a request is correct.
                 AllowTimeout = true,
-                Description = "400/close/timeout",
+                Description = "400/408/close/timeout",
                 CustomValidator = (response, state) =>
                 {
-                    // If server sent a response, only 400 is acceptable
+                    // If server sent a response, only a refusal is acceptable: 400, or 408 when the server stops waiting
                     if (response is not null)
-                        return response.StatusCode == 400 ? TestVerdict.Pass : TestVerdict.Fail;
+                        return response.StatusCode is 400 or 408 ? TestVerdict.Pass : TestVerdict.Fail;
                     // No response: close or timeout is acceptable
                     if (state is ConnectionState.TimedOut or ConnectionState.ClosedByServer)
                         return TestVerdict.Pass;
@@ -344,13 +348,15 @@ public static class MalformedInputSuite
             Id = "MAL-CL-OVERFLOW",
             Description = "Content-Length too large for a 64-bit integer must not overflow: reject it (400/413) or wait for the body",
             Category = TestCategory.MalformedInput,
+            // 2^64 + 5. A parser that overflows, in 32 or 64 bits, is left with 5, takes "hello" for the whole body and
+            // answers. Most other huge values wrap to another huge value, and waiting for that many octets looks correct.
             PayloadFactory = ctx => MakeRequest(
-                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 99999999999999999999\r\n\r\n"),
+                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 18446744073709551621\r\n\r\nhello"),
             Expected = new ExpectedBehavior
             {
                 // The value is valid 1*DIGIT; a server that does not overflow waits for that many octets.
                 AllowTimeout = true,
-                Description = "400/413, close, or waiting",
+                Description = "400/408/413, close, or waiting",
                 CustomValidator = (response, state) =>
                 {
                     // Closing, or waiting for the declared body (AllowTimeout), is correct.
@@ -358,7 +364,8 @@ public static class MalformedInputSuite
                         return TestVerdict.Pass;
                     // The value is valid 1*DIGIT, just far too large; 413 (Content Too Large) refuses it as
                     // precisely as 400 does.
-                    return response.StatusCode is 400 or 413 ? TestVerdict.Pass : TestVerdict.Fail;
+                    // 408 is the answer of a server that waited for the body and gave up.
+                    return response.StatusCode is 400 or 408 or 413 ? TestVerdict.Pass : TestVerdict.Fail;
                 }
             }
         };
@@ -410,14 +417,23 @@ public static class MalformedInputSuite
             Id = "MAL-CHUNK-SIZE-OVERFLOW",
             Description = "Chunk size with integer overflow must be rejected",
             Category = TestCategory.MalformedInput,
+            // 2^64 + 5. A parser that overflows, in 32 or 64 bits, is left with 5, reads "hello" and answers. With
+            // FFFFFFFFFFFFFFFF0 it is left with another huge size, and waiting for that much data looks correct.
             PayloadFactory = ctx => MakeRequest(
-                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked\r\n\r\nFFFFFFFFFFFFFFFF0\r\nhello\r\n0\r\n\r\n"),
+                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked\r\n\r\n10000000000000005\r\nhello\r\n0\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
                 // A parser that does not overflow reads an enormous chunk size and waits for the data.
                 AllowTimeout = true,
-                ExpectedStatus = StatusCodeRange.Exact(400),
-                AllowConnectionClose = true
+                Description = "400/408/413, close, or waiting",
+                CustomValidator = (response, state) =>
+                {
+                    if (response is null)
+                        return TestVerdict.Pass;
+                    // The size is valid 1*HEXDIG, just far too large, so 413 (Content Too Large) refuses it as precisely as
+                    // 400 does. 408 is the answer of a server that waited for the data and gave up.
+                    return response.StatusCode is 400 or 408 or 413 ? TestVerdict.Pass : TestVerdict.Fail;
+                }
             }
         };
 
@@ -430,14 +446,21 @@ public static class MalformedInputSuite
             PayloadFactory = _ => Encoding.ASCII.GetBytes("PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
+                // "SM" and an empty line follow what looks like the header section.
+                BytesAfterRequest = true,
                 // A server that speaks HTTP/2 with prior knowledge waits for the client's SETTINGS frame.
                 AllowTimeout = true,
-                Description = "400/505/close/timeout",
+                Description = "400/501/505/close/timeout (pass); 426 without Upgrade (warn)",
                 CustomValidator = (response, state) =>
                 {
-                    // If server sent a response, only 400 or 505 is acceptable
                     if (response is not null)
-                        return response.StatusCode is 400 or 505 ? TestVerdict.Pass : TestVerdict.Fail;
+                    {
+                        // 501: PRI is a method that no HTTP/1.1 server implements. 426 (Upgrade Required) refuses the version too, but the
+                        // server "MUST send an Upgrade header field" with it (RFC 9110 §15.5.22).
+                        if (response.StatusCode == 426)
+                            return response.Headers.ContainsKey("Upgrade") ? TestVerdict.Pass : TestVerdict.Warn;
+                        return response.StatusCode is 400 or 501 or 505 ? TestVerdict.Pass : TestVerdict.Fail;
+                    }
                     // No response: close or timeout is acceptable
                     if (state is ConnectionState.TimedOut or ConnectionState.ClosedByServer)
                         return TestVerdict.Pass;
@@ -464,27 +487,17 @@ public static class MalformedInputSuite
         yield return new TestCase
         {
             Id = "MAL-CL-TAB-BEFORE-VALUE",
-            Description = "Content-Length with tab as OWS — valid per RFC but unusual",
+            Description = "Content-Length with a tab before the value — valid whitespace, must be accepted",
             Category = TestCategory.MalformedInput,
-            RfcLevel = RfcLevel.May,
             RfcReference = "RFC 9110 §5.5",
             PayloadFactory = ctx => MakeRequest(
                 $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length:\t5\r\n\r\nhello"),
             Expected = new ExpectedBehavior
             {
-                Description = "2xx (pass), 400 or close (warn)",
-                CustomValidator = (response, state) =>
-                {
-                    // HTAB is OWS, and RFC 9110 §5.5 says a parser MUST exclude it before evaluating the value.
-                    // Accepting is correct; rejecting is strict but harmless.
-                    if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
-                    if (response.StatusCode is >= 200 and < 300)
-                        return TestVerdict.Pass;
-                    if (response.StatusCode == 400)
-                        return TestVerdict.Warn;
-                    return TestVerdict.Fail;
-                }
+                Description = "2xx + echo",
+                // RFC 9110 §5.5: a parser "MUST exclude such whitespace prior to evaluating the field value", so this is
+                // Content-Length: 5. A refusal is wrong, and so is reading another length out of it.
+                CustomValidator = ComplianceSuite.EchoValidator("hello")
             }
         };
 
@@ -611,15 +624,12 @@ public static class MalformedInputSuite
                 Description = "400 or 2xx",
                 CustomValidator = (response, state) =>
                 {
-                    if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
+                    
                     // RFC 9112 §7.1.1: a server ought to limit chunk extensions "and generate an appropriate
                     // 4xx (Client Error) response if that amount is exceeded" — 413 is one.
-                    if (response.StatusCode is 400 or 413 or 431)
+                    if (response?.StatusCode is 413 or 431)
                         return TestVerdict.Pass;
-                    if (response.StatusCode is >= 200 and < 300)
-                        return TestVerdict.Warn;
-                    return TestVerdict.Fail;
+                    return SmugglingSuite.ChunkLineEchoValidator(response, state);
                 }
             }
         };
@@ -642,8 +652,9 @@ public static class MalformedInputSuite
                 Description = "200/206/400/416",
                 CustomValidator = (response, state) =>
                 {
+                    // A close is no better than an answer, so it does not pass either.
                     if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
                     // Any of these is acceptable
                     if (response.StatusCode is 200 or 206 or 400 or 416 or 431)
                         return TestVerdict.Warn;
@@ -663,12 +674,12 @@ public static class MalformedInputSuite
             {
                 // The declared body never arrives, so waiting for it is correct.
                 AllowTimeout = true,
-                Description = "400/413/close/timeout",
+                Description = "400/408/413/close/timeout",
                 CustomValidator = (response, state) =>
                 {
-                    // If server sent a response, 400 or 413 are acceptable
+                    // If server sent a response, 400, 413, or 408 when the server stops waiting, are acceptable
                     if (response is not null)
-                        return response.StatusCode is 400 or 413 ? TestVerdict.Pass : TestVerdict.Fail;
+                        return response.StatusCode is 400 or 408 or 413 ? TestVerdict.Pass : TestVerdict.Fail;
                     // No response: close or timeout means server correctly waited
                     if (state is ConnectionState.TimedOut or ConnectionState.ClosedByServer)
                         return TestVerdict.Pass;

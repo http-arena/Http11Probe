@@ -73,7 +73,7 @@ The `HEXDIG` production (RFC 5234 §B.1) permits only the characters `0`-`9`, `A
 
 **RFC 9112 §7.1** mandates overflow protection:
 
-> "A recipient MUST anticipate potentially large hexadecimal numerals and prevent parsing errors due to integer conversion overflows or precision loss due to integer conversion."
+> "Therefore, recipients MUST anticipate potentially large hexadecimal numerals and prevent parsing errors due to integer conversion overflows or precision loss due to integer representation."
 
 This requirement specifically addresses integer parsing safety. A negative sign introduces signed integer semantics that the ABNF never permits -- the chunk-size is an unsigned hexadecimal numeral by definition.
 

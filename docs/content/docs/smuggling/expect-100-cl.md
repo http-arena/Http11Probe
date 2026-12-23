@@ -10,7 +10,7 @@ weight: 33
 | **Category** | Smuggling |
 | **RFC** | [RFC 9110 §10.1.1](https://www.rfc-editor.org/rfc/rfc9110#section-10.1.1) |
 | **Requirement** | Unscored |
-| **Expected** | `100`, `400` or `2xx` |
+| **Expected** | `100` or `2xx` = Pass; `400`, `417` or close = Warn; no response = Fail |
 
 ## What it sends
 
@@ -36,10 +36,13 @@ The body is sent immediately without waiting for a `100 Continue` response.
 
 ## Why this test is unscored
 
-The RFC requires the server to send either a `100 Continue` interim response or a final status code when it receives `Expect: 100-continue`. However, the client in this test sends the body immediately without waiting. The server may still process the body normally (responding `2xx`), or it may reject the request. Both behaviors are implementation-dependent and valid.
+The RFC requires the server to send either a `100 Continue` interim response or a final status code when it receives `Expect: 100-continue`. However, the client in this test sends the body immediately without waiting. The server may send the `100` anyway, or leave it out because the content is already there. Both are correct, so there is no single answer to score.
 
-**Pass:** Server rejects with `400` (strict, safe).
-**Warn:** Server responds `100 Continue` (valid — sent interim response despite already having the body) or `2xx` (processes body despite Expect header).
+**Pass:** `100 Continue`, or a `2xx` without it. RFC 9110 §10.1.1 describes both.
+
+**Warn:** `400`, `417` or a close. The server refused a valid request. RFC 9110 has clients repeat it without the expectation after a `417`.
+
+**Fail:** any other status, or no response.
 
 ## Why it matters
 
@@ -67,7 +70,7 @@ This test checks whether the server properly handles the body stream when `Expec
 
 ### Scored / Unscored Justification
 
-This test is **unscored** (`Scored = false`). The RFC permits the server to omit the `100 Continue` response if it has already received the content, and it also permits the server to respond with a final status before reading the body. Both `400` (rejecting the request outright) and `2xx` (processing the body normally) are defensible behaviors. The critical question -- whether the server leaves unread bytes on the connection -- cannot be determined from the status code alone, which is why this test flags `2xx` as a warning rather than a failure. A `2xx` response may indicate correct body consumption, or it may indicate a desync; the test surfaces the behavior for manual investigation.
+This test is **unscored** (`Scored = false`). The RFC has the server send a `100 Continue`, and permits it to omit that response if it has already received the content. Both answers are correct, so both pass. Whether the server leaves unread bytes on the connection cannot be seen in the answer to a single request; `SMUG-EXPECT-100-CL-DESYNC` sends a second one to find out.
 
 ## Sources
 

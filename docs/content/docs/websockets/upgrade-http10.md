@@ -11,7 +11,7 @@ weight: 5
 | **Scored** | Yes |
 | **RFC** | [RFC 9110 §7.8](https://www.rfc-editor.org/rfc/rfc9110#section-7.8) |
 | **RFC Level** | MUST |
-| **Expected** | Not `101` |
+| **Expected** | `2xx` = Pass; `400`, `426`, `505` or close = Warn; `101` or any other error = Fail |
 
 ## What it sends
 
@@ -39,8 +39,9 @@ If a server processes an Upgrade from an HTTP/1.0 client and returns `101 Switch
 
 ## Verdicts
 
-- **Pass** — Server returns any status other than `101` (correctly ignored Upgrade)
-- **Fail** — Server returns `101 Switching Protocols` (incorrectly upgraded an HTTP/1.0 request)
+- **Pass** — `2xx`: the server ignored the field and answered the plain HTTP/1.0 `GET`
+- **Warn** — `400`, `426`, `505` or a close. No rule requires serving HTTP/1.0, so the server may refuse every such request. This test sends only one, so it cannot tell whether the field was the reason
+- **Fail** — `101` (the server upgraded an HTTP/1.0 request), any other error such as `500` (it acted on the field and failed), or no answer
 
 ## Sources
 

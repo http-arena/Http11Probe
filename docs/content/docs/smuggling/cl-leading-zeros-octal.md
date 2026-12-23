@@ -41,10 +41,11 @@ Since `0200` is grammatically valid, the MUST-reject rule does not strictly appl
 
 ## Pass / Warn
 
-The value `0200` matches the `1*DIGIT` grammar, so it is technically valid per the RFC. The RFC does not mandate rejection of grammatically valid Content-Length values with leading zeros. Both `400` (strict rejection) and `2xx` (accepting the valid grammar and parsing as decimal 200) are defensible. However, rejecting leading zeros is strongly recommended because of the octal ambiguity risk.
+The value `0200` matches the `1*DIGIT` grammar, so it is technically valid per the RFC. The RFC does not mandate rejection of grammatically valid Content-Length values with leading zeros. Both `400` (strict rejection) and `2xx` (accepting the valid grammar and parsing as decimal 200) are defensible. The verdict looks at how the value was read: as octal it would be 128, and that fails.
 
-**Pass:** Server rejects with `400` (strict, safe).
-**Warn:** Server accepts and responds `2xx` (RFC-valid but dangerous in proxy chains).
+**Pass:** Server accepts with `2xx` and reads the value as decimal.
+
+**Warn:** Server rejects with `400` or closes the connection. That is stricter than the RFC asks, and safe.
 
 ## Why it matters
 

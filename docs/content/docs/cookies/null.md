@@ -10,7 +10,7 @@ weight: 4
 | **Category** | Cookies |
 | **Scored** | No |
 | **RFC Level** | N/A |
-| **Expected** | `400 (rejected) or 2xx without NUL` |
+| **Expected** | `400`, or `2xx` with the cookie but without NUL; `2xx` that does not show the cookie = Warn |
 
 ## What it sends
 
@@ -32,6 +32,7 @@ NUL bytes in cookie values can truncate strings in C-based parsers, cause log in
 ## Verdicts
 
 - **Pass** — 400 rejected, or 2xx with NUL stripped
+- **Warn** — 2xx, but the echo does not show the cookie. Some frameworks keep cookies apart from the other fields, so the answer does not tell what happened to the NUL byte
 - **Fail** — 2xx with NUL byte preserved in output (dangerous), or 500
 
 ## Sources

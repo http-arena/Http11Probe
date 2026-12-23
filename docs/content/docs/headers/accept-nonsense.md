@@ -10,8 +10,8 @@ weight: 21
 | **Category** | Compliance |
 | **Scored** | No |
 | **RFC** | [RFC 9110 §12.5.1](https://www.rfc-editor.org/rfc/rfc9110#section-12.5.1) |
-| **RFC Level** | SHOULD |
-| **Expected** | `406` preferred, `2xx` acceptable |
+| **RFC Level** | MAY |
+| **Expected** | `406` or `2xx` |
 
 ## What it sends
 
@@ -36,8 +36,7 @@ Content negotiation allows servers to serve different representations of a resou
 
 ## Verdicts
 
-- **Pass** — Server returns `406 Not Acceptable` (enforces content negotiation)
-- **Warn** — Server returns `2xx` (ignores Accept, serves default representation)
+- **Pass** — Server returns `406 Not Acceptable` (honors the field) or `2xx` (disregards it, serves the default representation). The RFC allows both and prefers neither.
 - **Fail** — Server returns an unexpected error status
 
 ## Sources

@@ -10,7 +10,7 @@ weight: 11
 | **Category** | Smuggling |
 | **RFC** | [RFC 9112 §5](https://www.rfc-editor.org/rfc/rfc9112#section-5) |
 | **Requirement** | MUST parse the value (it is valid) |
-| **Expected** | `2xx` = Pass, `400` or close = Warn |
+| **Expected** | `2xx` that echoes `hello` |
 
 ## What it sends
 
@@ -38,12 +38,12 @@ The specification explicitly permits optional whitespace before the field value:
 
 The double space after the colon is valid OWS. The field value after OWS stripping is `5`, which is a valid `1*DIGIT` Content-Length.
 
-## Pass / Warn
+## Pass / Fail
 
-Leading OWS before the field value is explicitly permitted by RFC 9112 §5. Whether one or two spaces appear, the parser must strip them. Both `400` (strict) and `2xx` (standard OWS trimming) are acceptable behaviors, but rejection is preferred.
+Leading OWS before the field value is explicitly permitted by RFC 9112 §5. Whether one or two spaces appear, the parser must strip them.
 
-**Pass:** Server rejects with `400` (strict, safe).
-**Warn:** Server accepts and responds `2xx` (RFC-valid OWS trimming).
+**Pass:** Server accepts and responds `2xx`.
+**Fail:** Server refuses the request. It is valid, and a client that sends it gets an error it did nothing to deserve.
 
 ## Why it matters
 
@@ -81,17 +81,16 @@ After OWS stripping, `5` matches `1*DIGIT`. No invalid Content-Length rule is tr
 
 Since the extracted value `5` is valid, no MUST-reject obligation arises.
 
-**Step 3 -- Both responses are acceptable.**
+**Step 3 -- Only one response is right.**
 
-A server that correctly strips OWS and processes the request normally (2xx) is following RFC 9112 §5 precisely. A server that rejects with 400 is being stricter than required but not violating any RFC rule.
+A server that strips the OWS and processes the request normally (2xx) is following RFC 9112 §5 precisely. A server that rejects with 400 did not exclude the whitespace before evaluating the value, which RFC 9110 §5.5 requires.
 
 ### Scoring
 
 The value is valid. `field-line = field-name ":" OWS field-value OWS`, and RFC 9110 §5.5 is explicit: "A field value does not include leading or trailing whitespace. When a specific version of HTTP allows such whitespace to appear in a message, a field parsing implementation MUST exclude such whitespace prior to evaluating the field value."
 
-- **Pass:** `2xx`. The server excluded the whitespace and read `Content-Length: 5`.
-- **Warn:** `400` or connection close. Rejecting a valid value is stricter than the RFC asks, but it cannot cause a framing disagreement.
-- **Fail:** any other status, or a timeout.
+- **Pass:** `2xx` with the body `hello` echoed. The server excluded the whitespace and read `Content-Length: 5`.
+- **Fail:** everything else, including `400` and a close. The request is valid, so there is nothing to refuse, and a `2xx` that does not echo `hello` read another length out of the field.
 
 ## Sources
 

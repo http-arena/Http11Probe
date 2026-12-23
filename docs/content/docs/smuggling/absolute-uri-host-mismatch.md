@@ -10,7 +10,7 @@ weight: 57
 | **Category** | Smuggling |
 | **RFC** | [RFC 9112 §3.2.2](https://www.rfc-editor.org/rfc/rfc9112#section-3.2.2) |
 | **Requirement** | Unscored |
-| **Expected** | `400` or `2xx` |
+| **Expected** | `2xx`; `400` or close = Warn |
 
 ## What it sends
 
@@ -35,10 +35,10 @@ When a server receives absolute-form, the URI host takes priority over the Host 
 
 ## Why this test is unscored
 
-The RFC requires the origin server to use the URI host from the absolute-form request-target, but not all servers support absolute-form requests. A server that rejects the request with `400` is being strict but safe, while a server that accepts and processes the request is handling the absolute-form correctly per the RFC. Both are defensible behaviors.
+The RFC requires the origin server to use the URI host from the absolute-form request-target and to ignore `Host`. A `2xx` is consistent with that, but it does not show which of the two hosts the server used, so the test cannot prove the server right.
 
-**Pass:** Server rejects with `400` (strict, safe).
-**Warn:** Server accepts and responds `2xx` (handles the mismatch in some way).
+**Pass:** Server accepts and responds `2xx`.
+**Warn:** Server rejects with `400` or closes the connection. It compared the target with a field it has to ignore, or it does not support absolute-form at all, which `COMP-ABSOLUTE-FORM` tests.
 
 ## Why it matters
 
@@ -60,7 +60,7 @@ The request-target in absolute-form contains the full URI including scheme and a
 
 > "When an origin server receives a request with an absolute-form of request-target, the origin server MUST ignore the received Host header field (if any) and instead use the host information of the request-target." -- RFC 9112 Section 3.2.2
 
-> "A client MUST send a Host header field in an HTTP/1.1 request even if the request-target is in absolute-form." -- RFC 9112 Section 3.2.2
+> "A client MUST send a Host header field in an HTTP/1.1 request even if the request-target is in the absolute-form" -- RFC 9112 Section 3.2.2
 
 > "When a proxy receives a request with an absolute-form of request-target, the proxy MUST ignore the received Host header field (if any) and instead replace it with the host information of the request-target." -- RFC 9112 Section 3.2.2
 
@@ -78,7 +78,7 @@ The request-target in absolute-form contains the full URI including scheme and a
 
 ### Scored / Unscored Justification
 
-This test is **unscored** (`Scored = false`). The RFC says the server MUST ignore the Host header and use the URI authority -- but it does not say the server MUST reject mismatches. A server that correctly prioritizes the URI authority over the Host header and responds `2xx` is technically compliant. A server that rejects the mismatch with `400` is being defensively strict. Since both behaviors are defensible under the RFC, neither can be penalized. The test flags `2xx` as a warning to surface the behavior for human review, since the routing confusion risk depends on the deployment topology, not on the server alone.
+This test is **unscored** (`Scored = false`). The RFC says the server MUST ignore the Host header and use the URI authority -- but it does not say the server MUST reject mismatches. A server that prioritizes the URI authority over the Host header and responds `2xx` does what the RFC asks: **Pass**. A server that rejects the mismatch with `400` is being defensively strict about a request whose sender broke a rule, but it did not ignore `Host`: **Warn**. `COMP-HOST-EMPTY-ABSOLUTE-FORM` rests on the same sentence and scores the same way. The test stays unscored because a `2xx` does not show which host the server used.
 
 ## Sources
 

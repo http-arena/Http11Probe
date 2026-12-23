@@ -1556,16 +1556,17 @@ public static class SmugglingSuite
                 $"GET http://other.example.com/ HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                Description = "400 or 2xx",
+                Description = "2xx; 400 or close = warn",
                 CustomValidator = (response, state) =>
                 {
+                    // RFC 9112 §3.2.2: the server "MUST ignore the received Host header field", so refusing the
+                    // request because the two differ is not what the RFC asks for. COMP-HOST-EMPTY-ABSOLUTE-FORM
+                    // rests on the same sentence and scores the same way.
                     if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
                     if (response.StatusCode == 400)
-                        return TestVerdict.Pass;
-                    if (response.StatusCode is >= 200 and < 300)
                         return TestVerdict.Warn;
-                    return TestVerdict.Fail;
+                    return response.StatusCode is >= 200 and < 300 ? TestVerdict.Pass : TestVerdict.Fail;
                 }
             }
         };

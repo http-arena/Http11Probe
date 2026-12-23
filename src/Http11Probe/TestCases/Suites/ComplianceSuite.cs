@@ -118,12 +118,11 @@ public static class ComplianceSuite
             PayloadFactory = ctx => MakeRequest($"GET  / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                Description = "400 or 2xx; close/timeout = warn",
+                Description = "400 (pass); 2xx, 505 or close (warn)",
                 CustomValidator = (response, state) =>
                 {
                     if (response is null)
-                        return state is ConnectionState.ClosedByServer or ConnectionState.TimedOut
-                            ? TestVerdict.Warn : TestVerdict.Fail;
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
                     if (response.StatusCode == 400)
                         return TestVerdict.Pass;
                     // 505 also rejects the request; RFC 9112 §3.2 asks for 400 for an invalid request-line.
@@ -202,12 +201,11 @@ public static class ComplianceSuite
             PayloadFactory = ctx => MakeRequest($"GET / HTTP/1.1\rHost: {ctx.HostHeader}\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                Description = "400, close, or timeout = warn",
+                Description = "400 (pass); 505 or close (warn)",
                 CustomValidator = (response, state) =>
                 {
                     if (response is null)
-                        return state is ConnectionState.ClosedByServer or ConnectionState.TimedOut
-                            ? TestVerdict.Warn : TestVerdict.Fail;
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
                     if (response.StatusCode == 400)
                         return TestVerdict.Pass;
                     // 505 also rejects the request; RFC 9112 §3.2 asks for 400 for an invalid request-line.
@@ -229,12 +227,11 @@ public static class ComplianceSuite
             Expected = new ExpectedBehavior
             {
                 InvalidRequestLine = true,
-                Description = "400, close, or timeout = warn",
+                Description = "400 or 301 (pass); 2xx, 505 or close (warn)",
                 CustomValidator = (response, state) =>
                 {
                     if (response is null)
-                        return state is ConnectionState.ClosedByServer or ConnectionState.TimedOut
-                            ? TestVerdict.Warn : TestVerdict.Fail;
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
                     if (response.StatusCode == 400)
                         return TestVerdict.Pass;
                     // 505 also rejects the request; RFC 9112 §3.2 asks for 400 for an invalid request-line.
@@ -455,12 +452,11 @@ public static class ComplianceSuite
             PayloadFactory = ctx => MakeRequest($"GET * HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                Description = "400/404/405/501 (pass); close or timeout (warn); 2xx (fail)",
+                Description = "400/404/405/501 (pass); close (warn); 2xx (fail)",
                 CustomValidator = (response, state) =>
                 {
                     if (response is null)
-                        return state is ConnectionState.ClosedByServer or ConnectionState.TimedOut
-                            ? TestVerdict.Warn : TestVerdict.Fail;
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
                     // No RFC rule names a status code for GET *; any refusal is fine. Serving it as a
                     // resource (2xx) is what the test guards against.
                     if (response.StatusCode is 400 or 404 or 405 or 501)
@@ -480,12 +476,11 @@ public static class ComplianceSuite
             PayloadFactory = ctx => MakeRequest($"OPTIONS * HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                Description = "2xx, 405 or 501 (pass); 400/404, close or timeout (warn)",
+                Description = "2xx, 405 or 501 (pass); 400/404 or close (warn)",
                 CustomValidator = (response, state) =>
                 {
                     if (response is null)
-                        return state is ConnectionState.ClosedByServer or ConnectionState.TimedOut
-                            ? TestVerdict.Warn : TestVerdict.Fail;
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
                     if (response.StatusCode is >= 200 and < 300) return TestVerdict.Pass;
                     // RFC 9110 §9.1: methods other than GET and HEAD are OPTIONAL. Not supporting OPTIONS
                     // is answered with 405 or 501; refusing the asterisk-form with 400 or 404 is a refusal
@@ -591,12 +586,11 @@ public static class ComplianceSuite
             PayloadFactory = ctx => MakeRequest($"get / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                Description = "400/405/501 or 2xx; close/timeout = warn",
+                Description = "400/405/501 (pass); 2xx or close (warn)",
                 CustomValidator = (response, state) =>
                 {
                     if (response is null)
-                        return state is ConnectionState.ClosedByServer or ConnectionState.TimedOut
-                            ? TestVerdict.Warn : TestVerdict.Fail;
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
                     if (response.StatusCode is 400 or 405 or 501)
                         return TestVerdict.Pass;
                     if (response.StatusCode is >= 200 and < 300)
@@ -1052,12 +1046,11 @@ public static class ComplianceSuite
             Expected = new ExpectedBehavior
             {
                 InvalidRequestLine = true,
-                Description = "400, close, or timeout = warn",
+                Description = "400 or 301 (pass); 2xx, 505 or close (warn)",
                 CustomValidator = (response, state) =>
                 {
                     if (response is null)
-                        return state is ConnectionState.ClosedByServer or ConnectionState.TimedOut
-                            ? TestVerdict.Warn : TestVerdict.Fail;
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
                     if (response.StatusCode == 400)
                         return TestVerdict.Pass;
                     // 505 also rejects the request; RFC 9112 §3.2 asks for 400 for an invalid request-line.
@@ -1079,12 +1072,11 @@ public static class ComplianceSuite
             Expected = new ExpectedBehavior
             {
                 InvalidRequestLine = true,
-                Description = "400, close, or timeout = warn",
+                Description = "400 or 301 (pass); 2xx, 505 or close (warn)",
                 CustomValidator = (response, state) =>
                 {
                     if (response is null)
-                        return state is ConnectionState.ClosedByServer or ConnectionState.TimedOut
-                            ? TestVerdict.Warn : TestVerdict.Fail;
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
                     if (response.StatusCode == 400)
                         return TestVerdict.Pass;
                     // 505 also rejects the request; RFC 9112 §3.2 asks for 400 for an invalid request-line.
@@ -1106,12 +1098,11 @@ public static class ComplianceSuite
             Expected = new ExpectedBehavior
             {
                 InvalidRequestLine = true,
-                Description = "400, close, or timeout = warn",
+                Description = "400 or 301 (pass); 2xx, 505 or close (warn)",
                 CustomValidator = (response, state) =>
                 {
                     if (response is null)
-                        return state is ConnectionState.ClosedByServer or ConnectionState.TimedOut
-                            ? TestVerdict.Warn : TestVerdict.Fail;
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
                     if (response.StatusCode == 400)
                         return TestVerdict.Pass;
                     // 505 also rejects the request; RFC 9112 §3.2 asks for 400 for an invalid request-line.
@@ -1527,12 +1518,11 @@ public static class ComplianceSuite
             Expected = new ExpectedBehavior
             {
                 InvalidRequestLine = true,
-                Description = "400, close, or timeout = warn",
+                Description = "400 or 301 (pass); 2xx, 505 or close (warn)",
                 CustomValidator = (response, state) =>
                 {
                     if (response is null)
-                        return state is ConnectionState.ClosedByServer or ConnectionState.TimedOut
-                            ? TestVerdict.Warn : TestVerdict.Fail;
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
                     if (response.StatusCode == 400)
                         return TestVerdict.Pass;
                     // 505 also rejects the request; RFC 9112 §3.2 asks for 400 for an invalid request-line.
@@ -1582,12 +1572,11 @@ public static class ComplianceSuite
             Expected = new ExpectedBehavior
             {
                 InvalidRequestLine = true,
-                Description = "400, close, or timeout = warn",
+                Description = "400 or 301 (pass); 2xx, 505 or close (warn)",
                 CustomValidator = (response, state) =>
                 {
                     if (response is null)
-                        return state is ConnectionState.ClosedByServer or ConnectionState.TimedOut
-                            ? TestVerdict.Warn : TestVerdict.Fail;
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
                     if (response.StatusCode == 400)
                         return TestVerdict.Pass;
                     // 505 also rejects the request; RFC 9112 §3.2 asks for 400 for an invalid request-line.

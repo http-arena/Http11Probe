@@ -161,8 +161,8 @@ public static class MalformedInputSuite
             RfcReference = "RFC 9110 §5.5",
             PayloadFactory = ctx =>
             {
-                // Inject BEL (0x07), BS (0x08), VT (0x0B) into header value
-                var request = $"GET / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nX-Test: abc\x07\x08\x0Bdef\r\n\r\n";
+                // Inject BEL (0x07), BS (0x08), VT (0x0B) into header value. \u, because \x takes up to four digits: \x0Bde is U+0BDE, sent as '?'.
+                var request = $"GET / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nX-Test: abc\u0007\u0008\u000Bdef\r\n\r\n";
                 return Encoding.ASCII.GetBytes(request);
             },
             Expected = new ExpectedBehavior

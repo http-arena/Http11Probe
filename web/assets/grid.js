@@ -342,6 +342,7 @@
       return (pin?`<button class="tip-close" id="tip-close" aria-label="Close">✕</button>`:"")+
         `<div class="tip-h"><b>${esc(c.dataset.s)}</b> · <span class="v-${c.dataset.v}">${(c.dataset.v||"n/a").toUpperCase()}</span> → ${esc(statusText(r))}</div>`+
         `<div class="tip-sub">${esc(t.id)} · ${esc(t.cat)} · ${esc(t.lvl)} · expected ${esc(t.exp||"")}</div>`+
+        (r&&r.behavioralNote?`<div class="tip-note">${esc(r.behavioralNote)}</div>`:"")+
         `<span class="lbl">request sent</span><pre>${esc(req)}</pre>`+
         `<span class="lbl">response</span><pre>${esc(res)}</pre>`;
     }

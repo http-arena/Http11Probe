@@ -11,7 +11,7 @@ weight: 8
 | **Scored** | Yes |
 | **RFC** | [RFC 9112 §6.1](https://www.rfc-editor.org/rfc/rfc9112#section-6.1) |
 | **RFC Level** | MAY |
-| **Expected** | `400` or close preferred; `2xx` acceptable |
+| **Expected** | `400` or close = Pass; `2xx`, then close = Warn; `2xx` on a connection that stays open = Fail |
 
 ## What it sends
 
@@ -41,9 +41,9 @@ When both framing headers are present, different parsers in a proxy chain may di
 
 ## Verdicts
 
-- **Pass** — Server rejects with `400` or closes the connection (safest behavior)
-- **Warn** — Server responds with `2xx` (RFC-compliant if it processes via TE and closes the connection, but the lenient path)
-- **Fail** — Any other response
+- **Pass** — Server rejects with `400`, or closes the connection without an answer (safest behavior)
+- **Warn** — Server responds with `2xx` and closes the connection (RFC-compliant if it processes via TE, but the lenient path)
+- **Fail** — Server responds with `2xx` and keeps the connection open, which breaks the MUST above, or gives any other response
 
 ## Scored / Unscored Justification
 

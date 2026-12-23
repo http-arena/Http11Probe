@@ -10,7 +10,7 @@ weight: 6
 | **Category** | Compliance |
 | **RFC** | [RFC 9112 §9.6](https://www.rfc-editor.org/rfc/rfc9112#section-9.6) |
 | **Requirement** | MUST |
-| **Expected** | `2xx` + connection closed |
+| **Expected** | `2xx` that says `Connection: close`, then closed = Pass; closed without saying so = Warn |
 
 ## What it sends
 
@@ -69,6 +69,8 @@ The `close` token is a connection option sent within the `Connection` header fie
 ### Scoring Justification
 
 **Scored (MUST).** The RFC uses MUST for connection closure after receiving the `close` option. The expected behavior is a 2xx response followed by TCP connection close. The test validates both the response status and the connection state. A server that responds successfully but does not close the connection fails this test.
+
+Announcing the close is a SHOULD, so a server that closes without a `close` option in its response gets a **Warn**. A client that reuses connections relies on that option: without it, it may send its next request on a connection that is already gone.
 
 ## Sources
 

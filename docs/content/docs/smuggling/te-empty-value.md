@@ -1,6 +1,6 @@
 ---
 title: "TE Empty Value — Request Smuggling"
-description: "Transfer-Encoding:  (empty value) with Content-Length: 5. Tested against RFC 9112 Section 6.1."
+description: "Transfer-Encoding:  (empty value) with Content-Length: 23. Tested against RFC 9112 Section 6.1."
 weight: 22
 ---
 
@@ -14,16 +14,21 @@ weight: 22
 
 ## What it sends
 
-`Transfer-Encoding: ` (empty value) with `Content-Length: 5`.
+`Transfer-Encoding: ` (empty value) with `Content-Length: 23`.
 
 ```http
 POST / HTTP/1.1\r\n
 Host: localhost:8080\r\n
 Transfer-Encoding: \r\n
-Content-Length: 5\r\n
+Content-Length: 23\r\n
 \r\n
-hello
+D\r\n
+hello-bananas\r\n
+0\r\n
+\r\n
 ```
+
+The body is a complete message under both framings: `hello-bananas` when the chunks are decoded, or 23 raw octets by Content-Length. The echo shows which framing the server used. With a body that only fits Content-Length, a server that wrongly accepted the coding would fail to read it and answer `400`, exactly like a server that rejected it.
 
 The `Transfer-Encoding` header has an empty value.
 
@@ -63,7 +68,7 @@ The `token` rule requires **at least one** `tchar` character (`1*tchar`). An emp
 
 ### Chain of Reasoning
 
-1. The test sends `Transfer-Encoding: ` (empty value) alongside `Content-Length: 5`.
+1. The test sends `Transfer-Encoding: ` (empty value) alongside `Content-Length: 23`.
 2. An empty Transfer-Encoding value contains no valid `token` per the ABNF. The header is syntactically present but semantically void -- it declares a transfer coding without naming one.
 3. The critical ambiguity: is Transfer-Encoding "present" or "absent"? If present, RFC 9112 section 6.3 says it overrides Content-Length. If absent (because the value is empty), Content-Length governs framing.
 4. RFC 9112 section 6.3 states that receiving both Transfer-Encoding and Content-Length "ought to be handled as an error." The Transfer-Encoding header is syntactically present regardless of whether its value is empty.
@@ -80,7 +85,7 @@ This test is **scored** (MUST reject). The Transfer-Encoding header is syntactic
 ### Smuggling Attack Scenarios
 
 - **Presence vs. Value Disagreement:** A front-end proxy checks for the Transfer-Encoding header's **presence** and, finding it, ignores Content-Length per RFC 9112 section 6.3. But with an empty value, it cannot apply any transfer decoding and may stall or error. A back-end that evaluates the **value** finds it empty, treats Transfer-Encoding as absent, and uses Content-Length framing. The desync between presence-based and value-based logic allows body boundary manipulation.
-- **Header Stripping Bypass:** Some proxies strip empty-valued headers during normalization. If the front-end strips `Transfer-Encoding: ` and forwards only `Content-Length: 5`, but the back-end receives the original request (e.g., via connection reuse), the back-end sees Transfer-Encoding as present and ignores Content-Length. The attacker can embed a smuggled request in the body that only the back-end parses.
+- **Header Stripping Bypass:** Some proxies strip empty-valued headers during normalization. If the front-end strips `Transfer-Encoding: ` and forwards only `Content-Length: 23`, but the back-end receives the original request (e.g., via connection reuse), the back-end sees Transfer-Encoding as present and ignores Content-Length. The attacker can embed a smuggled request in the body that only the back-end parses.
 - **Fallback Framing Exploit:** A parser that sees an empty Transfer-Encoding may fall through to Content-Length framing. Another parser that treats the header as present but unrecognizable may respond with an error or close the connection. This inconsistency in fallback behavior can be exploited to desynchronize request boundaries across a proxy chain.
 
 ### 501 Not Implemented

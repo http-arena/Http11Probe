@@ -55,6 +55,7 @@ Each test sends a request that violates a specific **MUST** or **MUST NOT** requ
     ]},
     { key: 'body', label: 'Body Handling', testIds: [
       'COMP-POST-CL-BODY','COMP-POST-CL-ZERO','COMP-POST-NO-CL-NO-TE',
+      'COMP-GET-CL-ZERO','COMP-HEAD-CL-ZERO',
       'COMP-POST-CL-UNDERSEND','COMP-CHUNKED-BODY','COMP-CHUNKED-MULTI',
       'COMP-CHUNKED-EMPTY','COMP-CHUNKED-NO-FINAL',
       'COMP-GET-WITH-CL-BODY','COMP-CHUNKED-EXTENSION',

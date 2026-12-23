@@ -1,6 +1,6 @@
 ---
 title: "RFC Requirement Dashboard"
-description: "Complete RFC 2119 requirement-level analysis for all 222 Http11Probe tests"
+description: "Complete RFC 2119 requirement-level analysis for all 224 Http11Probe tests"
 weight: 2
 breadcrumbs: false
 ---
@@ -11,18 +11,18 @@ This dashboard classifies every Http11Probe test by its [RFC 2119](https://www.r
 
 | Requirement Level | Count | Meaning (RFC 2119) |
 |---|---|---|
-| **MUST** | 94 | Absolute requirement — no compliant implementation may deviate |
+| **MUST** | 96 | Absolute requirement — no compliant implementation may deviate |
 | **SHOULD** | 43 | Recommended — valid exceptions exist but must be understood |
 | **MAY** | 9 | Truly optional — either behavior is fully compliant |
 | **"ought to"** | 1 | Weaker than SHOULD — recommended but not normative |
 | **Unscored** | 52 | Informational — no pass/fail judgement |
 | **N/A** | 23 | Best-practice / no single RFC verb applies |
 
-**Total: 222 tests**
+**Total: 224 tests**
 
 ---
 
-## MUST-Level Requirements (94 tests)
+## MUST-Level Requirements (96 tests)
 
 These tests enforce absolute RFC requirements. A compliant server has no discretion — it **MUST** behave as specified.
 
@@ -130,9 +130,11 @@ The RFC requires rejection, but the mechanism (400 status or connection close) h
 | 89 | `COMP-EXPECT-100-NO-WAIT` | Compliance | [RFC 9110 §10.1.1](https://www.rfc-editor.org/rfc/rfc9110#section-10.1.1) | "The origin server **MUST NOT** wait for the content before sending the 100 (Continue) response." The body is withheld; a 100 or a final status must arrive anyway. |
 | 90 | `COMP-HEAD-CL-MATCHES-GET` | Compliance | [RFC 9110 §8.6](https://www.rfc-editor.org/rfc/rfc9110#section-8.6) | "A server **MUST NOT** send Content-Length in such a response [to HEAD] unless its field value equals the decimal number of octets that would have been sent in the content of a response if the same request had used the GET method." Sequence test. |
 | 91 | `COMP-ABSOLUTE-FORM` | Compliance | [RFC 9112 §3.2.2](https://www.rfc-editor.org/rfc/rfc9112#section-3.2.2) | "A server **MUST** accept the absolute-form in requests even though most HTTP/1.1 clients will only send the absolute-form to a proxy." Aimed at `/echo`: a `2xx` from the echo passes, a static `2xx` warns, a `404` or refusal fails. |
-| 92 | `MAL-CL-TAB-BEFORE-VALUE` | Malformed | [RFC 9110 §5.5](https://www.rfc-editor.org/rfc/rfc9110#section-5.5) | A tab before the value is optional whitespace, and "a field parsing implementation **MUST** exclude such whitespace prior to evaluating the field value." Refusing the request = fail. |
-| 93 | `SMUG-CL-EXTRA-LEADING-SP` | Smuggling | [RFC 9110 §5.5](https://www.rfc-editor.org/rfc/rfc9110#section-5.5) | Same rule, with two spaces before the value. |
-| 94 | `SMUG-CL-TRAILING-SPACE` | Smuggling | [RFC 9110 §5.5](https://www.rfc-editor.org/rfc/rfc9110#section-5.5) | Same rule, with a space behind the value. |
+| 92 | `COMP-GET-CL-ZERO` | Compliance | [RFC 9110 §8.6](https://www.rfc-editor.org/rfc/rfc9110#section-8.6) | "Any Content-Length field value greater than or equal to zero is valid." Zero declares that the GET has no content, and "A recipient **MUST** interpret a received protocol element according to the semantics defined for it" (RFC 9110 §2.4). |
+| 93 | `COMP-HEAD-CL-ZERO` | Compliance | [RFC 9110 §8.6](https://www.rfc-editor.org/rfc/rfc9110#section-8.6) | Same rule for HEAD. A `405` or `501` warns: the server does not support HEAD at all, which `COMP-HEAD-NO-BODY` scores. |
+| 94 | `MAL-CL-TAB-BEFORE-VALUE` | Malformed | [RFC 9110 §5.5](https://www.rfc-editor.org/rfc/rfc9110#section-5.5) | A tab before the value is optional whitespace, and "a field parsing implementation **MUST** exclude such whitespace prior to evaluating the field value." Refusing the request = fail. |
+| 95 | `SMUG-CL-EXTRA-LEADING-SP` | Smuggling | [RFC 9110 §5.5](https://www.rfc-editor.org/rfc/rfc9110#section-5.5) | Same rule, with two spaces before the value. |
+| 96 | `SMUG-CL-TRAILING-SPACE` | Smuggling | [RFC 9110 §5.5](https://www.rfc-editor.org/rfc/rfc9110#section-5.5) | Same rule, with a space behind the value. |
 
 ---
 
@@ -237,7 +239,7 @@ These tests are informational — they produce warnings but never fail.
 | 13 | `SMUG-TE-TAB-BEFORE-VALUE` | Smuggling | [RFC 9110 §5.5](https://www.rfc-editor.org/rfc/rfc9110#section-5.5) | Tab as OWS before TE value — valid per `OWS = *( SP / HTAB )`. |
 | 14 | `SMUG-ABSOLUTE-URI-HOST-MISMATCH` | Smuggling | [RFC 9112 §3.2.2](https://www.rfc-editor.org/rfc/rfc9112#section-3.2.2) | Absolute-form URI host differs from Host header — routing confusion vector. |
 | 15 | `MAL-RANGE-OVERLAPPING` | Malformed | [RFC 9110 §14.2](https://www.rfc-editor.org/rfc/rfc9110#section-14.2) | "A server that supports range requests **MAY** ignore or reject a Range header field that contains... a ranges-specifier with more than two overlapping ranges." |
-| 16 | `NORM-CASE-TE` | Normalization | N/A | All-uppercase TRANSFER-ENCODING — tests header name case normalization. |
+| 16 | `NORM-CASE-TE` | Normalization | [RFC 9110 §5.1](https://www.rfc-editor.org/rfc/rfc9110#section-5.1) | "Field names are case-insensitive": TRANSFER-ENCODING in capitals must frame the body like `Transfer-Encoding`. |
 | 17 | `COMP-TRACE-SENSITIVE` | Compliance | [RFC 9110 §9.3.8](https://www.rfc-editor.org/rfc/rfc9110#section-9.3.8) | "A server **SHOULD** exclude any request header fields that are likely to contain sensitive data." TRACE with Authorization header — checks if secret is echoed. |
 | 18 | `COMP-ACCEPT-NONSENSE` | Compliance | [RFC 9110 §12.5.1](https://www.rfc-editor.org/rfc/rfc9110#section-12.5.1) | Unrecognized Accept value — server may return 406 or serve default representation. Both behaviors valid. |
 | 19 | `COMP-DATE-FORMAT` | Compliance | [RFC 9110 §5.6.7](https://www.rfc-editor.org/rfc/rfc9110#section-5.6.7) | "A sender **MUST** generate timestamps in the IMF-fixdate format." Checks Date header format. |
@@ -292,8 +294,8 @@ These tests don't map to a single RFC 2119 keyword but enforce defensive best pr
 | 7 | `MAL-URL-PERCENT-NULL` | Malformed | [RFC 9110 §5.5](https://www.rfc-editor.org/rfc/rfc9110#section-5.5) | Percent-encoded NUL (%00) — null byte injection risk. 400 = pass, 2xx/404 = warn. |
 | 8 | `MAL-URL-PERCENT-CRLF` | Malformed | [RFC 9110 §5.5](https://www.rfc-editor.org/rfc/rfc9110#section-5.5) | Percent-encoded CRLF (%0d%0a) — header injection if decoded during parsing. 400 = pass, 2xx/404 = warn. |
 | 9 | `MAL-CHUNK-EXT-64K` | Malformed | [RFC 9112 §7.1.1](https://www.rfc-editor.org/rfc/rfc9112#section-7.1.1) | "A server **ought to** limit the total length of chunk extensions." (CVE-2023-39326 class.) |
-| 10 | `NORM-UNDERSCORE-CL` | Normalization | N/A | `Content_Length` — valid token but dangerous if normalized to `Content-Length`. Drop or reject = pass. |
-| 11 | `NORM-UNDERSCORE-TE` | Normalization | N/A | `Transfer_Encoding` — same class of normalization attack. Drop or reject = pass. |
+| 10 | `NORM-UNDERSCORE-CL` | Normalization | N/A | `Content_Length` — valid token but dangerous if normalized to `Content-Length`. Left alone or dropped = pass; `400` = warn. |
+| 11 | `NORM-UNDERSCORE-TE` | Normalization | N/A | `Transfer_Encoding` — same class of normalization attack. Left alone or dropped = pass; `400` = warn. |
 | 12 | `SMUG-CHUNK-BARE-SEMICOLON` | Smuggling | [RFC 9112 §7.1.1](https://www.rfc-editor.org/rfc/rfc9112#section-7.1.1) | Chunked grammar violation with no RFC keyword for the recipient. Rejecting is defensive: recovering can shift the chunk boundary relative to another parser. |
 | 13 | `SMUG-CHUNK-EXT-INVALID-TOKEN` | Smuggling | [RFC 9112 §7.1.1](https://www.rfc-editor.org/rfc/rfc9112#section-7.1.1) | Chunked grammar violation with no RFC keyword for the recipient. Rejecting is defensive: recovering can shift the chunk boundary relative to another parser. |
 | 14 | `SMUG-CHUNK-EXT-CTRL` | Smuggling | [RFC 9112 §7.1.1](https://www.rfc-editor.org/rfc/rfc9112#section-7.1.1) | Chunked grammar violation with no RFC keyword for the recipient. Rejecting is defensive: recovering can shift the chunk boundary relative to another parser. |
@@ -311,11 +313,11 @@ These tests don't map to a single RFC 2119 keyword but enforce defensive best pr
 
 ## Requirement Level by Suite
 
-### Compliance Suite (78 tests)
+### Compliance Suite (80 tests)
 
 | Level | Tests |
 |-------|-------|
-| MUST | 38 |
+| MUST | 40 |
 | SHOULD | 25 |
 | MAY | 4 |
 | Unscored | 9 |
@@ -395,7 +397,7 @@ These tests don't map to a single RFC 2119 keyword but enforce defensive best pr
 | RFC 9110 §7.2 | 1 | Host header semantics |
 | RFC 9110 §7.8 | 5 | Upgrade |
 | RFC 9110 §8.3 | 1 | Content-Type |
-| RFC 9110 §8.6 | 15 | Content-Length semantics |
+| RFC 9110 §8.6 | 17 | Content-Length semantics |
 | RFC 9110 §9.1-9.3 | 13 | Methods (GET, HEAD, CONNECT, OPTIONS, TRACE) |
 | RFC 9110 §10.1.1 | 4 | Expect header |
 | RFC 9110 §6.5 | 5 | Trailer field restrictions |

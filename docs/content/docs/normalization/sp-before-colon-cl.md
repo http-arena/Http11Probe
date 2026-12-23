@@ -8,9 +8,9 @@ weight: 2
 |---|---|
 | **Test ID** | `NORM-SP-BEFORE-COLON-CL` |
 | **Category** | Normalization |
-| **RFC** | [RFC 9112 §5](https://www.rfc-editor.org/rfc/rfc9112#section-5) |
+| **RFC** | [RFC 9112 §5.1](https://www.rfc-editor.org/rfc/rfc9112#section-5.1) |
 | **Requirement** | MUST reject |
-| **Expected** | Reject/drop (pass), normalize (fail), preserve (warn) |
+| **Expected** | `400` |
 
 ## What it sends
 
@@ -27,15 +27,16 @@ hello world
 
 ## What the RFC says
 
-RFC 9112 Section 5 states:
+RFC 9112 Section 5.1 states:
 
 > "No whitespace is allowed between the field name and colon. [...] A server MUST reject, with a response status code of 400 (Bad Request), any received request message that contains whitespace between a header field name and colon."
 
 ## Pass / Fail / Warn
 
-**Pass:** Server rejects the request (`400`) or drops the malformed header.
-**Fail:** Server strips the whitespace and normalizes to `Content-Length: 5` — the echo shows a Content-Length header with value `5`, overriding the valid value of `11`.
-**Warn:** Server preserves the header with the trailing space in the name.
+**Pass:** Server answers `400`.
+**Fail:** Everything else, because the RFC names one answer. The worst case is a server that strips the whitespace and normalizes to `Content-Length: 5`: the echo shows a Content-Length header with value `5`, overriding the valid value of `11`. Dropping the field, passing the name on with its space, and closing without a response fail as well.
+
+`RFC9110-5.6.2-SP-BEFORE-COLON` tests the same sentence without the echo, and scores it the same way.
 
 ## Why it matters
 

@@ -9,7 +9,7 @@ weight: 2
 | **Test ID** | `MAL-LONG-URL` |
 | **Category** | Malformed Input |
 | **RFC** | [RFC 9112 Section 3](https://www.rfc-editor.org/rfc/rfc9112#section-3) |
-| **Expected** | `400`, `414`, `431`, or close; `2xx` = Warn |
+| **Expected** | `414`; `400`, `431` or close = Warn; `2xx` = Warn |
 
 ## What it sends
 
@@ -30,7 +30,7 @@ The URL path is 100,001 bytes long (a `/` followed by 100,000 `A` characters).
 
 > "It is RECOMMENDED that all HTTP senders and recipients support, at a minimum, request-line lengths of 8000 octets." — RFC 9112 Section 3
 
-A 100KB URL far exceeds the recommended minimum. The server may also respond with 400 (general client error) or close the connection.
+A 100KB URL far exceeds the recommended minimum, so a server may refuse it. If it does, RFC 9112 Section 3 names the status code: `414`.
 
 ## Deep Analysis
 
@@ -67,7 +67,7 @@ unreserved     = ALPHA / DIGIT / "-" / "." / "_" / "~"
 
 4. **The 8,000-octet recommendation sets a floor.** The RECOMMENDED minimum of 8,000 octets means a 100,001-byte URL (100,000 `A` + leading `/`) exceeds the recommended minimum by over 12x. Any server implementing the recommended minimum would reject this.
 
-5. **Alternative responses are acceptable.** A server may also respond with 400 (general syntax error), 431 (header fields too large, if the entire request-line is counted toward header limits), or simply close the connection. All indicate the server is protecting itself from oversized input.
+5. **Other refusals miss the MUST.** A `400`, a `431` (the header section of this request is one short `Host` line) or a close protects the server just as well, but does not tell the client that the target was too long. They score Warn rather than Fail: the server refused what it was free to refuse, with the wrong answer.
 
 ## Sources
 

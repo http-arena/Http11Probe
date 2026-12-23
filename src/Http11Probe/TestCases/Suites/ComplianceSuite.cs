@@ -286,6 +286,10 @@ public static class ComplianceSuite
                 Description = "400/close/timeout",
                 CustomValidator = (response, state) =>
                 {
+                    // 426 (Upgrade Required) refuses the version too, but the server "MUST send an Upgrade header field" with it
+                    // (RFC 9110 §15.5.22).
+                    if (response?.StatusCode == 426)
+                        return response.Headers.ContainsKey("Upgrade") ? TestVerdict.Pass : TestVerdict.Warn;
                     // 505 (HTTP Version Not Supported) is the code RFC 9110 §15.6.6 defines for refusing
                     // a major version, here HTTP/0.9; 400 is the invalid-request-line answer.
                     if (response is not null)

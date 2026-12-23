@@ -20,10 +20,15 @@ weight: 7
 POST / HTTP/1.1\r\n
 Host: localhost:8080\r\n
 Transfer-Encoding : chunked\r\n
-Content-Length: 5\r\n
+Content-Length: 23\r\n
 \r\n
-hello
+D\r\n
+hello-bananas\r\n
+0\r\n
+\r\n
 ```
+
+The body is a complete message under both framings: `hello-bananas` when the chunks are decoded, or 23 raw octets by Content-Length. The echo shows which framing the server used. With a body that only fits Content-Length, a server that wrongly accepted the coding would fail to read it and answer `400`, exactly like a server that rejected it.
 
 Note the space between `Transfer-Encoding` and the colon.
 
@@ -62,7 +67,7 @@ The ABNF for `field-line` shows the colon immediately follows `field-name` with 
 
 ### Chain of Reasoning
 
-1. The test sends `Transfer-Encoding : chunked` (space before the colon) alongside `Content-Length: 5`.
+1. The test sends `Transfer-Encoding : chunked` (space before the colon) alongside `Content-Length: 23`.
 2. RFC 9112 section 5.1 uses **MUST-level** language: the server "MUST reject, with a response status code of 400 (Bad Request), any received request message that contains whitespace between a header field name and colon."
 3. The RFC explicitly explains the security rationale: "In the past, differences in the handling of such whitespace have led to security vulnerabilities in request routing and response handling."
 4. A lenient parser that strips the space and processes `Transfer-Encoding: chunked` would use chunked framing. A strict parser that sees `Transfer-Encoding ` (with trailing space) as the field-name would not recognize it as `Transfer-Encoding` and would fall back to Content-Length.
@@ -78,7 +83,7 @@ This test is **scored** (MUST reject with `400`). RFC 9112 section 5.1 contains 
 
 ### Smuggling Attack Scenarios
 
-- **Field-Name Mismatch Desync:** A lenient front-end strips the space before the colon and sees `Transfer-Encoding: chunked`, using chunked framing. A strict back-end treats `Transfer-Encoding ` (with trailing space) as an unknown header name and falls back to `Content-Length: 5`. The front-end consumes the body as chunked data while the back-end consumes only 5 bytes, leaving attacker-controlled data on the socket as the next request.
+- **Field-Name Mismatch Desync:** A lenient front-end strips the space before the colon and sees `Transfer-Encoding: chunked`, using chunked framing. A strict back-end treats `Transfer-Encoding ` (with trailing space) as an unknown header name and falls back to Content-Length. The front-end consumes the body as chunked data while the back-end consumes only as many bytes as Content-Length says. If the attacker sets that shorter than the chunked body, the rest stays on the socket as the next request.
 - **Proxy Normalization Bypass:** Some proxies normalize headers by removing spaces around colons. The front-end normalizes `Transfer-Encoding : chunked` to `Transfer-Encoding: chunked` before forwarding. The back-end processes the normalized header normally. But if the proxy made its own framing decision based on the **original** malformed header (possibly treating it as unrecognized), the proxy and back-end disagree on body boundaries.
 - **WAF Evasion via Space Injection:** Security devices that check for `Transfer-Encoding:` (without a space before the colon) will not match `Transfer-Encoding :` (with the space). The request bypasses the WAF's smuggling detection, but the origin server's lenient parser strips the space and processes chunked encoding, allowing the attacker to smuggle requests past the security layer.
 

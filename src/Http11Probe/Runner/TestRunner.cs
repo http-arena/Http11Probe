@@ -132,6 +132,10 @@ public sealed class TestRunner
             {
                 connectionState = await ResolveCloseAsync(client, response);
             }
+            if (connectionState == ConnectionState.Open)
+            {
+                connectionState = await WaitForLateCloseAsync(client, state => testCase.Expected.Evaluate(response, state));
+            }
 
             var verdict = testCase.Expected.Evaluate(response, connectionState, bytesWithoutStatusLine is not null);
             var behavioralNote = testCase.BehavioralAnalyzer?.Invoke(response);
@@ -359,14 +363,21 @@ public sealed class TestRunner
                     connectionState = await ResolveCloseAsync(client, response);
                 }
 
-                stepResults.Add(new StepResult
+                StepResult Result(ConnectionState state) => new()
                 {
                     Label = label,
                     Executed = true,
                     Response = response,
-                    ConnectionState = connectionState,
+                    ConnectionState = state,
                     RawRequest = rawReq
-                });
+                };
+
+                if (connectionState == ConnectionState.Open && i == seq.Steps.Count - 1)
+                {
+                    connectionState = await WaitForLateCloseAsync(client, state => seq.Validator([.. stepResults, Result(state)]));
+                }
+
+                stepResults.Add(Result(connectionState));
             }
 
             var verdict = seq.Validator(stepResults);
@@ -449,4 +460,11 @@ public sealed class TestRunner
         await Task.Delay(50);
         return client.CheckConnectionState();
     }
+
+    // Not every server announces a close, and a late one can come after the brief check. Where the close would change
+    // the verdict, wait for it as long as for an announced one.
+    private static async Task<ConnectionState> WaitForLateCloseAsync(RawTcpClient client, Func<ConnectionState, TestVerdict> verdict) =>
+        verdict(ConnectionState.Open) == verdict(ConnectionState.ClosedByServer)
+            ? ConnectionState.Open
+            : await client.WaitForCloseAsync(20, 100);
 }

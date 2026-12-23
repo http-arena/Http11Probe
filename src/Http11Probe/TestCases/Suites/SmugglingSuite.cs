@@ -159,6 +159,15 @@ public static class SmugglingSuite
     }
 
     /// <summary>
+    /// For a first request whose body a server may leave unread: true if the server parsed that body as a request of its own.
+    /// The answer to it comes right behind the first one, or in place of the answer to the follow-up, a plain GET.
+    /// RFC 9112 §9.3: "A server MUST read the entire request message body or close the connection after sending its response".
+    /// </summary>
+    private static bool ParsedBodyAsRequest(IReadOnlyList<StepResult> steps) =>
+        System.Text.RegularExpressions.Regex.Count(steps[0].Response?.RawResponse ?? "", @"HTTP/\d\.\d [2-9]\d\d") > 1
+        || steps[1].Response?.StatusCode == 400;
+
+    /// <summary>
     /// For a malformed chunk line whose only valid reading is "5 octets of chunk data": rejecting passes, and accepting
     /// is a recovery the RFCs allow (RFC 9110 §2.4; RFC 9112 §7.1.1 "MUST ignore unrecognized chunk extensions") as
     /// long as the chunk boundary stays where the sender put it, which the echo of "hello" shows. Any other body
@@ -2478,23 +2487,24 @@ public static class SmugglingSuite
         yield return new SequenceTestCase
         {
             Id = "SMUG-GET-CL-PREFIX-DESYNC",
-            Description = "GET with Content-Length body containing an incomplete request prefix — follow-up completes it if body was left unread",
+            Description = "GET with a body that is the start of another request — the follow-up completes it if the body was left unread",
             Category = TestCategory.Smuggling,
             RfcReference = "RFC 9110 §9.3.1",
             RfcLevel = RfcLevel.May,
             Scored = false,
             Expected = new ExpectedBehavior
             {
-                Description = "400/close preferred; extra response on step 2 = warn"
+                Description = "400, close, or a normal follow-up (pass); follow-up refused (warn); body parsed as a request (fail)"
             },
             Steps =
             [
                 new SequenceStep
                 {
-                    Label = "GET with CL body (request prefix, no blank line)",
+                    Label = "GET with CL body (start of a request to /echo)",
                     PayloadFactory = ctx =>
                     {
-                        var prefix = $"GET / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n";
+                        // Left unread, this swallows the request-line of the follow-up: "X-Swallowed: GET / HTTP/1.1".
+                        const string prefix = "GET /echo HTTP/1.1\r\nX-Swallowed: ";
                         var cl = Encoding.ASCII.GetByteCount(prefix);
                         return MakeRequest(
                             $"GET / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: {cl}\r\n\r\n{prefix}");
@@ -2502,9 +2512,9 @@ public static class SmugglingSuite
                 },
                 new SequenceStep
                 {
-                    Label = "Complete prefix then send follow-up GET",
+                    Label = "Follow-up GET",
                     PayloadFactory = ctx => MakeRequest(
-                        $"\r\nGET / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n\r\n")
+                        $"GET / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n\r\n")
                 }
             ],
             Validator = steps =>
@@ -2512,6 +2522,10 @@ public static class SmugglingSuite
                 var step1 = steps[0];
                 var step2 = steps[1];
 
+                // RFC 9112 §9.3: "A server MUST read the entire request message body or close the connection after sending its
+                // response". Checked first: a server that refuses step 1 can leave the body unread as well.
+                if (step2.Response?.RawResponse?.Contains("X-Swallowed", StringComparison.OrdinalIgnoreCase) == true)
+                    return TestVerdict.Fail;
                 if (step1.Response?.StatusCode == 400)
                     return TestVerdict.Pass;
                 if (!step1.Executed || step1.ConnectionState == ConnectionState.ClosedByServer)
@@ -2521,12 +2535,6 @@ public static class SmugglingSuite
                     if (!step2.Executed)
                         return TestVerdict.Pass;
 
-                    var statusLines2 = CountHttpStatusLines(step2.Response?.RawResponse ?? "");
-                    if (statusLines2 >= 2)
-                        return TestVerdict.Warn;
-
-                    if (step2.Response?.StatusCode == 400)
-                        return TestVerdict.Pass;
                     if (step2.Response?.StatusCode is >= 200 and < 300)
                         return TestVerdict.Pass;
 
@@ -2540,6 +2548,8 @@ public static class SmugglingSuite
                 var step1 = steps[0];
                 var step2 = steps[1];
 
+                if (step2.Response?.RawResponse?.Contains("X-Swallowed", StringComparison.OrdinalIgnoreCase) == true)
+                    return "DESYNC: the unread body was parsed as the next request";
                 if (step1.Response?.StatusCode == 400)
                     return "Rejected GET with request-prefix body";
                 if (!step1.Executed || step1.ConnectionState == ConnectionState.ClosedByServer)
@@ -2548,10 +2558,6 @@ public static class SmugglingSuite
                 {
                     if (!step2.Executed)
                         return $"Accepted with {step1.Response.StatusCode}, then closed connection";
-
-                    var statusLines2 = CountHttpStatusLines(step2.Response?.RawResponse ?? "");
-                    if (statusLines2 >= 2)
-                        return $"MULTIPLE RESPONSES: observed {statusLines2} HTTP status lines on step 2 (unread prefix likely executed)";
 
                     return $"Step 1: {step1.Response.StatusCode}, step 2: {step2.Response?.StatusCode.ToString() ?? "no response"}";
                 }
@@ -2706,15 +2712,17 @@ public static class SmugglingSuite
             Scored = false,
             Expected = new ExpectedBehavior
             {
-                Description = "400/close/pass-through; poisoned follow-up = warn"
+                Description = "400/close/pass-through; body parsed as a request = fail"
             },
             Steps =
             [
                 new SequenceStep
                 {
                     Label = "GET with CL body",
+                    // "hello\r\n": left unread, it is an invalid request-line of its own. Without the CRLF it would merge into
+                    // "helloGET / HTTP/1.1", which many servers answer with 200 like any unknown method.
                     PayloadFactory = ctx => MakeRequest(
-                        $"GET / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 5\r\n\r\nhello")
+                        $"GET / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 7\r\n\r\nhello\r\n")
                 },
                 new SequenceStep
                 {
@@ -2728,6 +2736,8 @@ public static class SmugglingSuite
                 var step1 = steps[0];
                 var step2 = steps[1];
 
+                if (ParsedBodyAsRequest(steps))
+                    return TestVerdict.Fail;
                 if (step1.Response?.StatusCode == 400)
                     return TestVerdict.Pass;
                 if (!step1.Executed || step1.ConnectionState == ConnectionState.ClosedByServer)
@@ -2736,8 +2746,6 @@ public static class SmugglingSuite
                 {
                     if (!step2.Executed)
                         return TestVerdict.Pass;
-                    if (step2.Response?.StatusCode == 400)
-                        return TestVerdict.Warn;
                     if (step2.Response?.StatusCode is >= 200 and < 300)
                         return TestVerdict.Pass;
                     return TestVerdict.Warn;
@@ -2749,14 +2757,14 @@ public static class SmugglingSuite
                 var step1 = steps[0];
                 var step2 = steps[1];
 
+                if (ParsedBodyAsRequest(steps))
+                    return "DESYNC: the unread body was parsed as the next request";
                 if (step1.Response?.StatusCode == 400)
                     return "Rejected GET with body";
                 if (!step1.Executed || step1.ConnectionState == ConnectionState.ClosedByServer)
                     return "Connection closed after GET-with-body request";
                 if (!step2.Executed)
                     return $"Step 1 returned {step1.Response?.StatusCode}; connection then closed";
-                if (step2.Response?.StatusCode == 400)
-                    return $"Possible desync: follow-up GET returned 400 after GET-with-body acceptance ({step1.Response?.StatusCode})";
                 return $"Step 1: {step1.Response?.StatusCode}, step 2: {step2.Response?.StatusCode}";
             }
         };
@@ -2771,15 +2779,17 @@ public static class SmugglingSuite
             Scored = false,
             Expected = new ExpectedBehavior
             {
-                Description = "400/close/pass-through; poisoned follow-up = warn"
+                Description = "400/close/pass-through; body parsed as a request = fail"
             },
             Steps =
             [
                 new SequenceStep
                 {
                     Label = "OPTIONS with CL body",
+                    // "hello\r\n": left unread, it is an invalid request-line of its own. Without the CRLF it would merge into
+                    // "helloGET / HTTP/1.1", which many servers answer with 200 like any unknown method.
                     PayloadFactory = ctx => MakeRequest(
-                        $"OPTIONS / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 5\r\n\r\nhello")
+                        $"OPTIONS / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 7\r\n\r\nhello\r\n")
                 },
                 new SequenceStep
                 {
@@ -2793,6 +2803,8 @@ public static class SmugglingSuite
                 var step1 = steps[0];
                 var step2 = steps[1];
 
+                if (ParsedBodyAsRequest(steps))
+                    return TestVerdict.Fail;
                 if (step1.Response?.StatusCode is 400 or 405)
                     return TestVerdict.Pass;
                 if (!step1.Executed || step1.ConnectionState == ConnectionState.ClosedByServer)
@@ -2801,8 +2813,6 @@ public static class SmugglingSuite
                 {
                     if (!step2.Executed)
                         return TestVerdict.Pass;
-                    if (step2.Response?.StatusCode == 400)
-                        return TestVerdict.Warn;
                     if (step2.Response?.StatusCode is >= 200 and < 300)
                         return TestVerdict.Pass;
                     return TestVerdict.Warn;
@@ -2814,6 +2824,8 @@ public static class SmugglingSuite
                 var step1 = steps[0];
                 var step2 = steps[1];
 
+                if (ParsedBodyAsRequest(steps))
+                    return "DESYNC: the unread body was parsed as the next request";
                 if (step1.Response?.StatusCode == 405)
                     return "Server does not support OPTIONS";
                 if (step1.Response?.StatusCode == 400)
@@ -2822,8 +2834,6 @@ public static class SmugglingSuite
                     return "Connection closed after OPTIONS-with-body request";
                 if (!step2.Executed)
                     return $"Step 1 returned {step1.Response?.StatusCode}; connection then closed";
-                if (step2.Response?.StatusCode == 400)
-                    return $"Possible desync: follow-up GET returned 400 after OPTIONS-with-body acceptance ({step1.Response?.StatusCode})";
                 return $"Step 1: {step1.Response?.StatusCode}, step 2: {step2.Response?.StatusCode}";
             }
         };
@@ -2838,15 +2848,17 @@ public static class SmugglingSuite
             Scored = false,
             Expected = new ExpectedBehavior
             {
-                Description = "417/400/close preferred; poisoned follow-up = warn"
+                Description = "417/400/close preferred; body parsed as a request = fail"
             },
             Steps =
             [
                 new SequenceStep
                 {
                     Label = "POST with Expect: 100-continue and body",
+                    // "hello\r\n": left unread, it is an invalid request-line of its own. Without the CRLF it would merge into
+                    // "helloGET / HTTP/1.1", which many servers answer with 200 like any unknown method.
                     PayloadFactory = ctx => MakeRequest(
-                        $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 5\r\nExpect: 100-continue\r\n\r\nhello")
+                        $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 7\r\nExpect: 100-continue\r\n\r\nhello\r\n")
                 },
                 new SequenceStep
                 {
@@ -2862,6 +2874,8 @@ public static class SmugglingSuite
                 // A 100 (Continue) is interim; judge the final response that follows it.
                 var final1 = FinalStatus(step1.Response);
 
+                if (ParsedBodyAsRequest(steps))
+                    return TestVerdict.Fail;
                 if (final1 is 400 or 417)
                     return TestVerdict.Pass;
                 if (!step1.Executed || step1.ConnectionState == ConnectionState.ClosedByServer)
@@ -2870,8 +2884,6 @@ public static class SmugglingSuite
                 {
                     if (!step2.Executed)
                         return TestVerdict.Pass;
-                    if (step2.Response?.StatusCode == 400)
-                        return TestVerdict.Warn;
                     if (step2.Response?.StatusCode is >= 200 and < 300)
                         return TestVerdict.Pass;
                     return TestVerdict.Warn;
@@ -2885,14 +2897,14 @@ public static class SmugglingSuite
                 // A 100 (Continue) is interim; judge the final response that follows it.
                 var final1 = FinalStatus(step1.Response);
 
+                if (ParsedBodyAsRequest(steps))
+                    return "DESYNC: the unread body was parsed as the next request";
                 if (final1 is 400 or 417)
                     return $"Rejected Expect workflow with {final1}";
                 if (!step1.Executed || step1.ConnectionState == ConnectionState.ClosedByServer)
                     return "Connection closed after Expect request";
                 if (!step2.Executed)
                     return $"Step 1 returned {final1}; connection then closed";
-                if (step2.Response?.StatusCode == 400)
-                    return $"Possible desync: follow-up GET returned 400 after Expect acceptance ({final1})";
                 return $"Step 1: {final1}, step 2: {step2.Response?.StatusCode}";
             }
         };

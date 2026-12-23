@@ -1,6 +1,6 @@
 ---
 title: "Chunk Size Overflow — Malformed Input"
-description: "A chunked request with a chunk size of FFFFFFFFFFFFFFFF0 — a value exceeding the maximum 64-bit unsigned integer. Part of Http11Probe's malformed input robustness suite."
+description: "A chunked request with a chunk size of 10000000000000005 — a value exceeding the maximum 64-bit unsigned integer. Part of Http11Probe's malformed input robustness suite."
 weight: 16
 ---
 
@@ -12,20 +12,20 @@ weight: 16
 
 ## What it sends
 
-A chunked request with a chunk size of `FFFFFFFFFFFFFFFF0` — a value exceeding the maximum 64-bit unsigned integer.
+A chunked request with a chunk size of `10000000000000005` — a value exceeding the maximum 64-bit unsigned integer.
 
 ```http
 POST / HTTP/1.1\r\n
 Host: localhost:8080\r\n
 Transfer-Encoding: chunked\r\n
 \r\n
-FFFFFFFFFFFFFFFF0\r\n
+10000000000000005\r\n
 hello\r\n
 0\r\n
 \r\n
 ```
 
-The chunk size `FFFFFFFFFFFFFFFF0` (17 hex digits) exceeds the 64-bit unsigned integer range.
+The chunk size `10000000000000005` (17 hex digits) is 2^64 + 5 and exceeds the 64-bit unsigned integer range. A parser that overflows is left with 5, which is exactly the length of `hello`, so it accepts the message as complete.
 
 
 ## What the RFC says
@@ -34,7 +34,7 @@ The chunk size `FFFFFFFFFFFFFFFF0` (17 hex digits) exceeds the 64-bit unsigned i
 
 > "Recipients MUST anticipate potentially large hexadecimal numerals and prevent parsing errors due to integer conversion overflows or precision loss due to integer representation." — RFC 9112 Section 7.1
 
-`FFFFFFFFFFFFFFFF0` (17 hex digits) exceeds the 64-bit unsigned integer range (max `FFFFFFFFFFFFFFFF` = 16 hex digits), making it impossible to interpret as a valid chunk size.
+`10000000000000005` (17 hex digits) exceeds the 64-bit unsigned integer range (max `FFFFFFFFFFFFFFFF` = 16 hex digits), making it impossible to interpret as a valid chunk size.
 
 ## Why it matters
 
@@ -58,7 +58,7 @@ chunk-size   = 1*HEXDIG
 last-chunk   = 1*("0") [ chunk-ext ] CRLF
 ```
 
-The production `chunk-size = 1*HEXDIG` permits any number of hexadecimal digits with no upper bound on the string length. The value `FFFFFFFFFFFFFFFF0` (17 hex digits) is grammatically valid -- it matches `1*HEXDIG`. However, its numeric value (4,722,366,482,869,645,213,680 in decimal) exceeds the maximum representable 64-bit unsigned integer (`FFFFFFFFFFFFFFFF` = 18,446,744,073,709,551,615).
+The production `chunk-size = 1*HEXDIG` permits any number of hexadecimal digits with no upper bound on the string length. The value `10000000000000005` (17 hex digits) is grammatically valid -- it matches `1*HEXDIG`. However, its numeric value (2^64 + 5 = 18,446,744,073,709,551,621 in decimal) exceeds the maximum representable 64-bit unsigned integer (`FFFFFFFFFFFFFFFF` = 18,446,744,073,709,551,615).
 
 ### RFC evidence
 
@@ -73,7 +73,7 @@ The first quote is critical: the RFC explicitly warns implementers about integer
 ### Chain of reasoning
 
 1. The server receives a chunked POST and begins parsing the chunk-size field.
-2. It reads `FFFFFFFFFFFFFFFF0` -- 17 hex digits that match `1*HEXDIG` syntactically.
+2. It reads `10000000000000005` -- 17 hex digits that match `1*HEXDIG` syntactically.
 3. The server attempts to convert this hex string to an integer for use as the chunk-data length.
 4. If the server uses a 64-bit unsigned integer, the value overflows (17 hex digits exceed 16-digit `FFFFFFFFFFFFFFFF`).
 5. Per RFC 9112 Section 7.1, the server MUST anticipate this overflow and prevent parsing errors.

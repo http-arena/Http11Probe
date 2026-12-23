@@ -28,9 +28,9 @@ hello
 
 ## What the RFC says
 
-RFC 9110 §5.2 establishes that multiple header fields with the same name can be combined:
+RFC 9110 §5.3 lets a recipient combine field lines with the same name:
 
-> "A recipient MAY combine multiple header fields with the same field name into one field with a comma-separated list, in the order in which the header fields were received"
+> "A recipient MAY combine multiple field lines within a field section that have the same field name into one field line, without changing the semantics of the message, by appending each subsequent field line value to the initial field line value in order, separated by a comma (",") and optional whitespace"
 
 This means `Content-Length: 5` and `Content-Length: 10` as separate headers is equivalent to `Content-Length: 5, 10`. RFC 9112 §6.3 mandates rejection when the values differ:
 

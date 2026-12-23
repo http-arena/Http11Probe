@@ -32,7 +32,7 @@ The body ends in CRLF on purpose. If the server leaves it unread, `hello` is the
 
 ## What the RFC says
 
-> "An OPTIONS request containing content must send a valid Content-Type header field describing the representation media type." -- RFC 9110 Section 9.3.7
+> "A client that generates an OPTIONS request containing content MUST send a valid Content-Type header field describing the representation media type." -- RFC 9110 Section 9.3.7
 
 While server behavior differs across frameworks, this sequence checks whether body handling leaves the connection in a desynchronized state.
 

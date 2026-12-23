@@ -1058,7 +1058,7 @@ public static class SmugglingSuite
             Id = "SMUG-TE-IDENTITY",
             Description = "Transfer-Encoding: identity (deprecated) with CL must be rejected",
             Category = TestCategory.Smuggling,
-            RfcReference = "RFC 9112 §7",
+            RfcReference = "RFC 9112 §6.3",
             PayloadFactory = ctx => MakeRequest(
                 $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: identity\r\nContent-Length: 23\r\n\r\nD\r\nhello-bananas\r\n0\r\n\r\n"),
             BehavioralAnalyzer = AnalyzeClTeBoth,
@@ -1165,7 +1165,7 @@ public static class SmugglingSuite
             Description = "Transfer-Encoding: chunked;ext=val — parameters on chunked encoding",
             Category = TestCategory.Smuggling,
             Scored = false,
-            RfcReference = "RFC 9112 §7",
+            RfcReference = "RFC 9112 §7.1",
             PayloadFactory = ctx => MakeRequest(
                 $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked;ext=val\r\nContent-Length: 23\r\n\r\nD\r\nhello-bananas\r\n0\r\n\r\n"),
             BehavioralAnalyzer = AnalyzeClTeBoth,

@@ -24,7 +24,7 @@ Host: localhost:8080\r\n
 
 ## What the RFC says
 
-> "A sender that generates a message containing content SHOULD generate a Content-Type header field in the message unless the intended media type of the enclosed representation is unknown to the sender." -- RFC 9110 Section 8.3
+> "A sender that generates a message containing content SHOULD generate a Content-Type header field in that message unless the intended media type of the enclosed representation is unknown to the sender." -- RFC 9110 Section 8.3
 
 And:
 

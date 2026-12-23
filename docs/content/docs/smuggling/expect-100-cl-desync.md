@@ -33,7 +33,7 @@ The body ends in CRLF on purpose. If the server leaves it unread, `hello` is the
 
 ## What the RFC says
 
-> "The 100 (Continue) interim response indicates that the initial part of a request has been received and has not yet been rejected by the server." -- RFC 9110 Section 10.1.1
+> "The 100 (Continue) status code indicates that the initial part of a request has been received and has not yet been rejected by the server." -- RFC 9110 Section 15.2.1
 
 This test checks whether servers that accept this flow keep connection framing safe for the next request.
 

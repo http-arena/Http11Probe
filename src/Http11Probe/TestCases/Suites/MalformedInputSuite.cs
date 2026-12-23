@@ -446,12 +446,17 @@ public static class MalformedInputSuite
                 BytesAfterRequest = true,
                 // A server that speaks HTTP/2 with prior knowledge waits for the client's SETTINGS frame.
                 AllowTimeout = true,
-                Description = "400/505/close/timeout",
+                Description = "400/501/505/close/timeout (pass); 426 without Upgrade (warn)",
                 CustomValidator = (response, state) =>
                 {
-                    // If server sent a response, only 400 or 505 is acceptable
                     if (response is not null)
-                        return response.StatusCode is 400 or 505 ? TestVerdict.Pass : TestVerdict.Fail;
+                    {
+                        // 501: PRI is a method that no HTTP/1.1 server implements. 426 (Upgrade Required) refuses the version too, but the
+                        // server "MUST send an Upgrade header field" with it (RFC 9110 §15.5.22).
+                        if (response.StatusCode == 426)
+                            return response.Headers.ContainsKey("Upgrade") ? TestVerdict.Pass : TestVerdict.Warn;
+                        return response.StatusCode is 400 or 501 or 505 ? TestVerdict.Pass : TestVerdict.Fail;
+                    }
                     // No response: close or timeout is acceptable
                     if (state is ConnectionState.TimedOut or ConnectionState.ClosedByServer)
                         return TestVerdict.Pass;

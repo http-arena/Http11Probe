@@ -29,6 +29,13 @@ public sealed class ExpectedBehavior
     /// </summary>
     public bool InvalidRequestLine { get; init; }
 
+    /// <summary>
+    /// The request is a valid HTTP/0.9 request, and an HTTP/0.9 response is a body without a status line. Bytes that
+    /// do not start with one mean the server answered in that protocol instead of refusing: Warn. In every other
+    /// test such bytes count as no response.
+    /// </summary>
+    public bool Http09AnswerIsWarn { get; init; }
+
     public Func<HttpResponse?, ConnectionState, TestVerdict>? CustomValidator { get; init; }
     public string? Description { get; init; }
 
@@ -39,6 +46,8 @@ public sealed class ExpectedBehavior
             description += "; 301 = pass";
         if (AcceptIsWarn || InvalidRequestLine)
             description += "; 2xx = warn";
+        if (Http09AnswerIsWarn)
+            description += "; HTTP/0.9 answer = warn";
         return description;
     }
 
@@ -54,8 +63,11 @@ public sealed class ExpectedBehavior
         return parts.Count > 0 ? string.Join(" or ", parts) : "custom";
     }
 
-    public TestVerdict Evaluate(HttpResponse? response, ConnectionState connectionState)
+    public TestVerdict Evaluate(HttpResponse? response, ConnectionState connectionState, bool withoutStatusLine = false)
     {
+        if (withoutStatusLine && Http09AnswerIsWarn)
+            return TestVerdict.Warn;
+
         // No response and a connection still open: the server neither answered nor rejected the request.
         // Waiting is only correct when the request is incomplete under some valid reading (AllowTimeout).
         if (response is null && connectionState == ConnectionState.TimedOut && !AllowTimeout)

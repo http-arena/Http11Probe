@@ -122,6 +122,9 @@ public sealed class TestRunner
             // Read primary response
             var (data, length, readState, drainCaughtData) = await client.ReadResponseAsync();
             var response = ResponseParser.TryParse(data.AsSpan(), length);
+            var bytesWithoutStatusLine = response is null && length > 0
+                ? ResponseParser.Describe(data.AsSpan(0, length))
+                : null;
 
             var connectionState = readState;
 
@@ -130,7 +133,7 @@ public sealed class TestRunner
                 connectionState = await ResolveCloseAsync(client, response);
             }
 
-            var verdict = testCase.Expected.Evaluate(response, connectionState);
+            var verdict = testCase.Expected.Evaluate(response, connectionState, bytesWithoutStatusLine is not null);
             var behavioralNote = testCase.BehavioralAnalyzer?.Invoke(response);
 
             // Many tests accept a close with no response as a rejection, and a crash looks the same on the wire.
@@ -147,6 +150,7 @@ public sealed class TestRunner
                 TestCase = testCase,
                 Verdict = verdict,
                 Response = response,
+                BytesWithoutStatusLine = bytesWithoutStatusLine,
                 ConnectionState = connectionState,
                 BehavioralNote = behavioralNote,
                 RawRequest = rawRequest,

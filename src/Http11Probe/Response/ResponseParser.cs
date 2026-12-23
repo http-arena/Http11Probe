@@ -90,10 +90,6 @@ public static class ResponseParser
             }
         }
 
-        var rawResponse = text.Length > 8192
-            ? text[..8192] + $"\n\n[Truncated — showing 8,192 of {text.Length:N0} bytes]"
-            : text;
-
         return new HttpResponse
         {
             StatusCode = statusCode,
@@ -101,8 +97,30 @@ public static class ResponseParser
             HttpVersion = httpVersion,
             Headers = headers,
             IsEmpty = false,
-            RawResponse = rawResponse,
+            RawResponse = Truncate(text),
             Body = body
         };
     }
+
+    /// <summary>
+    /// The bytes as text for the report, for an answer that <see cref="TryParse"/> cannot read. Bytes that are not
+    /// printable ASCII, as in HTTP/2 frames, are written as \xNN.
+    /// </summary>
+    public static string Describe(ReadOnlySpan<byte> data)
+    {
+        var text = new StringBuilder(data.Length);
+        foreach (var b in data)
+        {
+            if (b is >= 0x20 and < 0x7F or (byte)'\r' or (byte)'\n' or (byte)'\t')
+                text.Append((char)b);
+            else
+                text.Append($"\\x{b:X2}");
+        }
+
+        return Truncate(text.ToString());
+    }
+
+    private static string Truncate(string text) => text.Length > 8192
+        ? text[..8192] + $"\n\n[Truncated — showing 8,192 of {text.Length:N0} bytes]"
+        : text;
 }

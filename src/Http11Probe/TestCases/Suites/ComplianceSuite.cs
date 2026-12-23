@@ -1448,17 +1448,18 @@ public static class ComplianceSuite
                 $"POST / HTTP/1.0\r\nHost: {ctx.HostHeader}\r\nExpect: 100-continue\r\nContent-Length: 5\r\n\r\nhello"),
             Expected = new ExpectedBehavior
             {
-                Description = "non-1xx response",
+                Description = "2xx (pass); 400, 426, 505 or close (warn); 1xx or 417 (fail)",
                 CustomValidator = (response, state) =>
                 {
-                    if (response is null)
-                        return state is ConnectionState.ClosedByServer or ConnectionState.TimedOut
-                            ? TestVerdict.Pass
-                            : TestVerdict.Fail;
-                    // Server sent 100 Continue to an HTTP/1.0 client — violation
-                    if (response.StatusCode is >= 100 and < 200)
-                        return TestVerdict.Fail;
-                    return TestVerdict.Pass;
+                    // The field MUST be ignored, so the answer has to be the one to a plain HTTP/1.0 request.
+                    if (response?.StatusCode is >= 200 and < 300)
+                        return TestVerdict.Pass;
+                    // No rule requires serving HTTP/1.0. A server that refuses it altogether answers like this whatever the
+                    // fields say, and this one request cannot tell the two apart.
+                    if (response is null ? state == ConnectionState.ClosedByServer : response.StatusCode is 400 or 426 or 505)
+                        return TestVerdict.Warn;
+                    // A 1xx to an HTTP/1.0 client, or a 417: the server acted on the expectation.
+                    return TestVerdict.Fail;
                 }
             }
         };

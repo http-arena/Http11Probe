@@ -37,10 +37,16 @@ These tests send pathological, oversized, or completely invalid payloads. The go
   {{< card link="h2-preface" title="H2-PREFACE" subtitle="HTTP/2 preface sent to HTTP/1.1 server." >}}
   {{< card link="chunk-extension-long" title="CHUNK-EXTENSION-LONG" subtitle="100KB chunk extension value." >}}
   {{< card link="cl-empty" title="CL-EMPTY" subtitle="Empty Content-Length value." >}}
+  {{< card link="cl-tab-before-value" title="CL-TAB-BEFORE-VALUE" subtitle="Tab as OWS before Content-Length value." >}}
+  {{< card link="post-cl-huge-no-body" title="POST-CL-HUGE-NO-BODY" subtitle="Content-Length of 999999999, but no body." >}}
+  {{< card link="url-backslash" title="URL-BACKSLASH" subtitle="Backslash in the path. Not a valid URI character." >}}
+  {{< card link="url-overlong-utf8" title="URL-OVERLONG-UTF8" subtitle="Percent-encoded overlong UTF-8 for a slash (%C0%AF) in the path." >}}
+  {{< card link="url-percent-crlf" title="URL-PERCENT-CRLF" subtitle="Percent-encoded CRLF (%0d%0a) in the URL." >}}
+  {{< card link="url-percent-null" title="URL-PERCENT-NULL" subtitle="Percent-encoded NUL (%00) in the URL." >}}
 {{< /cards >}}
 
 ### Unscored
 
 {{< cards >}}
-  {{< card link="cl-tab-before-value" title="CL-TAB-BEFORE-VALUE" subtitle="Tab as OWS before Content-Length value." >}}
+  {{< card link="range-overlapping" title="RANGE-OVERLAPPING" subtitle="1000 overlapping ranges in one Range field." >}}
 {{< /cards >}}

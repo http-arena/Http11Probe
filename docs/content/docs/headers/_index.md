@@ -50,4 +50,14 @@ HTTP header fields follow a strict grammar: `field-name ":" OWS field-value OWS`
   {{< card link="ius-no-date" title="IUS-NO-DATE" subtitle="If-Unmodified-Since must be ignored for a resource without a modification date." >}}
   {{< card link="upgrade-h2c-http10" title="UPGRADE-H2C-HTTP10" subtitle="An HTTP/1.0 request that offers h2c. The Upgrade field must be ignored." >}}
   {{< card link="upgrade-pipeline" title="UPGRADE-PIPELINE" subtitle="A request pipelined behind an ignored Upgrade offer must still be answered." >}}
+  {{< card link="connection-close" title="CONNECTION-CLOSE" subtitle="Connection: close. The server must close after its answer." >}}
+  {{< card link="duplicate-ct" title="DUPLICATE-CT" subtitle="Two Content-Type fields with different values." >}}
+  {{< card link="http10-default-close" title="HTTP10-DEFAULT-CLOSE" subtitle="HTTP/1.0 without keep-alive. The server should close after its answer." >}}
+{{< /cards >}}
+
+### Unscored
+
+{{< cards >}}
+  {{< card link="accept-nonsense" title="ACCEPT-NONSENSE" subtitle="Accept with a media type that does not exist." >}}
+  {{< card link="date-format" title="DATE-FORMAT" subtitle="Date must use the IMF-fixdate format." >}}
 {{< /cards >}}

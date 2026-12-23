@@ -64,11 +64,11 @@ Each test sends a request that violates a specific **MUST** or **MUST NOT** requ
       'COMP-ACCEPT-NONSENSE'
     ]},
     { key: 'methods-headers', label: 'Methods & Headers', testIds: [
+      'COMP-405-ALLOW','COMP-NO-CL-IN-204',
       'COMP-METHOD-CONNECT',
       'COMP-UNKNOWN-TE-501','COMP-EXPECT-UNKNOWN','COMP-METHOD-TRACE',
       'COMP-TRACE-WITH-BODY','COMP-TRACE-SENSITIVE',
-      'COMP-CONNECTION-CLOSE','COMP-HTTP10-DEFAULT-CLOSE','COMP-HTTP10-NO-HOST',
-      'COMP-405-ALLOW','COMP-NO-CL-IN-204'
+      'COMP-CONNECTION-CLOSE','COMP-HTTP10-DEFAULT-CLOSE','COMP-HTTP10-NO-HOST'
     ]}
   ];
   var langData = window.PROBE_DATA;

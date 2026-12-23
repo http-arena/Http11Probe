@@ -62,6 +62,7 @@ For these, `400` is the strict/safe response and `2xx` is RFC-compliant. Http11P
   {{< card link="cl-te-both" title="CL-TE-BOTH" subtitle="Both Content-Length and Transfer-Encoding present." >}}
   {{< card link="duplicate-cl" title="DUPLICATE-CL" subtitle="Two Content-Length headers with different values." >}}
   {{< card link="cl-leading-zeros" title="CL-LEADING-ZEROS" subtitle="Content-Length with leading zeros (007)." >}}
+  {{< card link="cl-no-space" title="CL-NO-SPACE" subtitle="No space behind the colon of Content-Length. Valid: all digits must be read." >}}
   {{< card link="cl-negative" title="CL-NEGATIVE" subtitle="Negative Content-Length value." >}}
   {{< card link="te-xchunked" title="TE-XCHUNKED" subtitle="Unknown TE 'xchunked' with CL present." >}}
 	  {{< card link="te-trailing-space" title="TE-TRAILING-SPACE" subtitle="TE 'chunked ' with trailing space." >}}
@@ -73,6 +74,9 @@ For these, `400` is the strict/safe response and `2xx` is RFC-compliant. Http11P
 		  {{< card link="tecl-smuggled-get" title="TECL-SMUGGLED-GET" subtitle="TE.CL payload (chunk-size prefix trick); multiple responses indicate request boundary confusion." >}}
 		  {{< card link="te-duplicate-headers-smuggled-get" title="TE-DUPLICATE-HEADERS-SMUGGLED-GET" subtitle="Duplicate TE headers + CL with embedded GET; multiple responses indicate request boundary confusion." >}}
 		  {{< card link="duplicate-cl-smuggled-get" title="DUPLICATE-CL-SMUGGLED-GET" subtitle="Duplicate Content-Length + embedded GET; multiple responses indicate request boundary confusion." >}}
+  {{< card link="header-section-smuggled-get" title="HEADER-SECTION-SMUGGLED-GET" subtitle="A second request-line among the header fields. It must not run as a request." >}}
+  {{< card link="trailer-smuggled-get" title="TRAILER-SMUGGLED-GET" subtitle="The text of a request in the trailer section. It must not run as a request." >}}
+  {{< card link="pipelined-body-smuggled-get" title="PIPELINED-BODY-SMUGGLED-GET" subtitle="The body of a pipelined POST must not run as a request." >}}
 		  {{< card link="clte-smuggled-get-te-trailing-space" title="CLTE-SMUGGLED-GET-TE-TRAILING-SPACE" subtitle="CL.TE smuggled GET with TE trailing space." >}}
 		  {{< card link="clte-smuggled-get-te-leading-comma" title="CLTE-SMUGGLED-GET-TE-LEADING-COMMA" subtitle="CL.TE smuggled GET with TE leading comma." >}}
 		  {{< card link="clte-smuggled-get-te-case-mismatch" title="CLTE-SMUGGLED-GET-TE-CASE-MISMATCH" subtitle="CL.TE smuggled GET with TE case mismatch." >}}
@@ -97,6 +101,7 @@ For these, `400` is the strict/safe response and `2xx` is RFC-compliant. Http11P
   {{< card link="cl-internal-space" title="CL-INTERNAL-SPACE" subtitle="Space inside Content-Length value." >}}
   {{< card link="cl-formfeed" title="CL-FORMFEED" subtitle="Form feed before the Content-Length digits. Not a digit, and not whitespace either." >}}
   {{< card link="chunk-leading-sp" title="CHUNK-LEADING-SP" subtitle="Leading space in chunk size." >}}
+  {{< card link="chunk-size-leading-zeros" title="CHUNK-SIZE-LEADING-ZEROS" subtitle="Chunk size 030 is 48 octets, not the last chunk." >}}
   {{< card link="chunk-missing-trailing-crlf" title="CHUNK-MISSING-TRAILING-CRLF" subtitle="Chunk data without trailing CRLF." >}}
   {{< card link="chunk-ext-lf" title="CHUNK-EXT-LF" subtitle="Bare LF in chunk extension (TERM.EXT vector)." >}}
   {{< card link="chunk-spill" title="CHUNK-SPILL" subtitle="Chunk declares size 5 but sends 7 bytes." >}}
@@ -121,6 +126,8 @@ For these, `400` is the strict/safe response and `2xx` is RFC-compliant. Http11P
   {{< card link="options-te-obs-fold" title="OPTIONS-TE-OBS-FOLD" subtitle="OPTIONS path for TE obs-fold plus follow-up close check." >}}
   {{< card link="te-trailing-comma" title="TE-TRAILING-COMMA" subtitle="Transfer-Encoding: chunked, — trailing comma." >}}
   {{< card link="multiple-host-comma" title="MULTIPLE-HOST-COMMA" subtitle="Host with comma-separated values." >}}
+  {{< card link="rejected-body-smuggled-get" title="REJECTED-BODY-SMUGGLED-GET" subtitle="The body of a rejected request must not run as the next request." >}}
+  {{< card link="upgrade-cl-body" title="UPGRADE-CL-BODY" subtitle="A POST with an h2c offer and a body. The body must not run as the next request." >}}
 {{< /cards >}}
 
 ### Unscored

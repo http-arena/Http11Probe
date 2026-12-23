@@ -72,6 +72,11 @@
     "COMP-ABSOLUTE-FORM": [FWD, "`GET http://host/path` is exactly the request-target a client sends TO a proxy. A proxy accepts absolute-form — the one place it's *more* lenient than an origin server."],
     // ---- clean baselines: forward ----
     "COMP-BASELINE": [FWD, "Clean, unambiguous request. Forward."],
+    "SMUG-CHUNK-SIZE-LEADING-ZEROS": [FWD, "Leading zeros are legal, and a proxy decodes the chunks and writes its own sizes. The backend never sees them. Forward."],
+    "SMUG-CL-NO-SPACE": [FWD, "The space behind the colon is optional. The length is clear. Forward."],
+    "SMUG-TRAILER-SMUGGLED-GET": [REJECT, "Trailer fields are a known smuggling vector and are handled inconsistently downstream. A proxy strips or refuses them.", 400, "Warn"],
+    "SMUG-PIPELINED-BODY-SMUGGLED-GET": [FWD, "Two valid requests; only a broken backend runs the body of the second. Forward them one by one."],
+    "SMUG-UPGRADE-CL-BODY": [FWD, "What curl --http2 sends for a POST. A proxy drops the offer, reads the body by its length and forwards the request."],
     "COMP-POST-CL-BODY": [FWD, "Well-formed POST, matching Content-Length. Forward and echo."],
     "COMP-CONNECTION-CLOSE": [FWD, "Well-formed request asking to close. Forward, then close."],
     "COMP-PIPELINE-BAD-SECOND": [FWD, "The POST is complete and valid, so it is forwarded and answered. The garbage behind it then gets a 400 of its own."],

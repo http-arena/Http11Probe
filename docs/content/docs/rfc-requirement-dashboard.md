@@ -1,6 +1,6 @@
 ---
 title: "RFC Requirement Dashboard"
-description: "Complete RFC 2119 requirement-level analysis for all 254 Http11Probe tests"
+description: "Complete RFC 2119 requirement-level analysis for all 261 Http11Probe tests"
 weight: 2
 breadcrumbs: false
 ---
@@ -11,18 +11,18 @@ This dashboard classifies every Http11Probe test by its [RFC 2119](https://www.r
 
 | Requirement Level | Count | Meaning (RFC 2119) |
 |---|---|---|
-| **MUST** | 120 | Absolute requirement — no compliant implementation may deviate |
-| **SHOULD** | 44 | Recommended — valid exceptions exist but must be understood |
+| **MUST** | 126 | Absolute requirement — no compliant implementation may deviate |
+| **SHOULD** | 45 | Recommended — valid exceptions exist but must be understood |
 | **MAY** | 9 | Truly optional — either behavior is fully compliant |
 | **"ought to"** | 1 | Weaker than SHOULD — recommended but not normative |
 | **Unscored** | 55 | Informational — no pass/fail judgement |
 | **N/A** | 25 | Best-practice / no single RFC verb applies |
 
-**Total: 254 tests**
+**Total: 261 tests**
 
 ---
 
-## MUST-Level Requirements (120 tests)
+## MUST-Level Requirements (126 tests)
 
 These tests enforce absolute RFC requirements. A compliant server has no discretion — it **MUST** behave as specified.
 
@@ -159,10 +159,16 @@ The RFC requires rejection, but the mechanism (400 status or connection close) h
 | 117 | `SMUG-TE-VTAB-NO-CL` | Smuggling | [RFC 9112 §6.3](https://www.rfc-editor.org/rfc/rfc9112#section-6.3) | "If a Transfer-Encoding header field is present in a request and the chunked transfer coding is not the final encoding... the server **MUST** respond with the 400 (Bad Request) status code and then close the connection." `<VTAB>chunked` without Content-Length. 501 = warn. |
 | 118 | `SMUG-CL-FORMFEED` | Smuggling | [RFC 9110 §8.6](https://www.rfc-editor.org/rfc/rfc9110#section-8.6) | "Content-Length = 1*DIGIT"; a form feed is neither a digit nor OWS. "The recipient **MUST** treat it as an unrecoverable error" (RFC 9112 §6.3). |
 | 119 | `COMP-405-ALLOW` | Compliance | [RFC 9110 §15.5.6](https://www.rfc-editor.org/rfc/rfc9110#section-15.5.6) | "The origin server **MUST** generate an Allow header field in a 405 response." Sent is TRACE. No 405 to look at = warn. |
+| 120 | `SMUG-CL-NO-SPACE` | Smuggling | [RFC 9112 §5.1](https://www.rfc-editor.org/rfc/rfc9112#section-5.1) | The space behind the colon is optional ("A field line value might be preceded... by optional whitespace"), and a recipient **MUST** interpret the value as it is defined (RFC 9110 §2.4): `Content-Length:15` is 15. |
+| 121 | `SMUG-CHUNK-SIZE-LEADING-ZEROS` | Smuggling | [RFC 9112 §7.1](https://www.rfc-editor.org/rfc/rfc9112#section-7.1) | "A recipient **MUST** be able to parse and decode the chunked transfer coding." `030` is a valid `chunk-size` (1*HEXDIG) of 48 octets. 400 or close = warn; a second response = fail. |
+| 122 | `SMUG-TRAILER-SMUGGLED-GET` | Smuggling | [RFC 9112 §7.1.2](https://www.rfc-editor.org/rfc/rfc9112#section-7.1.2) | "A recipient **MUST** be able to parse and decode the chunked transfer coding" (§7.1), and the trailer section is a part of it. Its fields are `X`, whose value is a request-line, and `X-Smuggled`. Refused = warn; two responses = fail. |
+| 123 | `SMUG-PIPELINED-BODY-SMUGGLED-GET` | Smuggling | [RFC 9112 §9.3.2](https://www.rfc-editor.org/rfc/rfc9112#section-9.3.2) | "...it **MUST** send the corresponding responses in the same order that the requests were received." The second request is a POST; its body is a request, too, and must be read as data. One response and close = pass. |
+| 124 | `SMUG-REJECTED-BODY-SMUGGLED-GET` | Smuggling | [RFC 9112 §9.3](https://www.rfc-editor.org/rfc/rfc9112#section-9.3) | "A server **MUST** read the entire request message body or close the connection after sending its response; otherwise, the remaining data on a persistent connection would be misinterpreted as the next request." Here the response is an error. One 2xx = warn. |
+| 125 | `SMUG-UPGRADE-CL-BODY` | Smuggling | [RFC 9112 §9.3](https://www.rfc-editor.org/rfc/rfc9112#section-9.3) | "A server **MUST** read the entire request message body or close the connection after sending its response..." The POST offers h2c, which the server **MAY** ignore (RFC 9110 §7.8). A refusal or another body = warn; a second response = fail. |
 
 ---
 
-## SHOULD-Level Requirements (44 tests)
+## SHOULD-Level Requirements (45 tests)
 
 The RFC recommends this behavior. Valid exceptions exist but must be understood and justified.
 
@@ -212,6 +218,7 @@ The RFC recommends this behavior. Valid exceptions exist but must be understood 
 | 42 | `COMP-METHOD-CASE` | Compliance | [RFC 9110 §9.1](https://www.rfc-editor.org/rfc/rfc9110#section-9.1) | Methods are case-sensitive. Lowercase "get" is an unknown method. Server **SHOULD** respond 501. |
 | 43 | `MAL-URL-BACKSLASH` | Malformed | N/A | Backslash is not a valid URI character. Some servers normalize to `/`. |
 | 44 | `COMP-TE-GZIP-CHUNKED` | Compliance | [RFC 9112 §6.1](https://www.rfc-editor.org/rfc/rfc9112#section-6.1) | "A server that receives a request message with a transfer coding it does not understand **SHOULD** respond with 501 (Not Implemented)." Sent as `gzip, chunked`. 501 or the decoded body = pass; another refusal, or the compressed octets as content = warn. |
+| 45 | `SMUG-HEADER-SECTION-SMUGGLED-GET` | Smuggling | [RFC 9112 §2.2](https://www.rfc-editor.org/rfc/rfc9112#section-2.2) | "When a server... receives a sequence of octets that does not match the HTTP-message grammar... the server **SHOULD** respond with a 400 (Bad Request) response and close the connection." One 2xx = warn; two responses = fail. |
 
 ---
 
@@ -353,12 +360,12 @@ These tests don't map to a single RFC 2119 keyword but enforce defensive best pr
 | Unscored | 10 |
 | N/A | 3 |
 
-### Smuggling Suite (90 tests)
+### Smuggling Suite (97 tests)
 
 | Level | Tests |
 |-------|-------|
-| MUST | 45 |
-| SHOULD | 7 |
+| MUST | 51 |
+| SHOULD | 8 |
 | MAY | 5 |
 | "ought to" | 1 |
 | Unscored | 20 |
@@ -411,16 +418,16 @@ These tests don't map to a single RFC 2119 keyword but enforce defensive best pr
 | RFC 9112 §3 | 9 | Request line, method, request-target |
 | RFC 9112 §3.2 | 13 | Host header, request-target forms |
 | RFC 9112 §3.3 | 1 | Reconstructing the target URI (empty Host) |
-| RFC 9112 §5 | 7 | Header field syntax, sp-before-colon |
+| RFC 9112 §5 | 8 | Header field syntax, sp-before-colon |
 | RFC 9112 §5.2 | 5 | Obsolete line folding |
 | RFC 9112 §6.1 | 31 | Transfer-Encoding, CL+TE ambiguity |
 | RFC 9112 §6.2 | 5 | Content-Length body framing |
 | RFC 9112 §6.3 | 7 | Message body length determination |
 | RFC 9112 §7 | 4 | Transfer coding names |
-| RFC 9112 §7.1 | 19 | Chunked transfer coding format |
+| RFC 9112 §7.1 | 20 | Chunked transfer coding format |
 | RFC 9112 §7.1.1 | 5 | Chunk extensions |
-| RFC 9112 §7.1.2 | 1 | Chunked trailer section |
-| RFC 9112 §9.3-9.6 | 7 | Connection management |
+| RFC 9112 §7.1.2 | 2 | Chunked trailer section |
+| RFC 9112 §9.3-9.6 | 10 | Connection management |
 | RFC 9110 §2.4 | 1 | Requirements on recipients |
 | RFC 9110 §4.2.1 | 1 | http URI scheme (empty host) |
 | RFC 9110 §5.2 | 1 | Repeated field lines |

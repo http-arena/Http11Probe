@@ -366,6 +366,8 @@ public sealed class TestRunner
                 }
 
                 var (data, length, readState, drain) = await client.ReadResponseAsync();
+                if (readState == ConnectionState.Open && step.WaitForSecondResponse > TimeSpan.Zero)
+                    (length, readState) = await client.ReadSecondResponseAsync(data, length, step.WaitForSecondResponse);
                 var response = ResponseParser.TryParse(data.AsSpan(), length);
                 if (response is not null) lastResponse = response;
                 connectionState = readState;

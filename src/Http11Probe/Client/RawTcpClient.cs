@@ -141,6 +141,41 @@ public sealed class RawTcpClient : IAsyncDisposable
     }
 
     /// <summary>
+    /// Reads on behind the first response until a second final (non-1xx) one is there, at most for <paramref name="time"/>.
+    /// </summary>
+    public async Task<(int Length, ConnectionState State)> ReadSecondResponseAsync(byte[] buffer, int length, TimeSpan time)
+    {
+        if (_socket is null)
+            return (length, ConnectionState.Error);
+
+        using var cts = new CancellationTokenSource(time);
+
+        try
+        {
+            while (length < buffer.Length && Regex.Count(Encoding.Latin1.GetString(buffer, 0, length), @"HTTP/\d\.\d [2-9]\d\d") < 2)
+            {
+                var read = await _socket.ReceiveAsync(buffer.AsMemory(length), SocketFlags.None, cts.Token);
+                if (read == 0)
+                    return (length, ConnectionState.ClosedByServer);
+
+                // The rest of the response can come in another segment.
+                await Task.Delay(100);
+                length = await DrainAvailable(buffer, length + read, CancellationToken.None);
+            }
+
+            return (length, ConnectionState.Open);
+        }
+        catch (OperationCanceledException)
+        {
+            return (length, ConnectionState.Open);
+        }
+        catch (SocketException)
+        {
+            return (length, ConnectionState.ClosedByServer);
+        }
+    }
+
+    /// <summary>
     /// Non-blocking drain: reads whatever bytes are already in the socket buffer
     /// without waiting for more data to arrive.
     /// </summary>

@@ -193,7 +193,56 @@ public static class SmugglingSuite
         return TestVerdict.Fail;
     }
 
+    // 48 octets of data that are a complete request, too. If it runs, the answer of /echo shows its X-Smuggled field.
+    private const string HiddenRequest = "GET /echo HTTP/1.1\r\nHost: a\r\nX-Smuggled: yes\r\n\r\n";
+
+    // The same for places where a second Host would be a fault of its own. HTTP/1.0 is complete without it.
+    private const string HiddenHttp10Request = "GET /echo HTTP/1.0\r\nX-Smuggled: yes\r\n\r\n";
+
+    /// <summary>
+    /// True if an answer shows the header field of the hidden request, but not its request-line: the server parsed it
+    /// as a request. An echo of the data shows both.
+    /// </summary>
+    private static bool HiddenRequestRan(string? raw) =>
+        raw is not null
+        && raw.Contains("X-Smuggled: yes", StringComparison.OrdinalIgnoreCase)
+        && !ShowsRequestLine(raw);
+
+    // The echo can come in several chunks, so the chunk framing is taken out first.
+    private static bool ShowsRequestLine(string raw) =>
+        System.Text.RegularExpressions.Regex.Replace(raw, @"\r\n[0-9A-Fa-f]+\r\n", "").Contains("GET /echo HTTP/1.", StringComparison.Ordinal);
+
+    /// <summary>The status codes of all final (non-1xx) responses in the read buffer, in their order.</summary>
+    private static List<int> FinalStatuses(string? raw) =>
+        System.Text.RegularExpressions.Regex.Matches(raw ?? "", @"HTTP/\d\.\d (\d{3})")
+            .Select(m => int.Parse(m.Groups[1].Value))
+            .Where(status => status >= 200)
+            .ToList();
+
+    /// <summary>
+    /// Two refusals and a close. The data was parsed as a request, but nothing ran, and nothing can follow.
+    /// </summary>
+    private static bool RefusedTwiceAndClosed(IReadOnlyList<int> statuses, ConnectionState state) =>
+        statuses is [>= 400, >= 400] && state == ConnectionState.ClosedByServer;
+
+    /// <summary>The answers of a step, and whether they show that <paramref name="data"/> was parsed as a request.</summary>
+    private static string DescribeAnswers(StepResult step, string data, int expected = 1)
+    {
+        var raw = step.Response?.RawResponse;
+        var statuses = FinalStatuses(raw);
+        if (statuses.Count == 0)
+            return step.ConnectionState == ConnectionState.ClosedByServer ? "Closed without an answer" : "No answer";
+        var answers = $"Answers: {string.Join(", ", statuses)}";
+        // An error page can show the field as well, without running anything.
+        return statuses.Count > expected || (statuses[^1] < 300 && HiddenRequestRan(raw))
+            ? $"{answers} — {data} was taken for a request of its own"
+            : answers;
+    }
+
     private static string Truncate(string s) => s.Length > 40 ? s[..40] + "..." : s;
+
+    private static string BodyNote(string body) =>
+        $"The application got \"{Truncate(body.Replace("\r", "\\r").Replace("\n", "\\n"))}\" as the body";
 
     private static bool IsDigit(char c) => c is >= '0' and <= '9';
 
@@ -501,6 +550,38 @@ public static class SmugglingSuite
                 // RFC 9110 §5.5: a parser "MUST exclude such whitespace prior to evaluating the field value", so this is
                 // Content-Length: 5. A refusal is wrong, and so is reading another length out of it.
                 CustomValidator = ComplianceSuite.EchoValidator("hello")
+            }
+        };
+
+        yield return new TestCase
+        {
+            Id = "SMUG-CL-NO-SPACE",
+            Description = "Content-Length without a space behind the colon must be read with all its digits",
+            Category = TestCategory.Smuggling,
+            RfcReference = "RFC 9112 §5.1",
+            // Two digits: a parser that skips the octet behind the colon without a look reads 5.
+            PayloadFactory = ctx => MakeRequest(
+                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length:15\r\n\r\nhelloworld12345"),
+            Expected = new ExpectedBehavior
+            {
+                Description = "2xx with all 15 octets (pass); a shorter body, a second response or a refusal (fail)",
+                CustomValidator = (response, _) =>
+                {
+                    if (response is null || response.StatusCode is < 200 or >= 300)
+                        return TestVerdict.Fail;
+                    if (FinalStatuses(response.RawResponse).Count > 1)
+                        return TestVerdict.Fail;
+                    var body = DechunkedBody(response).TrimEnd('\r', '\n');
+                    return body == "helloworld12345" || IsStaticResponse(body) ? TestVerdict.Pass : TestVerdict.Fail;
+                }
+            },
+            BehavioralAnalyzer = response =>
+            {
+                if (response is null || response.StatusCode is < 200 or >= 300) return null;
+                var body = DechunkedBody(response).TrimEnd('\r', '\n');
+                if (FinalStatuses(response.RawResponse).Count > 1) return "Second response: the rest of the body was parsed as a request";
+                if (IsStaticResponse(body)) return StaticNote;
+                return body == "helloworld12345" ? null : BodyNote(body);
             }
         };
 
@@ -827,6 +908,44 @@ public static class SmugglingSuite
             {
                 ExpectedStatus = StatusCodeRange.Exact(400),
                 AllowConnectionClose = true
+            }
+        };
+
+        yield return new TestCase
+        {
+            Id = "SMUG-CHUNK-SIZE-LEADING-ZEROS",
+            Description = "Chunk size 030 is a chunk of 48 octets, not the last chunk",
+            Category = TestCategory.Smuggling,
+            RfcReference = "RFC 9112 §7.1",
+            // A parser that takes the 0 in front for the last chunk goes on with the chunk data, which is a request.
+            PayloadFactory = ctx => MakeRequest(
+                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked\r\n\r\n030\r\n{HiddenRequest}\r\n0\r\n\r\n"),
+            Expected = new ExpectedBehavior
+            {
+                Description = "2xx with the chunk data (pass), 400 or close (warn); a second response or another body (fail)",
+                CustomValidator = (response, state) =>
+                {
+                    if (response is null)
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
+                    var answers = FinalStatuses(response.RawResponse);
+                    if (answers.Count > 1)
+                        return RefusedTwiceAndClosed(answers, state) ? TestVerdict.Warn : TestVerdict.Fail;
+                    // Leading zeros are valid (1*HEXDIG). As in SMUG-CL-LEADING-ZEROS, a refusal is strict but harmless.
+                    if (response.StatusCode == 400)
+                        return TestVerdict.Warn;
+                    if (response.StatusCode is < 200 or >= 300)
+                        return TestVerdict.Fail;
+                    var body = DechunkedBody(response).TrimEnd('\r', '\n');
+                    return body == HiddenRequest.TrimEnd('\r', '\n') || IsStaticResponse(body) ? TestVerdict.Pass : TestVerdict.Fail;
+                }
+            },
+            BehavioralAnalyzer = response =>
+            {
+                if (response is null || response.StatusCode is < 200 or >= 300) return null;
+                if (FinalStatuses(response.RawResponse).Count > 1) return "Second response: the chunk data was parsed as a request";
+                var body = DechunkedBody(response).TrimEnd('\r', '\n');
+                if (IsStaticResponse(body)) return StaticNote;
+                return body == HiddenRequest.TrimEnd('\r', '\n') ? null : BodyNote(body);
             }
         };
 
@@ -2558,6 +2677,224 @@ public static class SmugglingSuite
                 if (step1.Response?.StatusCode is >= 200 and < 300)
                     return $"Accepted with {step1.Response.StatusCode} — duplicate Content-Length not rejected";
                 return $"Unexpected response: {step1.Response?.StatusCode.ToString() ?? "none"}";
+            }
+        };
+
+        yield return new SequenceTestCase
+        {
+            Id = "SMUG-HEADER-SECTION-SMUGGLED-GET",
+            Description = "A request-line among the header fields must not be run as a second request",
+            Category = TestCategory.Smuggling,
+            RfcLevel = RfcLevel.Should,
+            RfcReference = "RFC 9112 §2.2",
+            Expected = new ExpectedBehavior
+            {
+                Description = "400 or close (pass); one 2xx (warn); two responses (fail)"
+            },
+            Steps =
+            [
+                new SequenceStep
+                {
+                    Label = "GET with a second request-line in its header section",
+                    WaitForSecondResponse = TimeSpan.FromMilliseconds(500),
+                    PayloadFactory = ctx => MakeRequest(
+                        $"GET / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n{HiddenHttp10Request}")
+                }
+            ],
+            Validator = steps => FinalStatuses(steps[0].Response?.RawResponse) switch
+            {
+                [] => steps[0].ConnectionState == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail,
+                [400] => TestVerdict.Pass,
+                [>= 200 and < 300] => HiddenRequestRan(steps[0].Response?.RawResponse) ? TestVerdict.Fail : TestVerdict.Warn,
+                var answers => RefusedTwiceAndClosed(answers, steps[0].ConnectionState) ? TestVerdict.Warn : TestVerdict.Fail
+            },
+            BehavioralAnalyzer = steps => DescribeAnswers(steps[0], "the second request-line")
+        };
+
+        yield return new SequenceTestCase
+        {
+            Id = "SMUG-TRAILER-SMUGGLED-GET",
+            Description = "A request-line as the value of a trailer field must not be run as a second request",
+            Category = TestCategory.Smuggling,
+            RfcReference = "RFC 9112 §7.1.2",
+            Expected = new ExpectedBehavior
+            {
+                Description = "one 2xx (pass); refused (warn); two responses (fail)"
+            },
+            Steps =
+            [
+                new SequenceStep
+                {
+                    Label = "Chunked POST with a request in its trailer section",
+                    WaitForSecondResponse = TimeSpan.FromMilliseconds(500),
+                    // Two trailer fields: X with the request-line as its value, and X-Smuggled.
+                    PayloadFactory = ctx => MakeRequest(
+                        $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\nX:{HiddenHttp10Request}")
+                }
+            ],
+            Validator = steps => FinalStatuses(steps[0].Response?.RawResponse) switch
+            {
+                // COMP-CHUNKED-TRAILER-VALID judges a server that refuses trailer fields.
+                [] => steps[0].ConnectionState == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail,
+                [>= 400] => TestVerdict.Warn,
+                [>= 200 and < 300] => HiddenRequestRan(steps[0].Response?.RawResponse) ? TestVerdict.Fail : TestVerdict.Pass,
+                var answers => RefusedTwiceAndClosed(answers, steps[0].ConnectionState) ? TestVerdict.Warn : TestVerdict.Fail
+            },
+            BehavioralAnalyzer = steps => DescribeAnswers(steps[0], "the trailer section")
+        };
+
+        yield return new SequenceTestCase
+        {
+            Id = "SMUG-PIPELINED-BODY-SMUGGLED-GET",
+            Description = "The body of a pipelined POST must not be run as a request",
+            Category = TestCategory.Smuggling,
+            RfcReference = "RFC 9112 §9.3.2",
+            Expected = new ExpectedBehavior
+            {
+                Description = "two responses, the second to the POST, or one and close (pass); a second response that does not show its request, or a close without any (warn); the body run as a request, or no answer to the POST (fail)"
+            },
+            Steps =
+            [
+                // One step: a server may keep the first response back until it has read the POST behind it.
+                new SequenceStep
+                {
+                    Label = "GET and the header section of a POST in one write, and the body of the POST 300 ms later",
+                    WaitForSecondResponse = TimeSpan.FromSeconds(5),
+                    SendPartsFactory = ctx =>
+                    [
+                        new SequenceSendPart
+                        {
+                            PayloadFactory = _ => MakeRequest(
+                                $"GET /echo HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n\r\n" +
+                                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: {HiddenRequest.Length}\r\n\r\n"),
+                            DelayAfter = TimeSpan.FromMilliseconds(300)
+                        },
+                        new SequenceSendPart { PayloadFactory = _ => MakeRequest(HiddenRequest) }
+                    ]
+                }
+            ],
+            Validator = steps =>
+            {
+                var raw = steps[0].Response?.RawResponse ?? "";
+                var answers = FinalStatuses(raw).Count;
+                if (answers > 2 || HiddenRequestRan(raw))
+                    return TestVerdict.Fail;
+                // Without the echo of its body, the second response cannot be told from one to the hidden request.
+                if (answers == 2)
+                {
+                    // The echo of the POST belongs behind the second status line.
+                    var second = System.Text.RegularExpressions.Regex.Matches(raw, @"HTTP/\d\.\d [2-9]\d\d")[1].Index;
+                    return ShowsRequestLine(raw[second..]) ? TestVerdict.Pass
+                        : ShowsRequestLine(raw[..second]) ? TestVerdict.Fail : TestVerdict.Warn;
+                }
+                if (steps[0].ConnectionState != ConnectionState.ClosedByServer)
+                    return TestVerdict.Fail;
+                // One answer and a close: no pipelining. No answer: nothing shows what became of the requests.
+                return answers == 1 ? TestVerdict.Pass : TestVerdict.Warn;
+            },
+            BehavioralAnalyzer = steps => DescribeAnswers(steps[0], "the body of the POST", expected: 2)
+        };
+
+        yield return new SequenceTestCase
+        {
+            Id = "SMUG-REJECTED-BODY-SMUGGLED-GET",
+            Description = "The body of a rejected request must not be run as the next request",
+            Category = TestCategory.Smuggling,
+            RfcReference = "RFC 9112 §9.3",
+            Expected = new ExpectedBehavior
+            {
+                Description = "400 or another error, or close (pass); one 2xx, or two refusals and close (warn); any other second response (fail)"
+            },
+            Steps =
+            [
+                new SequenceStep
+                {
+                    Label = "POST that is rejected for a space in front of a colon",
+                    WaitForSecondResponse = TimeSpan.FromMilliseconds(500),
+                    SendPartsFactory = ctx =>
+                    [
+                        new SequenceSendPart
+                        {
+                            PayloadFactory = _ => MakeRequest(
+                                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nX-Bad : v\r\nContent-Length: {HiddenRequest.Length}\r\n\r\n"),
+                            DelayAfter = TimeSpan.FromMilliseconds(300)
+                        },
+                        new SequenceSendPart { PayloadFactory = _ => MakeRequest(HiddenRequest) }
+                    ]
+                }
+            ],
+            Validator = steps => FinalStatuses(steps[0].Response?.RawResponse) switch
+            {
+                [] => steps[0].ConnectionState == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail,
+                [>= 400] => TestVerdict.Pass,
+                // RFC9110-5.6.2-SP-BEFORE-COLON judges a server that accepts the field.
+                [>= 200 and < 300] => TestVerdict.Warn,
+                var answers => RefusedTwiceAndClosed(answers, steps[0].ConnectionState) ? TestVerdict.Warn : TestVerdict.Fail
+            },
+            BehavioralAnalyzer = steps => DescribeAnswers(steps[0], "the body of the rejected POST")
+        };
+
+        yield return new SequenceTestCase
+        {
+            Id = "SMUG-UPGRADE-CL-BODY",
+            Description = "The body of a POST that offers an Upgrade must not be run as a request",
+            Category = TestCategory.Smuggling,
+            RfcReference = "RFC 9112 §9.3",
+            Expected = new ExpectedBehavior
+            {
+                Description = "one 2xx with the whole body, or 101 (pass); a refusal, a close or another body (warn); a second response (fail)"
+            },
+            Steps =
+            [
+                new SequenceStep
+                {
+                    Label = "POST with an h2c offer, and its body 300 ms later",
+                    WaitForSecondResponse = TimeSpan.FromMilliseconds(500),
+                    // curl --http2 sends these header fields for a POST. The pause separates them from the body.
+                    SendPartsFactory = ctx =>
+                    [
+                        new SequenceSendPart
+                        {
+                            PayloadFactory = _ => MakeRequest(
+                                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nConnection: Upgrade, HTTP2-Settings\r\nUpgrade: h2c\r\n" +
+                                $"HTTP2-Settings: AAMAAABkAAQAoAAAAAIAAAAA\r\nContent-Length: {HiddenRequest.Length}\r\n\r\n"),
+                            DelayAfter = TimeSpan.FromMilliseconds(300)
+                        },
+                        new SequenceSendPart { PayloadFactory = _ => MakeRequest(HiddenRequest) }
+                    ]
+                }
+            ],
+            Validator = steps =>
+            {
+                var state = steps[0].ConnectionState;
+                if (steps[0].Response is not { } response)
+                    return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
+                var answers = FinalStatuses(response.RawResponse);
+                if (answers.Count > 1 || HiddenRequestRan(response.RawResponse))
+                    return RefusedTwiceAndClosed(answers, state) ? TestVerdict.Warn : TestVerdict.Fail;
+                if (response.StatusCode == 101)
+                    return response.Headers.TryGetValue("Upgrade", out var protocol) && protocol.Equals("h2c", StringComparison.OrdinalIgnoreCase)
+                        ? TestVerdict.Pass
+                        : TestVerdict.Fail;
+                // A refusal is no smuggling: the body did not run. But the request is valid, and a common client sends it.
+                if (response.StatusCode is < 200 or >= 300)
+                    return response.StatusCode >= 400 ? TestVerdict.Warn : TestVerdict.Fail;
+                var body = DechunkedBody(response).TrimEnd('\r', '\n');
+                return body == HiddenRequest.TrimEnd('\r', '\n') || IsStaticResponse(body) ? TestVerdict.Pass : TestVerdict.Warn;
+            },
+            BehavioralAnalyzer = steps =>
+            {
+                if (steps[0].Response is not { } response
+                    || FinalStatuses(response.RawResponse).Count > 1
+                    || HiddenRequestRan(response.RawResponse))
+                    return DescribeAnswers(steps[0], "the body of the POST");
+                if (response.StatusCode == 101)
+                    return response.Headers.TryGetValue("Upgrade", out var protocol) ? $"Switched to {protocol}" : "101 without an Upgrade field";
+                if (response.StatusCode >= 400) return "Refused the request, and the body was not taken for another one";
+                if (response.StatusCode is < 200 or >= 300) return null;
+                var body = DechunkedBody(response).TrimEnd('\r', '\n');
+                if (IsStaticResponse(body)) return StaticNote;
+                return body == HiddenRequest.TrimEnd('\r', '\n') ? "Ignored the offer and read the body" : BodyNote(body);
             }
         };
 

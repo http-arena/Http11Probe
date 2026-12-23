@@ -10,7 +10,7 @@ weight: 30
 | **Category** | Smuggling |
 | **RFC** | [RFC 9112 Section 6.1](https://www.rfc-editor.org/rfc/rfc9112#section-6.1) |
 | **Requirement** | Unscored |
-| **Expected** | `400` or `2xx` |
+| **Expected** | `2xx`; `400` or close = Warn |
 
 ## What it sends
 
@@ -38,10 +38,10 @@ The underscore character (`_`) is explicitly included in the `tchar` production,
 
 ## Why this test is unscored
 
-`Transfer_Encoding` is a valid token but not the `Transfer-Encoding` header. The server is correct to ignore it as an unknown header (resulting in `2xx` using Content-Length for framing) or to reject it with `400` (strict policy). The test is unscored because neither response is wrong per the RFC.
+`Transfer_Encoding` is a valid token but not the `Transfer-Encoding` header. The server is correct to ignore it as an unknown header, which gives a `2xx` with Content-Length used for framing. RFC 9110 Section 5.1 asks for that: "Other recipients SHOULD ignore unrecognized header and trailer fields." A strict server may still refuse the request, so the test is unscored.
 
-**Pass:** Server rejects with `400` (strict, safe).
-**Warn:** Server accepts and responds `2xx` (treats it as unknown header, uses CL).
+**Pass:** Server accepts and responds `2xx` (treats it as an unknown header, uses CL).
+**Warn:** Server rejects with `400` or closes the connection. It refused a valid field, or it took the field for `Transfer-Encoding`: the body `hello` is not a valid chunk, so a server that makes that mistake answers `400` as well.
 
 ## Why it matters
 
@@ -81,10 +81,10 @@ The underscore (`_`) is explicitly listed as a valid `tchar` character. Therefor
 
 ### Scored / Unscored Justification
 
-This test is **unscored** because `Transfer_Encoding` is a syntactically valid but unregistered header name. The RFC does not mandate any specific behavior for unknown headers beyond ignoring them. A server that treats it as unknown and uses Content-Length is correct. A server that rejects with `400` is being defensively strict. Neither behavior violates the specification.
+This test is **unscored** because `Transfer_Encoding` is a syntactically valid but unregistered header name. The RFC does not mandate any specific behavior for unknown headers beyond ignoring them. A server that treats it as unknown and uses Content-Length is correct. A `400` can be deliberate strictness, or the sign of a server that normalized the name and then could not read `hello` as chunks. The response does not show which.
 
-- **Pass (400):** Strict rejection -- the server flags the suspicious header name.
-- **Warn (2xx):** Correct behavior -- the server treated `Transfer_Encoding` as an unknown header and used Content-Length.
+- **Pass (2xx):** Correct behavior -- the server treated `Transfer_Encoding` as an unknown header and used Content-Length.
+- **Warn (400 or close):** The server refused a valid field name, or mistook it for `Transfer-Encoding`.
 
 ### Smuggling Attack Scenarios
 

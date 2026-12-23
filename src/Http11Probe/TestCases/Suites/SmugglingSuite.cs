@@ -1115,7 +1115,7 @@ public static class SmugglingSuite
         yield return new TestCase
         {
             Id = "SMUG-TRANSFER_ENCODING",
-            Description = "Transfer_Encoding (underscore) header with CL — not a valid header but some parsers accept",
+            Description = "Transfer_Encoding (underscore) header with CL — a valid but unknown field that must not act as Transfer-Encoding",
             Category = TestCategory.Smuggling,
             RfcReference = "RFC 9112 §6.1",
             Scored = false,
@@ -1124,16 +1124,16 @@ public static class SmugglingSuite
             BehavioralAnalyzer = AnalyzeTeWithClFallback,
             Expected = new ExpectedBehavior
             {
-                Description = "400 or 2xx",
+                Description = "2xx; 400 or close = warn",
                 CustomValidator = (response, state) =>
                 {
+                    // A server that takes the field for Transfer-Encoding finds no valid chunk in "hello" and answers
+                    // 400, so a refusal is not a sign of safety here.
                     if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
                     if (response.StatusCode == 400)
-                        return TestVerdict.Pass;
-                    if (response.StatusCode is >= 200 and < 300)
                         return TestVerdict.Warn;
-                    return TestVerdict.Fail;
+                    return response.StatusCode is >= 200 and < 300 ? TestVerdict.Pass : TestVerdict.Fail;
                 }
             }
         };

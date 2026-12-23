@@ -89,6 +89,32 @@ public static class NormalizationSuite
         };
     }
 
+    /// <summary>
+    /// For a valid name the server does not know, such as Content_Length. RFC 9110 §5.1: recipients that are not
+    /// proxies "SHOULD ignore unrecognized header and trailer fields". Leaving the field alone, under its own name or
+    /// not at all, is correct, and refusing the request is not. Only turning it into the real field is dangerous.
+    /// </summary>
+    private static Func<HttpResponse?, ConnectionState, TestVerdict> MakeValidNameValidator(
+        string standardName, string sentName, string probeValue)
+    {
+        return (response, state) =>
+        {
+            if (response is null)
+                return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
+            if (response.StatusCode == 400)
+                return TestVerdict.Warn;
+            if (response.StatusCode is < 200 or >= 300)
+                return TestVerdict.Fail;
+            var body = response.Body ?? "";
+            // No echo, so nothing shows what became of the name.
+            if (string.IsNullOrWhiteSpace(body) || !body.Contains(':'))
+                return TestVerdict.Warn;
+            return CheckEchoHeaders(body, standardName, sentName, probeValue).normalized
+                ? TestVerdict.Fail
+                : TestVerdict.Pass;
+        };
+    }
+
     private static Func<HttpResponse?, string?> MakeAnalyzer(
         string standardName, string malformedName, string probeValue)
     {
@@ -179,8 +205,8 @@ public static class NormalizationSuite
                 $"POST /echo HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 11\r\nContent_Length: 99\r\n\r\nhello world"),
             Expected = new ExpectedBehavior
             {
-                Description = "Reject/drop (pass), normalize (fail), preserve (warn)",
-                CustomValidator = MakeValidator("Content-Length", "Content_Length", "99")
+                Description = "2xx with the name kept or dropped (pass), normalize (fail), 400 or close (warn)",
+                CustomValidator = MakeValidNameValidator("Content-Length", "Content_Length", "99")
             },
             BehavioralAnalyzer = MakeAnalyzer("Content-Length", "Content_Length", "99")
         };
@@ -244,8 +270,8 @@ public static class NormalizationSuite
                 $"POST /echo HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 11\r\nTransfer_Encoding: chunked\r\n\r\nhello world"),
             Expected = new ExpectedBehavior
             {
-                Description = "Reject/drop (pass), normalize (fail), preserve (warn)",
-                CustomValidator = MakeValidator("Transfer-Encoding", "Transfer_Encoding", "chunked")
+                Description = "2xx with the name kept or dropped (pass), normalize (fail), 400 or close (warn)",
+                CustomValidator = MakeValidNameValidator("Transfer-Encoding", "Transfer_Encoding", "chunked")
             },
             BehavioralAnalyzer = MakeAnalyzer("Transfer-Encoding", "Transfer_Encoding", "chunked")
         };

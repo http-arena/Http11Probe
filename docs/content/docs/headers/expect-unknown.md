@@ -75,7 +75,7 @@ The ABNF for the Expect header field defines only a single valid expectation val
 
 ### Scoring Justification
 
-**Unscored (MAY).** Since the RFC uses MAY rather than MUST or SHOULD, there is no normative obligation to return 417. The test is therefore unscored: 417 is recorded as Pass (the server actively recognized and rejected the unknown expectation) and 2xx is recorded as Warn (the server ignored the expectation, which is permitted but less informative). No result is recorded as Fail because neither behavior violates the specification.
+**Scored (MAY).** The RFC uses MAY, so no server is obliged to return 417, and both answers count toward the score: 417 is a Pass (the server recognized and rejected the unknown expectation), and 2xx is a Warn (the server ignored it, which is permitted but less informative). A close without an answer passes, too. Another status, or no answer at all, is a Fail.
 
 ## Sources
 

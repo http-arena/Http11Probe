@@ -47,8 +47,9 @@ The value `005` matches the `1*DIGIT` grammar, so it is technically valid. The R
 
 This is a **security vs. strict RFC compliance** tension. The value `005` is grammatically valid, so a server that accepts it and parses it as decimal 5 is not violating the RFC. However, if a front-end and back-end disagree on whether `005` means 5 (decimal) or 5 (octal), they agree by coincidence. For values like `010` (decimal 10 vs. octal 8), disagreement causes body boundary misalignment — a smuggling vector.
 
-**Pass:** Server rejects with `400` (strict, safe).
-**Warn:** Server accepts and responds `2xx` (RFC-valid but potentially risky in proxy chains).
+**Pass:** Server accepts with `2xx` and reads the value as decimal.
+
+**Warn:** Server rejects with `400` or closes the connection. That is stricter than the RFC asks, and safe.
 
 ## Deep Analysis
 

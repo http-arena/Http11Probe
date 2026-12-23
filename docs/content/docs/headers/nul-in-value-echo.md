@@ -46,8 +46,8 @@ Many languages and libraries treat NUL as a string terminator. If the NUL reache
 **Scored (MUST).**
 
 - **Pass:** `400` or connection close.
-- **Warn:** `2xx` with `X-Nul: a b` in the echo, the permitted replacement. Also Warn when the server returns a static body, so the value cannot be seen, or when the echo omits `X-Nul`. In both cases the NUL did not visibly reach the application.
-- **Fail:** `2xx` where the echo shows the NUL, or shows it removed instead of replaced; any other status; or a timeout.
+- **Warn:** `2xx` with `X-Nul: a b` in the echo, the permitted replacement. Also Warn when the server returns a static body, so the value cannot be seen, or when the echo shows the value nowhere. In both cases the NUL did not visibly reach the application.
+- **Fail:** `2xx` where the echo shows the NUL (under any name), or shows it removed instead of replaced; any other status; or a timeout.
 
 ## Sources
 

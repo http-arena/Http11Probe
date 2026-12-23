@@ -67,7 +67,7 @@ public static class ConsoleReporter
         if (result.Verdict == TestVerdict.Skip)
             return;
 
-        var raw = result.Response?.RawResponse;
+        var raw = result.Response?.RawResponse ?? result.BytesWithoutStatusLine;
         if (raw is null)
         {
             Console.ForegroundColor = ConsoleColor.DarkGray;

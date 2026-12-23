@@ -21,7 +21,7 @@ public static class CookieSuite
                 $"GET /echo HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nCookie: foo=bar\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                Description = "2xx with Cookie in body",
+                Description = "2xx with the cookie in the body (pass); 2xx without it (warn)",
                 CustomValidator = (response, state) =>
                 {
                     if (response is null)
@@ -29,9 +29,11 @@ public static class CookieSuite
                     if (response.StatusCode is < 200 or >= 300)
                         return TestVerdict.Fail;
                     var body = response.Body ?? "";
-                    return body.Contains("Cookie:", StringComparison.OrdinalIgnoreCase)
+                    // Some frameworks keep cookies apart from the other fields, so /echo does not show them. COOK-PARSED-BASIC asks
+                    // for the parsed cookie.
+                    return body.Contains("foo=bar", StringComparison.Ordinal)
                         ? TestVerdict.Pass
-                        : TestVerdict.Fail;
+                        : TestVerdict.Warn;
                 }
             },
             BehavioralAnalyzer = response =>
@@ -40,7 +42,7 @@ public static class CookieSuite
                 var body = response.Body ?? "";
                 if (body.Contains("foo=bar")) return "Cookie echoed: foo=bar";
                 if (body.Contains("Cookie:", StringComparison.OrdinalIgnoreCase)) return "Cookie header present but value differs";
-                return "Cookie header missing from echo";
+                return "Cookie not among the echoed fields";
             }
         };
 
@@ -124,7 +126,7 @@ public static class CookieSuite
             },
             Expected = new ExpectedBehavior
             {
-                Description = "400 (rejected) or 2xx without NUL",
+                Description = "400, or 2xx with the cookie but without NUL (pass); 2xx that does not show the cookie (warn)",
                 CustomValidator = (response, state) =>
                 {
                     if (response is null)
@@ -135,7 +137,10 @@ public static class CookieSuite
                     {
                         var body = response.Body ?? "";
                         // NUL preserved in output = dangerous
-                        return body.Contains('\0') ? TestVerdict.Fail : TestVerdict.Pass;
+                        if (body.Contains('\0'))
+                            return TestVerdict.Fail;
+                        // No cookie in the echo at all: the framework keeps cookies apart, and this answer does not show what it kept.
+                        return body.Contains("foo", StringComparison.Ordinal) ? TestVerdict.Pass : TestVerdict.Warn;
                     }
                     return TestVerdict.Fail; // 500 = crash
                 }
@@ -147,7 +152,8 @@ public static class CookieSuite
                 if (response.StatusCode is >= 200 and < 300)
                 {
                     var body = response.Body ?? "";
-                    return body.Contains('\0') ? "NUL byte preserved (dangerous)" : "NUL stripped or cookie dropped";
+                    if (body.Contains('\0')) return "NUL byte preserved (dangerous)";
+                    return body.Contains("foo", StringComparison.Ordinal) ? "NUL stripped" : "Cookie not among the echoed fields";
                 }
                 return $"Unexpected: {response.StatusCode}";
             }
@@ -167,7 +173,7 @@ public static class CookieSuite
             },
             Expected = new ExpectedBehavior
             {
-                Description = "400 (rejected) or 2xx without control chars",
+                Description = "400, or 2xx with the cookie but without control chars (pass); 2xx that does not show the cookie (warn)",
                 CustomValidator = (response, state) =>
                 {
                     if (response is null)
@@ -178,9 +184,10 @@ public static class CookieSuite
                     {
                         var body = response.Body ?? "";
                         // Control chars preserved = dangerous
-                        return body.Any(c => c is '\x01' or '\x02' or '\x03')
-                            ? TestVerdict.Fail
-                            : TestVerdict.Pass;
+                        if (body.Any(c => c is '\x01' or '\x02' or '\x03'))
+                            return TestVerdict.Fail;
+                        // No cookie in the echo at all: the framework keeps cookies apart, and this answer does not show what it kept.
+                        return body.Contains("foo", StringComparison.Ordinal) ? TestVerdict.Pass : TestVerdict.Warn;
                     }
                     return TestVerdict.Fail; // 500 = crash
                 }
@@ -192,9 +199,8 @@ public static class CookieSuite
                 if (response.StatusCode is >= 200 and < 300)
                 {
                     var body = response.Body ?? "";
-                    return body.Any(c => c is '\x01' or '\x02' or '\x03')
-                        ? "Control chars preserved (dangerous)"
-                        : "Control chars stripped or cookie dropped";
+                    if (body.Any(c => c is '\x01' or '\x02' or '\x03')) return "Control chars preserved (dangerous)";
+                    return body.Contains("foo", StringComparison.Ordinal) ? "Control chars stripped" : "Cookie not among the echoed fields";
                 }
                 return $"Unexpected: {response.StatusCode}";
             }
@@ -245,11 +251,11 @@ public static class CookieSuite
                 $"GET /echo HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nCookie: ===;;;\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                Description = "2xx or 400",
+                Description = "2xx or 400 (pass); close (warn)",
                 CustomValidator = (response, state) =>
                 {
                     if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
                     if (response.StatusCode is (>= 200 and < 300) or 400)
                         return TestVerdict.Pass;
                     return TestVerdict.Fail; // 500 = crash
@@ -267,7 +273,7 @@ public static class CookieSuite
         yield return new TestCase
         {
             Id = "COOK-MULTI-HEADER",
-            Description = "Two separate Cookie headers — should be folded per RFC 6265 §5.4",
+            Description = "Two separate Cookie headers — RFC 6265 §5.4 forbids clients to send them; do both arrive?",
             Category = TestCategory.Cookies,
             Scored = false,
             RfcLevel = RfcLevel.NotApplicable,
@@ -356,17 +362,18 @@ public static class CookieSuite
                 $"GET /cookie HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nCookie: foo=\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                Description = "2xx (no crash)",
+                Description = "2xx that shows foo (pass); 2xx without it, or 400 (warn)",
                 CustomValidator = (response, state) =>
                 {
                     if (response is null)
                         return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
                     if (response.StatusCode == 404)
                         return TestVerdict.Warn; // endpoint not available
+                    // An empty value is valid (RFC 6265 §4.1.1), so the cookie should come out as it went in.
                     if (response.StatusCode is >= 200 and < 300)
-                        return TestVerdict.Pass;
+                        return (response.Body ?? "").Contains("foo", StringComparison.Ordinal) ? TestVerdict.Pass : TestVerdict.Warn;
                     if (response.StatusCode == 400)
-                        return TestVerdict.Pass; // rejected but didn't crash
+                        return TestVerdict.Warn; // rejected but didn't crash
                     return TestVerdict.Fail; // 500 = crash
                 }
             },
@@ -395,17 +402,18 @@ public static class CookieSuite
                 $"GET /cookie HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nCookie: a=hello world; b=x=y\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                Description = "2xx (no crash)",
+                Description = "2xx that shows b=x=y (pass); 2xx without it, or 400 (warn)",
                 CustomValidator = (response, state) =>
                 {
                     if (response is null)
                         return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
                     if (response.StatusCode == 404)
                         return TestVerdict.Warn; // endpoint not available
+                    // A = inside the value is valid (RFC 6265 §4.1.1), so the cookie should come out as it went in.
                     if (response.StatusCode is >= 200 and < 300)
-                        return TestVerdict.Pass;
+                        return (response.Body ?? "").Contains("b=x=y", StringComparison.Ordinal) ? TestVerdict.Pass : TestVerdict.Warn;
                     if (response.StatusCode == 400)
-                        return TestVerdict.Pass; // rejected but didn't crash
+                        return TestVerdict.Warn; // rejected but didn't crash
                     return TestVerdict.Fail; // 500 = crash
                 }
             },

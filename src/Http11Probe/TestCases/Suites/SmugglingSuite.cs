@@ -115,7 +115,12 @@ public static class SmugglingSuite
         var body = r.Body ?? "";
         if (!r.Headers.TryGetValue("Transfer-Encoding", out var te)
             || !te.Contains("chunked", StringComparison.OrdinalIgnoreCase))
-            return body;
+        {
+            // What follows the declared length is another response, not a part of this body.
+            return r.Headers.TryGetValue("Content-Length", out var length) && int.TryParse(length, out var octets) && octets < body.Length
+                ? body[..octets]
+                : body;
+        }
         var sb = new StringBuilder();
         var pos = 0;
         while (pos < body.Length)
@@ -154,12 +159,21 @@ public static class SmugglingSuite
     }
 
     /// <summary>
+    /// For a first request whose body a server may leave unread: true if the server parsed that body as a request of its own.
+    /// The answer to it comes right behind the first one, or in place of the answer to the follow-up, a plain GET.
+    /// RFC 9112 §9.3: "A server MUST read the entire request message body or close the connection after sending its response".
+    /// </summary>
+    private static bool ParsedBodyAsRequest(IReadOnlyList<StepResult> steps) =>
+        System.Text.RegularExpressions.Regex.Count(steps[0].Response?.RawResponse ?? "", @"HTTP/\d\.\d [2-9]\d\d") > 1
+        || steps[1].Response?.StatusCode == 400;
+
+    /// <summary>
     /// For a malformed chunk line whose only valid reading is "5 octets of chunk data": rejecting passes, and accepting
     /// is a recovery the RFCs allow (RFC 9110 §2.4; RFC 9112 §7.1.1 "MUST ignore unrecognized chunk extensions") as
     /// long as the chunk boundary stays where the sender put it, which the echo of "hello" shows. Any other body
     /// means the line was read differently, and the message boundary moved.
     /// </summary>
-    private static TestVerdict ChunkLineEchoValidator(HttpResponse? response, ConnectionState state)
+    internal static TestVerdict ChunkLineEchoValidator(HttpResponse? response, ConnectionState state)
     {
         if (response is null)
             return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
@@ -182,6 +196,11 @@ public static class SmugglingSuite
     private static string Truncate(string s) => s.Length > 40 ? s[..40] + "..." : s;
 
     private static bool IsDigit(char c) => c is >= '0' and <= '9';
+
+    /// <summary>Status of every response read in a step: the answers to pipelined requests can arrive together.</summary>
+    private static IEnumerable<int> AllStatuses(StepResult step) =>
+        System.Text.RegularExpressions.Regex.Matches(step.Response?.RawResponse ?? "", @"HTTP/\d\.\d (\d{3})")
+            .Select(m => int.Parse(m.Groups[1].Value));
 
     // Detect multiple HTTP responses in a single read buffer (e.g., when embedded request bytes are parsed as a second request).
     // We intentionally match the status line prefix pattern rather than "HTTP/" anywhere to avoid
@@ -309,18 +328,20 @@ public static class SmugglingSuite
             Category = TestCategory.Smuggling,
             RfcReference = "RFC 9112 §6.1",
             PayloadFactory = ctx => MakeRequest(
-                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: xchunked\r\nContent-Length: 5\r\n\r\nhello"),
-            BehavioralAnalyzer = AnalyzeTeWithClFallback,
+                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: xchunked\r\nContent-Length: 23\r\n\r\nD\r\nhello-bananas\r\n0\r\n\r\n"),
+            BehavioralAnalyzer = AnalyzeClTeBoth,
             Expected = new ExpectedBehavior
             {
-                Description = "400/501 or close",
+                Description = "400 or close (pass), 501 (warn)",
                 CustomValidator = (response, state) =>
                 {
                     if (response is null)
                         return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
-                    return response.StatusCode is 400 or 501
-                        ? TestVerdict.Pass
-                        : TestVerdict.Fail;
+                    if (response.StatusCode == 400)
+                        return TestVerdict.Pass;
+                    // RFC 9112 §6.1 recommends 501 for a coding the server does not know, but chunked is not the final
+                    // coding here, and §6.3 says the server "MUST respond with the 400 (Bad Request) status code".
+                    return response.StatusCode == 501 ? TestVerdict.Warn : TestVerdict.Fail;
                 }
             }
         };
@@ -346,14 +367,14 @@ public static class SmugglingSuite
             Id = "SMUG-TE-SP-BEFORE-COLON",
             Description = "Transfer-Encoding with space before colon must be rejected",
             Category = TestCategory.Smuggling,
-            RfcReference = "RFC 9112 §5",
+            RfcReference = "RFC 9112 §5.1",
             PayloadFactory = ctx => MakeRequest(
-                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding : chunked\r\nContent-Length: 5\r\n\r\nhello"),
-            BehavioralAnalyzer = AnalyzeTeWithClFallback,
+                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding : chunked\r\nContent-Length: 23\r\n\r\nD\r\nhello-bananas\r\n0\r\n\r\n"),
+            BehavioralAnalyzer = AnalyzeClTeBoth,
             Expected = new ExpectedBehavior
             {
-                ExpectedStatus = StatusCodeRange.Exact(400),
-                AllowConnectionClose = true
+                // RFC 9112 §5.1 names the status code, so a close without an answer does not meet it.
+                ExpectedStatus = StatusCodeRange.Exact(400)
             }
         };
 
@@ -387,15 +408,16 @@ public static class SmugglingSuite
             },
             Expected = new ExpectedBehavior
             {
-                Description = "400 or close preferred; 2xx acceptable",
+                Description = "400 or close (pass), 2xx + close (warn), 2xx and kept open (fail)",
                 CustomValidator = (response, state) =>
                 {
-                    if (response is not null && response.StatusCode == 400)
+                    if (response is null)
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
+                    if (response.StatusCode == 400)
                         return TestVerdict.Pass;
-                    if (state == ConnectionState.ClosedByServer)
-                        return TestVerdict.Pass;
-                    if (response is not null && response.StatusCode is >= 200 and < 300)
-                        return TestVerdict.Warn;
+                    // RFC 9112 §6.1: a server that serves such a request "MUST close the connection after responding".
+                    if (response.StatusCode is >= 200 and < 300)
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
                     return TestVerdict.Fail;
                 }
             }
@@ -416,15 +438,16 @@ public static class SmugglingSuite
             },
             Expected = new ExpectedBehavior
             {
-                Description = "400 or close preferred; 2xx acceptable",
+                Description = "400 or close (pass), 2xx + close (warn), 2xx and kept open (fail)",
                 CustomValidator = (response, state) =>
                 {
-                    if (response is not null && response.StatusCode == 400)
+                    if (response is null)
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
+                    if (response.StatusCode == 400)
                         return TestVerdict.Pass;
-                    if (state == ConnectionState.ClosedByServer)
-                        return TestVerdict.Pass;
-                    if (response is not null && response.StatusCode is >= 200 and < 300)
-                        return TestVerdict.Warn;
+                    // RFC 9112 §6.1: a server that serves such a request "MUST close the connection after responding".
+                    if (response.StatusCode is >= 200 and < 300)
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
                     return TestVerdict.Fail;
                 }
             }
@@ -433,27 +456,17 @@ public static class SmugglingSuite
         yield return new TestCase
         {
             Id = "SMUG-CL-TRAILING-SPACE",
-            Description = "Content-Length with trailing space — OWS trimming is valid per RFC 9110 §5.5",
+            Description = "Content-Length with a space behind the value — valid whitespace, must be accepted",
             Category = TestCategory.Smuggling,
-            RfcLevel = RfcLevel.Should,
             RfcReference = "RFC 9110 §5.5",
             PayloadFactory = ctx => MakeRequest(
                 $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 5 \r\n\r\nhello"),
             Expected = new ExpectedBehavior
             {
-                Description = "2xx (pass), 400 or close (warn)",
-                CustomValidator = (response, state) =>
-                {
-                    // The value is valid: RFC 9110 §5.5 says a parser MUST exclude leading and trailing whitespace
-                    // before evaluating it. Accepting is correct; rejecting is strict but harmless.
-                    if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
-                    if (response.StatusCode is >= 200 and < 300)
-                        return TestVerdict.Pass;
-                    if (response.StatusCode == 400)
-                        return TestVerdict.Warn;
-                    return TestVerdict.Fail;
-                }
+                Description = "2xx + echo",
+                // RFC 9110 §5.5: a parser "MUST exclude such whitespace prior to evaluating the field value", so this is
+                // Content-Length: 5. A refusal is wrong, and so is reading another length out of it.
+                CustomValidator = ComplianceSuite.EchoValidator("hello")
             }
         };
 
@@ -477,27 +490,17 @@ public static class SmugglingSuite
         yield return new TestCase
         {
             Id = "SMUG-CL-EXTRA-LEADING-SP",
-            Description = "Content-Length with extra leading whitespace (double space OWS)",
+            Description = "Content-Length with two spaces before the value — valid whitespace, must be accepted",
             Category = TestCategory.Smuggling,
-            RfcLevel = RfcLevel.Should,
             RfcReference = "RFC 9110 §5.5",
             PayloadFactory = ctx => MakeRequest(
                 $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length:  5\r\n\r\nhello"),
             Expected = new ExpectedBehavior
             {
-                Description = "2xx (pass), 400 or close (warn)",
-                CustomValidator = (response, state) =>
-                {
-                    // The value is valid: RFC 9110 §5.5 says a parser MUST exclude leading and trailing whitespace
-                    // before evaluating it. Accepting is correct; rejecting is strict but harmless.
-                    if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
-                    if (response.StatusCode is >= 200 and < 300)
-                        return TestVerdict.Pass;
-                    if (response.StatusCode == 400)
-                        return TestVerdict.Warn;
-                    return TestVerdict.Fail;
-                }
+                Description = "2xx + echo",
+                // RFC 9110 §5.5: a parser "MUST exclude such whitespace prior to evaluating the field value", so this is
+                // Content-Length: 5. A refusal is wrong, and so is reading another length out of it.
+                CustomValidator = ComplianceSuite.EchoValidator("hello")
             }
         };
 
@@ -667,8 +670,8 @@ public static class SmugglingSuite
             Category = TestCategory.Smuggling,
             RfcReference = "RFC 9112 §6.1",
             PayloadFactory = ctx => MakeRequest(
-                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: \r\nContent-Length: 5\r\n\r\nhello"),
-            BehavioralAnalyzer = AnalyzeTeWithClFallback,
+                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: \r\nContent-Length: 23\r\n\r\nD\r\nhello-bananas\r\n0\r\n\r\n"),
+            BehavioralAnalyzer = AnalyzeClTeBoth,
             Expected = new ExpectedBehavior
             {
                 Description = "400 or close (pass), 501 (warn)",
@@ -700,8 +703,8 @@ public static class SmugglingSuite
             Category = TestCategory.Smuggling,
             RfcReference = "RFC 9112 §6.1",
             PayloadFactory = ctx => MakeRequest(
-                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked\r\nTransfer-Encoding: identity\r\nContent-Length: 5\r\n\r\nhello"),
-            BehavioralAnalyzer = AnalyzeTeWithClFallback,
+                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked\r\nTransfer-Encoding: identity\r\nContent-Length: 23\r\n\r\nD\r\nhello-bananas\r\n0\r\n\r\n"),
+            BehavioralAnalyzer = AnalyzeClTeBoth,
             Expected = new ExpectedBehavior
             {
                 Description = "400 or close (pass), 501 (warn)",
@@ -789,6 +792,30 @@ public static class SmugglingSuite
 
         yield return new TestCase
         {
+            Id = "SMUG-CL-FORMFEED",
+            Description = "Form feed before the Content-Length digits must be rejected",
+            Category = TestCategory.Smuggling,
+            RfcReference = "RFC 9110 §8.6",
+            PayloadFactory = ctx => MakeRequest(
+                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: \f5\r\n\r\nhello"),
+            Expected = new ExpectedBehavior
+            {
+                ExpectedStatus = StatusCodeRange.Exact(400),
+                AllowConnectionClose = true
+            },
+            BehavioralAnalyzer = response =>
+            {
+                if (response is null || response.StatusCode is < 200 or >= 300) return null;
+                var body = DechunkedBody(response).TrimEnd('\r', '\n');
+                if (IsStaticResponse(body)) return StaticNote;
+                return body.StartsWith("hello", StringComparison.Ordinal)
+                    ? "Took the form feed for whitespace and read the length as 5"
+                    : "Accepted without the body";
+            }
+        };
+
+        yield return new TestCase
+        {
             Id = "SMUG-CHUNK-LEADING-SP",
             Description = "Chunk size with leading space must be rejected",
             Category = TestCategory.Smuggling,
@@ -841,6 +868,7 @@ public static class SmugglingSuite
             },
             Expected = new ExpectedBehavior
             {
+                BytesAfterRequest = true,
                 Description = "400 or close (pass); LF read as the line end, \"ABCDE\" (warn); LF kept inside the extension, \"0\" (fail)",
                 CustomValidator = (response, state) =>
                 {
@@ -885,6 +913,29 @@ public static class SmugglingSuite
 
         yield return new TestCase
         {
+            Id = "SMUG-CHUNK-DATA-TERM-XX",
+            Description = "Two other octets instead of the CRLF behind the chunk data must be rejected",
+            Category = TestCategory.Smuggling,
+            RfcLevel = RfcLevel.NotApplicable,
+            RfcReference = "RFC 9112 §7.1",
+            // A parser that skips two octets without looking at them stays in step only here: it loses its place in
+            // SMUG-CHUNK-SPILL, SMUG-CHUNK-LF-TERM and SMUG-CHUNK-MISSING-TRAILING-CRLF, and refuses those.
+            PayloadFactory = ctx => MakeRequest(
+                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhelloXX0\r\n\r\n"),
+            Expected = new ExpectedBehavior
+            {
+                ExpectedStatus = StatusCodeRange.Exact(400),
+                AllowConnectionClose = true
+            },
+            BehavioralAnalyzer = response => response?.StatusCode is not (>= 200 and < 300)
+                ? null
+                : DechunkedBody(response).TrimEnd('\r', '\n') == "hello"
+                    ? "Took XX for the end of the chunk"
+                    : "Accepted, but the application did not get the data of the chunk"
+        };
+
+        yield return new TestCase
+        {
             Id = "SMUG-CHUNK-LF-TERM",
             Description = "Bare LF as chunk data terminator — server MAY accept bare LF per RFC 9112 §2.2",
             Category = TestCategory.Smuggling,
@@ -899,17 +950,8 @@ public static class SmugglingSuite
             Expected = new ExpectedBehavior
             {
                 Description = "400 or 2xx",
-                CustomValidator = (response, state) =>
-                {
-                    if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
-                    if (response.StatusCode == 400)
-                        return TestVerdict.Pass;
-                    // RFC 9112 §2.2: MAY recognize bare LF as line terminator
-                    if (response.StatusCode is >= 200 and < 300)
-                        return TestVerdict.Warn;
-                    return TestVerdict.Fail;
-                }
+                // RFC 9112 §2.2: MAY recognize bare LF as line terminator. The echo shows whether the server read the message.
+                CustomValidator = ChunkLineEchoValidator
             }
         };
 
@@ -973,14 +1015,14 @@ public static class SmugglingSuite
             {
                 var before = Encoding.ASCII.GetBytes($"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: ");
                 byte[] vtab = [0x0b];
-                var after = Encoding.ASCII.GetBytes("chunked\r\nContent-Length: 5\r\n\r\nhello");
+                var after = Encoding.ASCII.GetBytes("chunked\r\nContent-Length: 23\r\n\r\nD\r\nhello-bananas\r\n0\r\n\r\n");
                 var payload = new byte[before.Length + vtab.Length + after.Length];
                 before.CopyTo(payload, 0);
                 vtab.CopyTo(payload, before.Length);
                 after.CopyTo(payload, before.Length + vtab.Length);
                 return payload;
             },
-            BehavioralAnalyzer = AnalyzeTeWithClFallback,
+            BehavioralAnalyzer = AnalyzeClTeBoth,
             Expected = new ExpectedBehavior
             {
                 Description = "400 or close (pass), 501 (warn)",
@@ -998,14 +1040,14 @@ public static class SmugglingSuite
             {
                 var before = Encoding.ASCII.GetBytes($"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: ");
                 byte[] ff = [0x0c];
-                var after = Encoding.ASCII.GetBytes("chunked\r\nContent-Length: 5\r\n\r\nhello");
+                var after = Encoding.ASCII.GetBytes("chunked\r\nContent-Length: 23\r\n\r\nD\r\nhello-bananas\r\n0\r\n\r\n");
                 var payload = new byte[before.Length + ff.Length + after.Length];
                 before.CopyTo(payload, 0);
                 ff.CopyTo(payload, before.Length);
                 after.CopyTo(payload, before.Length + ff.Length);
                 return payload;
             },
-            BehavioralAnalyzer = AnalyzeTeWithClFallback,
+            BehavioralAnalyzer = AnalyzeClTeBoth,
             Expected = new ExpectedBehavior
             {
                 Description = "400 or close (pass), 501 (warn)",
@@ -1023,18 +1065,43 @@ public static class SmugglingSuite
             {
                 var before = Encoding.ASCII.GetBytes($"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked");
                 byte[] nul = [0x00];
-                var after = Encoding.ASCII.GetBytes("\r\nContent-Length: 5\r\n\r\nhello");
+                var after = Encoding.ASCII.GetBytes("\r\nContent-Length: 23\r\n\r\nD\r\nhello-bananas\r\n0\r\n\r\n");
                 var payload = new byte[before.Length + nul.Length + after.Length];
                 before.CopyTo(payload, 0);
                 nul.CopyTo(payload, before.Length);
                 after.CopyTo(payload, before.Length + nul.Length);
                 return payload;
             },
-            BehavioralAnalyzer = AnalyzeTeWithClFallback,
+            BehavioralAnalyzer = AnalyzeClTeBoth,
             Expected = new ExpectedBehavior
             {
                 ExpectedStatus = StatusCodeRange.Exact(400),
                 AllowConnectionClose = true
+            }
+        };
+
+        yield return new TestCase
+        {
+            Id = "SMUG-TE-VTAB-NO-CL",
+            Description = "Vertical tab before 'chunked' must be rejected without a Content-Length next to it, too",
+            Category = TestCategory.Smuggling,
+            RfcReference = "RFC 9112 §6.3",
+            // A server that refuses every request with both fields never shows in SMUG-TE-VTAB how it reads the value.
+            PayloadFactory = ctx => MakeRequest(
+                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: \vchunked\r\n\r\nD\r\nhello-bananas\r\n0\r\n\r\n"),
+            BehavioralAnalyzer = response =>
+            {
+                if (response is null || response.StatusCode is < 200 or >= 300) return null;
+                var body = DechunkedBody(response).TrimEnd('\r', '\n');
+                if (IsStaticResponse(body)) return StaticNote;
+                return body.StartsWith("hello-bananas", StringComparison.Ordinal)
+                    ? "Took the vertical tab for whitespace and decoded the body as chunked"
+                    : "Accepted without the body";
+            },
+            Expected = new ExpectedBehavior
+            {
+                Description = "400 or close (pass), 501 (warn)",
+                CustomValidator = ChunkedNotFinalValidator
             }
         };
 
@@ -1056,18 +1123,10 @@ public static class SmugglingSuite
             },
             Expected = new ExpectedBehavior
             {
+                BytesAfterRequest = true,
                 Description = "400 or 2xx",
-                CustomValidator = (response, state) =>
-                {
-                    if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
-                    if (response.StatusCode == 400)
-                        return TestVerdict.Pass;
-                    // RFC 9112 §2.2: MAY recognize bare LF as line terminator
-                    if (response.StatusCode is >= 200 and < 300)
-                        return TestVerdict.Warn;
-                    return TestVerdict.Fail;
-                }
+                // RFC 9112 §2.2: MAY recognize bare LF as line terminator. The echo shows whether the server read the message.
+                CustomValidator = ChunkLineEchoValidator
             }
         };
 
@@ -1076,20 +1135,22 @@ public static class SmugglingSuite
             Id = "SMUG-TE-IDENTITY",
             Description = "Transfer-Encoding: identity (deprecated) with CL must be rejected",
             Category = TestCategory.Smuggling,
-            RfcReference = "RFC 9112 §7",
+            RfcReference = "RFC 9112 §6.3",
             PayloadFactory = ctx => MakeRequest(
-                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: identity\r\nContent-Length: 5\r\n\r\nhello"),
-            BehavioralAnalyzer = AnalyzeTeWithClFallback,
+                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: identity\r\nContent-Length: 23\r\n\r\nD\r\nhello-bananas\r\n0\r\n\r\n"),
+            BehavioralAnalyzer = AnalyzeClTeBoth,
             Expected = new ExpectedBehavior
             {
-                Description = "400/501 or close",
+                Description = "400 or close (pass), 501 (warn)",
                 CustomValidator = (response, state) =>
                 {
                     if (response is null)
                         return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
-                    return response.StatusCode is 400 or 501
-                        ? TestVerdict.Pass
-                        : TestVerdict.Fail;
+                    if (response.StatusCode == 400)
+                        return TestVerdict.Pass;
+                    // RFC 9112 §6.1 recommends 501 for a coding the server does not know, but chunked is not the final
+                    // coding here, and §6.3 says the server "MUST respond with the 400 (Bad Request) status code".
+                    return response.StatusCode == 501 ? TestVerdict.Warn : TestVerdict.Fail;
                 }
             }
         };
@@ -1115,25 +1176,29 @@ public static class SmugglingSuite
         yield return new TestCase
         {
             Id = "SMUG-TRANSFER_ENCODING",
-            Description = "Transfer_Encoding (underscore) header with CL — not a valid header but some parsers accept",
+            Description = "Transfer_Encoding (underscore) header with CL — a valid but unknown field that must not act as Transfer-Encoding",
             Category = TestCategory.Smuggling,
+            RfcLevel = RfcLevel.NotApplicable,
             RfcReference = "RFC 9112 §6.1",
             Scored = false,
             PayloadFactory = ctx => MakeRequest(
-                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer_Encoding: chunked\r\nContent-Length: 5\r\n\r\nhello"),
-            BehavioralAnalyzer = AnalyzeTeWithClFallback,
+                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer_Encoding: chunked\r\nContent-Length: 23\r\n\r\nD\r\nhello-bananas\r\n0\r\n\r\n"),
+            BehavioralAnalyzer = AnalyzeClTeBoth,
             Expected = new ExpectedBehavior
             {
-                Description = "400 or 2xx",
+                Description = "2xx (pass), 400 or close (warn), body decoded as chunks (fail)",
                 CustomValidator = (response, state) =>
                 {
                     if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
                     if (response.StatusCode == 400)
-                        return TestVerdict.Pass;
-                    if (response.StatusCode is >= 200 and < 300)
                         return TestVerdict.Warn;
-                    return TestVerdict.Fail;
+                    if (response.StatusCode is < 200 or >= 300)
+                        return TestVerdict.Fail;
+                    // The decoded body means the server took the unknown field for Transfer-Encoding.
+                    return DechunkedBody(response).TrimEnd('\r', '\n') == "hello-bananas"
+                        ? TestVerdict.Fail
+                        : TestVerdict.Pass;
                 }
             }
         };
@@ -1143,6 +1208,7 @@ public static class SmugglingSuite
             Id = "SMUG-CL-COMMA-SAME",
             Description = "Content-Length with comma-separated identical values — some servers merge",
             Category = TestCategory.Smuggling,
+            RfcLevel = RfcLevel.May,
             RfcReference = "RFC 9110 §8.6",
             Scored = false,
             PayloadFactory = ctx => MakeRequest(
@@ -1150,16 +1216,8 @@ public static class SmugglingSuite
             Expected = new ExpectedBehavior
             {
                 Description = "400 or 2xx",
-                CustomValidator = (response, state) =>
-                {
-                    if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
-                    if (response.StatusCode == 400)
-                        return TestVerdict.Pass;
-                    if (response.StatusCode is >= 200 and < 300)
-                        return TestVerdict.Warn;
-                    return TestVerdict.Fail;
-                }
+                // The echo shows whether a 2xx read the list as 5 or left the body on the connection.
+                CustomValidator = ChunkLineEchoValidator
             }
         };
 
@@ -1168,6 +1226,7 @@ public static class SmugglingSuite
             Id = "SMUG-CL-COMMA-TRIPLE",
             Description = "Content-Length with three comma-separated identical values — extended merge test",
             Category = TestCategory.Smuggling,
+            RfcLevel = RfcLevel.May,
             RfcReference = "RFC 9110 §8.6",
             Scored = false,
             PayloadFactory = ctx => MakeRequest(
@@ -1175,16 +1234,8 @@ public static class SmugglingSuite
             Expected = new ExpectedBehavior
             {
                 Description = "400 or 2xx",
-                CustomValidator = (response, state) =>
-                {
-                    if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
-                    if (response.StatusCode == 400)
-                        return TestVerdict.Pass;
-                    if (response.StatusCode is >= 200 and < 300)
-                        return TestVerdict.Warn;
-                    return TestVerdict.Fail;
-                }
+                // The echo shows whether a 2xx read the list as 5 or left the body on the connection.
+                CustomValidator = ChunkLineEchoValidator
             }
         };
 
@@ -1193,24 +1244,16 @@ public static class SmugglingSuite
             Id = "SMUG-CHUNKED-WITH-PARAMS",
             Description = "Transfer-Encoding: chunked;ext=val — parameters on chunked encoding",
             Category = TestCategory.Smuggling,
+            RfcLevel = RfcLevel.Should,
             Scored = false,
-            RfcReference = "RFC 9112 §7",
+            RfcReference = "RFC 9112 §7.1",
             PayloadFactory = ctx => MakeRequest(
-                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked;ext=val\r\nContent-Length: 5\r\n\r\nhello"),
-            BehavioralAnalyzer = AnalyzeTeWithClFallback,
+                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked;ext=val\r\nContent-Length: 23\r\n\r\nD\r\nhello-bananas\r\n0\r\n\r\n"),
+            BehavioralAnalyzer = AnalyzeClTeBoth,
             Expected = new ExpectedBehavior
             {
-                Description = "400 or 2xx",
-                CustomValidator = (response, state) =>
-                {
-                    if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
-                    if (response.StatusCode == 400)
-                        return TestVerdict.Pass;
-                    if (response.StatusCode is >= 200 and < 300)
-                        return TestVerdict.Warn;
-                    return TestVerdict.Fail;
-                }
+                Description = "400 or close (pass), 501 (warn), chunked framing + close (warn), CL framing or kept open (fail)",
+                CustomValidator = TeClFramingValidator(TestVerdict.Pass)
             }
         };
 
@@ -1225,16 +1268,14 @@ public static class SmugglingSuite
                 $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 5\r\nExpect: 100-continue\r\n\r\nhello"),
             Expected = new ExpectedBehavior
             {
-                Description = "100, 400 or 2xx",
+                Description = "100 or 2xx (pass); 400, 417 or close (warn)",
                 CustomValidator = (response, state) =>
                 {
-                    if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
-                    if (response.StatusCode == 400)
+                    // The request is valid. RFC 9110 §10.1.1: the server sends a 100, or leaves it out because the content is already
+                    // there ("A server MAY omit sending a 100 (Continue) response if it has already received some or all of the content").
+                    if (response?.StatusCode is 100 or >= 200 and < 300)
                         return TestVerdict.Pass;
-                    if (response.StatusCode == 100)
-                        return TestVerdict.Warn;
-                    if (response.StatusCode is >= 200 and < 300)
+                    if (response is null ? state == ConnectionState.ClosedByServer : response.StatusCode is 400 or 417)
                         return TestVerdict.Warn;
                     return TestVerdict.Fail;
                 }
@@ -1353,12 +1394,13 @@ public static class SmugglingSuite
                 $"HEAD / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 5\r\n\r\nhello"),
             Expected = new ExpectedBehavior
             {
-                Description = "400 or 2xx",
+                Description = "400/405 or 2xx",
                 CustomValidator = (response, state) =>
                 {
                     if (response is null)
                         return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
-                    if (response.StatusCode == 400)
+                    // 405: the server does not support HEAD on this resource, so it refused the request.
+                    if (response.StatusCode is 400 or 405)
                         return TestVerdict.Pass;
                     if (response.StatusCode is >= 200 and < 300)
                         return TestVerdict.Warn;
@@ -1527,21 +1569,12 @@ public static class SmugglingSuite
             Scored = false,
             RfcReference = "RFC 9110 §5.5",
             PayloadFactory = ctx => MakeRequest(
-                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding:\tchunked\r\nContent-Length: 5\r\n\r\nhello"),
-            BehavioralAnalyzer = AnalyzeTeWithClFallback,
+                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding:\tchunked\r\nContent-Length: 23\r\n\r\nD\r\nhello-bananas\r\n0\r\n\r\n"),
+            BehavioralAnalyzer = AnalyzeClTeBoth,
             Expected = new ExpectedBehavior
             {
-                Description = "400 or 2xx",
-                CustomValidator = (response, state) =>
-                {
-                    if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
-                    if (response.StatusCode == 400)
-                        return TestVerdict.Pass;
-                    if (response.StatusCode is >= 200 and < 300)
-                        return TestVerdict.Warn;
-                    return TestVerdict.Fail;
-                }
+                Description = "400 or close (pass), chunked framing + close (warn), CL framing or kept open (fail)",
+                CustomValidator = TeClFramingValidator(TestVerdict.Fail)
             }
         };
 
@@ -1556,16 +1589,17 @@ public static class SmugglingSuite
                 $"GET http://other.example.com/ HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                Description = "400 or 2xx",
+                Description = "2xx; 400 or close = warn",
                 CustomValidator = (response, state) =>
                 {
+                    // RFC 9112 §3.2.2: the server "MUST ignore the received Host header field", so refusing the
+                    // request because the two differ is not what the RFC asks for. COMP-HOST-EMPTY-ABSOLUTE-FORM
+                    // rests on the same sentence and scores the same way.
                     if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
                     if (response.StatusCode == 400)
-                        return TestVerdict.Pass;
-                    if (response.StatusCode is >= 200 and < 300)
                         return TestVerdict.Warn;
-                    return TestVerdict.Fail;
+                    return response.StatusCode is >= 200 and < 300 ? TestVerdict.Pass : TestVerdict.Fail;
                 }
             }
         };
@@ -1580,8 +1614,7 @@ public static class SmugglingSuite
                 $"GET / HTTP/1.1\r\nHost: {ctx.HostHeader}, other.example.com\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
-                ExpectedStatus = StatusCodeRange.Exact(400),
-                AllowConnectionClose = true
+                ExpectedStatus = StatusCodeRange.Exact(400)
             }
         };
 
@@ -1679,8 +1712,8 @@ public static class SmugglingSuite
                 // Server returned 2xx — did it close the connection?
                 if (step1.Response?.StatusCode is >= 200 and < 300)
                 {
-                    // Connection closed after step 1 → step 2 didn't execute → correct
-                    if (!step2.Executed)
+                    // Connection closed after step 1 → step 2 didn't execute, or found the connection closed → correct
+                    if (!step2.Executed || step2 is { Response: null, ConnectionState: ConnectionState.ClosedByServer })
                         return TestVerdict.Pass;
 
                     // Step 2 executed → connection was kept open → MUST-close violated
@@ -1700,7 +1733,7 @@ public static class SmugglingSuite
                     return "Connection closed — safe";
                 if (step1.Response?.StatusCode is >= 200 and < 300)
                 {
-                    if (!step2.Executed)
+                    if (!step2.Executed || step2 is { Response: null, ConnectionState: ConnectionState.ClosedByServer })
                         return $"Accepted with {step1.Response.StatusCode}, then closed connection (RFC-compliant)";
                     return $"Accepted with {step1.Response.StatusCode} but kept connection open — follow-up GET returned {step2.Response?.StatusCode.ToString() ?? "no response"}";
                 }
@@ -1746,7 +1779,7 @@ public static class SmugglingSuite
                 if (!step1.Executed || step1.ConnectionState == ConnectionState.ClosedByServer)
                     return TestVerdict.Pass;
                 if (step1.Response?.StatusCode is >= 200 and < 300)
-                    return !step2.Executed ? TestVerdict.Pass : TestVerdict.Fail;
+                    return !step2.Executed || step2 is { Response: null, ConnectionState: ConnectionState.ClosedByServer } ? TestVerdict.Pass : TestVerdict.Fail;
                 return TestVerdict.Fail;
             },
             BehavioralAnalyzer = steps =>
@@ -1760,7 +1793,7 @@ public static class SmugglingSuite
                     return "Connection closed — safe";
                 if (step1.Response?.StatusCode is >= 200 and < 300)
                 {
-                    if (!step2.Executed)
+                    if (!step2.Executed || step2 is { Response: null, ConnectionState: ConnectionState.ClosedByServer })
                         return $"Accepted with {step1.Response.StatusCode}, then closed connection (RFC-compliant)";
                     return $"Accepted with {step1.Response.StatusCode} but kept connection open — follow-up GET returned {step2.Response?.StatusCode.ToString() ?? "no response"}";
                 }
@@ -2534,23 +2567,24 @@ public static class SmugglingSuite
         yield return new SequenceTestCase
         {
             Id = "SMUG-GET-CL-PREFIX-DESYNC",
-            Description = "GET with Content-Length body containing an incomplete request prefix — follow-up completes it if body was left unread",
+            Description = "GET with a body that is the start of another request — the follow-up completes it if the body was left unread",
             Category = TestCategory.Smuggling,
             RfcReference = "RFC 9110 §9.3.1",
             RfcLevel = RfcLevel.May,
             Scored = false,
             Expected = new ExpectedBehavior
             {
-                Description = "400/close preferred; extra response on step 2 = warn"
+                Description = "400, close, or a normal follow-up (pass); follow-up refused (warn); body parsed as a request (fail)"
             },
             Steps =
             [
                 new SequenceStep
                 {
-                    Label = "GET with CL body (request prefix, no blank line)",
+                    Label = "GET with CL body (start of a request to /echo)",
                     PayloadFactory = ctx =>
                     {
-                        var prefix = $"GET / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n";
+                        // Left unread, this swallows the request-line of the follow-up: "X-Swallowed: GET / HTTP/1.1".
+                        const string prefix = "GET /echo HTTP/1.1\r\nX-Swallowed: ";
                         var cl = Encoding.ASCII.GetByteCount(prefix);
                         return MakeRequest(
                             $"GET / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: {cl}\r\n\r\n{prefix}");
@@ -2558,9 +2592,9 @@ public static class SmugglingSuite
                 },
                 new SequenceStep
                 {
-                    Label = "Complete prefix then send follow-up GET",
+                    Label = "Follow-up GET",
                     PayloadFactory = ctx => MakeRequest(
-                        $"\r\nGET / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n\r\n")
+                        $"GET / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n\r\n")
                 }
             ],
             Validator = steps =>
@@ -2568,6 +2602,10 @@ public static class SmugglingSuite
                 var step1 = steps[0];
                 var step2 = steps[1];
 
+                // RFC 9112 §9.3: "A server MUST read the entire request message body or close the connection after sending its
+                // response". Checked first: a server that refuses step 1 can leave the body unread as well.
+                if (step2.Response?.RawResponse?.Contains("X-Swallowed", StringComparison.OrdinalIgnoreCase) == true)
+                    return TestVerdict.Fail;
                 if (step1.Response?.StatusCode == 400)
                     return TestVerdict.Pass;
                 if (!step1.Executed || step1.ConnectionState == ConnectionState.ClosedByServer)
@@ -2577,12 +2615,6 @@ public static class SmugglingSuite
                     if (!step2.Executed)
                         return TestVerdict.Pass;
 
-                    var statusLines2 = CountHttpStatusLines(step2.Response?.RawResponse ?? "");
-                    if (statusLines2 >= 2)
-                        return TestVerdict.Warn;
-
-                    if (step2.Response?.StatusCode == 400)
-                        return TestVerdict.Pass;
                     if (step2.Response?.StatusCode is >= 200 and < 300)
                         return TestVerdict.Pass;
 
@@ -2596,6 +2628,8 @@ public static class SmugglingSuite
                 var step1 = steps[0];
                 var step2 = steps[1];
 
+                if (step2.Response?.RawResponse?.Contains("X-Swallowed", StringComparison.OrdinalIgnoreCase) == true)
+                    return "DESYNC: the unread body was parsed as the next request";
                 if (step1.Response?.StatusCode == 400)
                     return "Rejected GET with request-prefix body";
                 if (!step1.Executed || step1.ConnectionState == ConnectionState.ClosedByServer)
@@ -2604,10 +2638,6 @@ public static class SmugglingSuite
                 {
                     if (!step2.Executed)
                         return $"Accepted with {step1.Response.StatusCode}, then closed connection";
-
-                    var statusLines2 = CountHttpStatusLines(step2.Response?.RawResponse ?? "");
-                    if (statusLines2 >= 2)
-                        return $"MULTIPLE RESPONSES: observed {statusLines2} HTTP status lines on step 2 (unread prefix likely executed)";
 
                     return $"Step 1: {step1.Response.StatusCode}, step 2: {step2.Response?.StatusCode.ToString() ?? "no response"}";
                 }
@@ -2706,7 +2736,7 @@ public static class SmugglingSuite
             Scored = false,
             Expected = new ExpectedBehavior
             {
-                Description = "400/close preferred; poisoned follow-up = warn"
+                Description = "2xx for the first request (pass); 400 or close instead (warn)"
             },
             Steps =
             [
@@ -2726,20 +2756,13 @@ public static class SmugglingSuite
             Validator = steps =>
             {
                 var step1 = steps[0];
-                var step2 = steps[1];
-
-                if (step1.Response?.StatusCode == 400)
-                    return TestVerdict.Pass;
-                if (!step1.Executed || step1.ConnectionState == ConnectionState.ClosedByServer)
-                    return TestVerdict.Pass;
+                // The first request is complete and valid. The "X" behind it belongs to the next message, so whatever happens to
+                // that message is the client's doing.
                 if (step1.Response?.StatusCode is >= 200 and < 300)
-                {
-                    if (!step2.Executed)
-                        return TestVerdict.Pass;
-                    if (step2.Response?.StatusCode == 400)
-                        return TestVerdict.Warn;
+                    return TestVerdict.Pass;
+                // The error for the next message took the place of the answer to this one.
+                if (step1.Response is null ? step1.ConnectionState == ConnectionState.ClosedByServer : step1.Response.StatusCode == 400)
                     return TestVerdict.Warn;
-                }
                 return TestVerdict.Fail;
             },
             BehavioralAnalyzer = steps =>
@@ -2748,14 +2771,14 @@ public static class SmugglingSuite
                 var step2 = steps[1];
 
                 if (step1.Response?.StatusCode == 400)
-                    return "Rejected CL:0 + trailing-bytes request with 400";
-                if (!step1.Executed || step1.ConnectionState == ConnectionState.ClosedByServer)
-                    return "Connection closed after CL:0 request";
+                    return "Answered the valid first request with 400 because of the byte behind it";
+                if (step1.Response is null)
+                    return "No answer to the valid first request";
                 if (!step2.Executed)
-                    return $"Step 1 returned {step1.Response?.StatusCode}; connection then closed";
+                    return $"Step 1 returned {step1.Response.StatusCode}; connection then closed";
                 if (step2.Response?.StatusCode == 400)
-                    return $"Follow-up parsed as poisoned request (XGET...) after step 1 status {step1.Response?.StatusCode}";
-                return $"Step 1: {step1.Response?.StatusCode}, step 2: {step2.Response?.StatusCode}";
+                    return $"Step 1: {step1.Response.StatusCode}, step 2: 400 for \"XGET\"";
+                return $"Step 1: {step1.Response.StatusCode}, step 2: {step2.Response?.StatusCode.ToString() ?? "no response"}";
             }
         };
 
@@ -2769,15 +2792,17 @@ public static class SmugglingSuite
             Scored = false,
             Expected = new ExpectedBehavior
             {
-                Description = "400/close/pass-through; poisoned follow-up = warn"
+                Description = "400/close/pass-through; body parsed as a request = fail"
             },
             Steps =
             [
                 new SequenceStep
                 {
                     Label = "GET with CL body",
+                    // "hello\r\n": left unread, it is an invalid request-line of its own. Without the CRLF it would merge into
+                    // "helloGET / HTTP/1.1", which many servers answer with 200 like any unknown method.
                     PayloadFactory = ctx => MakeRequest(
-                        $"GET / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 5\r\n\r\nhello")
+                        $"GET / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 7\r\n\r\nhello\r\n")
                 },
                 new SequenceStep
                 {
@@ -2791,6 +2816,8 @@ public static class SmugglingSuite
                 var step1 = steps[0];
                 var step2 = steps[1];
 
+                if (ParsedBodyAsRequest(steps))
+                    return TestVerdict.Fail;
                 if (step1.Response?.StatusCode == 400)
                     return TestVerdict.Pass;
                 if (!step1.Executed || step1.ConnectionState == ConnectionState.ClosedByServer)
@@ -2799,8 +2826,6 @@ public static class SmugglingSuite
                 {
                     if (!step2.Executed)
                         return TestVerdict.Pass;
-                    if (step2.Response?.StatusCode == 400)
-                        return TestVerdict.Warn;
                     if (step2.Response?.StatusCode is >= 200 and < 300)
                         return TestVerdict.Pass;
                     return TestVerdict.Warn;
@@ -2812,14 +2837,14 @@ public static class SmugglingSuite
                 var step1 = steps[0];
                 var step2 = steps[1];
 
+                if (ParsedBodyAsRequest(steps))
+                    return "DESYNC: the unread body was parsed as the next request";
                 if (step1.Response?.StatusCode == 400)
                     return "Rejected GET with body";
                 if (!step1.Executed || step1.ConnectionState == ConnectionState.ClosedByServer)
                     return "Connection closed after GET-with-body request";
                 if (!step2.Executed)
                     return $"Step 1 returned {step1.Response?.StatusCode}; connection then closed";
-                if (step2.Response?.StatusCode == 400)
-                    return $"Possible desync: follow-up GET returned 400 after GET-with-body acceptance ({step1.Response?.StatusCode})";
                 return $"Step 1: {step1.Response?.StatusCode}, step 2: {step2.Response?.StatusCode}";
             }
         };
@@ -2834,15 +2859,17 @@ public static class SmugglingSuite
             Scored = false,
             Expected = new ExpectedBehavior
             {
-                Description = "400/close/pass-through; poisoned follow-up = warn"
+                Description = "400/close/pass-through; body parsed as a request = fail"
             },
             Steps =
             [
                 new SequenceStep
                 {
                     Label = "OPTIONS with CL body",
+                    // "hello\r\n": left unread, it is an invalid request-line of its own. Without the CRLF it would merge into
+                    // "helloGET / HTTP/1.1", which many servers answer with 200 like any unknown method.
                     PayloadFactory = ctx => MakeRequest(
-                        $"OPTIONS / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 5\r\n\r\nhello")
+                        $"OPTIONS / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 7\r\n\r\nhello\r\n")
                 },
                 new SequenceStep
                 {
@@ -2856,6 +2883,8 @@ public static class SmugglingSuite
                 var step1 = steps[0];
                 var step2 = steps[1];
 
+                if (ParsedBodyAsRequest(steps))
+                    return TestVerdict.Fail;
                 if (step1.Response?.StatusCode is 400 or 405)
                     return TestVerdict.Pass;
                 if (!step1.Executed || step1.ConnectionState == ConnectionState.ClosedByServer)
@@ -2864,8 +2893,6 @@ public static class SmugglingSuite
                 {
                     if (!step2.Executed)
                         return TestVerdict.Pass;
-                    if (step2.Response?.StatusCode == 400)
-                        return TestVerdict.Warn;
                     if (step2.Response?.StatusCode is >= 200 and < 300)
                         return TestVerdict.Pass;
                     return TestVerdict.Warn;
@@ -2877,6 +2904,8 @@ public static class SmugglingSuite
                 var step1 = steps[0];
                 var step2 = steps[1];
 
+                if (ParsedBodyAsRequest(steps))
+                    return "DESYNC: the unread body was parsed as the next request";
                 if (step1.Response?.StatusCode == 405)
                     return "Server does not support OPTIONS";
                 if (step1.Response?.StatusCode == 400)
@@ -2885,8 +2914,6 @@ public static class SmugglingSuite
                     return "Connection closed after OPTIONS-with-body request";
                 if (!step2.Executed)
                     return $"Step 1 returned {step1.Response?.StatusCode}; connection then closed";
-                if (step2.Response?.StatusCode == 400)
-                    return $"Possible desync: follow-up GET returned 400 after OPTIONS-with-body acceptance ({step1.Response?.StatusCode})";
                 return $"Step 1: {step1.Response?.StatusCode}, step 2: {step2.Response?.StatusCode}";
             }
         };
@@ -2901,15 +2928,17 @@ public static class SmugglingSuite
             Scored = false,
             Expected = new ExpectedBehavior
             {
-                Description = "417/400/close preferred; poisoned follow-up = warn"
+                Description = "417/400/close preferred; body parsed as a request = fail"
             },
             Steps =
             [
                 new SequenceStep
                 {
                     Label = "POST with Expect: 100-continue and body",
+                    // "hello\r\n": left unread, it is an invalid request-line of its own. Without the CRLF it would merge into
+                    // "helloGET / HTTP/1.1", which many servers answer with 200 like any unknown method.
                     PayloadFactory = ctx => MakeRequest(
-                        $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 5\r\nExpect: 100-continue\r\n\r\nhello")
+                        $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 7\r\nExpect: 100-continue\r\n\r\nhello\r\n")
                 },
                 new SequenceStep
                 {
@@ -2925,6 +2954,8 @@ public static class SmugglingSuite
                 // A 100 (Continue) is interim; judge the final response that follows it.
                 var final1 = FinalStatus(step1.Response);
 
+                if (ParsedBodyAsRequest(steps))
+                    return TestVerdict.Fail;
                 if (final1 is 400 or 417)
                     return TestVerdict.Pass;
                 if (!step1.Executed || step1.ConnectionState == ConnectionState.ClosedByServer)
@@ -2933,8 +2964,6 @@ public static class SmugglingSuite
                 {
                     if (!step2.Executed)
                         return TestVerdict.Pass;
-                    if (step2.Response?.StatusCode == 400)
-                        return TestVerdict.Warn;
                     if (step2.Response?.StatusCode is >= 200 and < 300)
                         return TestVerdict.Pass;
                     return TestVerdict.Warn;
@@ -2948,14 +2977,14 @@ public static class SmugglingSuite
                 // A 100 (Continue) is interim; judge the final response that follows it.
                 var final1 = FinalStatus(step1.Response);
 
+                if (ParsedBodyAsRequest(steps))
+                    return "DESYNC: the unread body was parsed as the next request";
                 if (final1 is 400 or 417)
                     return $"Rejected Expect workflow with {final1}";
                 if (!step1.Executed || step1.ConnectionState == ConnectionState.ClosedByServer)
                     return "Connection closed after Expect request";
                 if (!step2.Executed)
                     return $"Step 1 returned {final1}; connection then closed";
-                if (step2.Response?.StatusCode == 400)
-                    return $"Possible desync: follow-up GET returned 400 after Expect acceptance ({final1})";
                 return $"Step 1: {final1}, step 2: {step2.Response?.StatusCode}";
             }
         };
@@ -3091,61 +3120,60 @@ public static class SmugglingSuite
         yield return new SequenceTestCase
         {
             Id = "SMUG-PIPELINE-SAFE",
-            Description = "Baseline — two clean GET requests on one keep-alive connection",
+            Description = "Baseline — two GET requests in one write, then a third on the same connection",
             Category = TestCategory.Smuggling,
-            RfcReference = "RFC 9112 §9.3",
+            RfcReference = "RFC 9112 §9.3.2",
             Scored = false,
-            RfcLevel = RfcLevel.Should,
             Expected = new ExpectedBehavior
             {
-                Description = "2xx + 2xx"
+                Description = "2xx + 2xx + 2xx (pass); close (warn)"
             },
             Steps =
             [
                 new SequenceStep
                 {
-                    Label = "First GET",
+                    Label = "Two GETs in one write",
                     PayloadFactory = ctx => MakeRequest(
+                        $"GET / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n\r\n" +
                         $"GET / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n\r\n")
                 },
                 new SequenceStep
                 {
-                    Label = "Second GET",
+                    Label = "Third GET",
                     PayloadFactory = ctx => MakeRequest(
                         $"GET / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n\r\n")
                 }
             ],
             Validator = steps =>
             {
-                var step1 = steps[0];
-                var step2 = steps[1];
+                var statuses = steps.SelectMany(AllStatuses).ToList();
+                var closed = steps.Any(s => s.ConnectionState == ConnectionState.ClosedByServer);
 
-                // Step 1 must succeed
-                if (step1.Response?.StatusCode is not (>= 200 and < 300))
+                if (statuses.Any(s => s is < 200 or >= 300))
                     return TestVerdict.Fail;
 
-                // Connection closed after step 1 — server doesn't support pipelining
-                if (!step2.Executed)
-                    return TestVerdict.Warn;
-
-                // Both steps got 2xx — pipelining works
-                if (step2.Response?.StatusCode is >= 200 and < 300)
+                // Both answers to the pipelined pair, and then a close: the third GET was never the question.
+                if (statuses.Count >= 3 || closed && AllStatuses(steps[0]).Count() >= 2)
                     return TestVerdict.Pass;
 
-                return TestVerdict.Warn;
+                // A close tells the client which requests were not served, and it can repeat them. A server that closes
+                // with the second GET unread resets the connection, which can destroy its first answer too. With the
+                // connection open, the client takes the answer to the third GET for the one that is missing.
+                return closed ? TestVerdict.Warn : TestVerdict.Fail;
             },
             BehavioralAnalyzer = steps =>
             {
-                var step1 = steps[0];
-                var step2 = steps[1];
+                var statuses = steps.SelectMany(AllStatuses).ToList();
+                var closed = steps.Any(s => s.ConnectionState == ConnectionState.ClosedByServer);
+                var answers = statuses.Count == 0 ? "no answer" : string.Join("/", statuses);
 
-                if (step1.Response?.StatusCode is not (>= 200 and < 300))
-                    return $"First GET failed with {step1.Response?.StatusCode.ToString() ?? "no response"}";
-                if (!step2.Executed)
-                    return $"First GET returned {step1.Response.StatusCode}, but server closed connection — no pipelining support";
-                if (step2.Response?.StatusCode is >= 200 and < 300)
-                    return $"Both GETs returned {step1.Response.StatusCode}/{step2.Response.StatusCode} — pipelining works";
-                return $"First GET: {step1.Response.StatusCode}, second GET: {step2.Response?.StatusCode.ToString() ?? "no response"}";
+                if (statuses.Any(s => s is < 200 or >= 300))
+                    return $"A clean GET was not served: {answers}";
+                if (statuses.Count >= 3 || closed && AllStatuses(steps[0]).Count() >= 2)
+                    return $"Pipelining works: {answers}";
+                return closed
+                    ? $"Server closed the connection after {answers} to pipelined GETs — no pipelining support"
+                    : $"Three GETs on an open connection, but {(statuses.Count == 0 ? answers : $"only {answers}")} — a request was dropped";
             }
         };
     }

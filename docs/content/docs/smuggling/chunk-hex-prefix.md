@@ -72,7 +72,7 @@ The `HEXDIG` rule is defined in RFC 5234 §B.1 and allows only the characters `0
 
 **RFC 9112 §7.1** also mandates overflow protection:
 
-> "A recipient MUST anticipate potentially large hexadecimal numerals and prevent parsing errors due to integer conversion overflows or precision loss due to integer conversion."
+> "Therefore, recipients MUST anticipate potentially large hexadecimal numerals and prevent parsing errors due to integer conversion overflows or precision loss due to integer representation."
 
 This requirement reinforces that the chunk-size is a raw hexadecimal numeral -- not a programming language literal with prefix notation.
 

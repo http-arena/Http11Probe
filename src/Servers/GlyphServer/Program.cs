@@ -229,7 +229,11 @@ static async Task HandleClientAsync(TcpClient client, CancellationToken ct)
                                 // ChunkResult.Chunk — loop to consume next chunk
                             }
 
-                            reader.AdvanceTo(buffer.GetPosition(totalConsumed));
+                            // Everything was examined, so the next ReadAsync waits for more data. Without this it
+                            // returns the same bytes at once, forever, when a chunk arrives in more than one read.
+                            // Bytes behind the last chunk belong to the next request and must stay unexamined.
+                            var consumedTo = buffer.GetPosition(totalConsumed);
+                            reader.AdvanceTo(consumedTo, done ? consumedTo : buffer.End);
 
                             if (done)
                                 break;

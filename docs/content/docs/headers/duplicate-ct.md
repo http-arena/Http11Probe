@@ -10,7 +10,7 @@ weight: 20
 | **Category** | Compliance |
 | **Scored** | Yes |
 | **RFC** | [RFC 9110 §5.3](https://www.rfc-editor.org/rfc/rfc9110#section-5.3) |
-| **RFC Level** | SHOULD |
+| **RFC Level** | N/A |
 | **Expected** | `400` preferred, `2xx` acceptable |
 
 ## What it sends
@@ -35,6 +35,10 @@ hello
 
 `Content-Type` is not a list-based header — it has a single value. Duplicate `Content-Type` headers with different values create ambiguity about which value the server uses.
 
+The rule above binds the sender. For the recipient, RFC 9110 has no requirement, only a warning:
+
+> "Recipients often attempt to handle this error by using the last syntactically valid member of the list, leading to potential interoperability and security issues if different implementations have different error handling behaviors." -- RFC 9110 Section 8.3
+
 ## Why it matters
 
 When a proxy and origin server disagree on which `Content-Type` to use, it can lead to content-type confusion attacks. An attacker could craft a request that a proxy interprets as `text/plain` while the origin processes as `text/html`, enabling XSS or other injection attacks.
@@ -48,3 +52,4 @@ When a proxy and origin server disagree on which `Content-Type` to use, it can l
 ## Sources
 
 - [RFC 9110 §5.3](https://www.rfc-editor.org/rfc/rfc9110#section-5.3)
+- [RFC 9110 §8.3](https://www.rfc-editor.org/rfc/rfc9110#section-8.3)

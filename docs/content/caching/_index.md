@@ -7,7 +7,7 @@ toc: false
 
 ## Caching
 
-These tests probe optional HTTP features that servers may or may not implement. All capability tests are **unscored** — they show what each server supports, not what it fails at. A `Warn` result means the server does not support the feature, not that it is non-compliant.
+These tests probe optional HTTP features that servers may or may not implement. All capability tests are **unscored**: they show what each server supports. A `Warn` result means the server does not support the feature, not that it is non-compliant. A `Fail` means that it supports the feature but breaks a rule for it, or that the answer is an error.
 
 <style>h1.hx\:mt-2{display:none}.probe-hint{background:#ddf4ff;border:1px solid #54aeff;border-radius:6px;padding:10px 14px;font-size:13px;color:#0969da;font-weight:500}html.dark .probe-hint{background:#1c2333;border-color:#1f6feb;color:#58a6ff}</style>
 <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px;">
@@ -39,7 +39,7 @@ These tests probe optional HTTP features that servers may or may not implement. 
       'CAP-INM-PRECEDENCE','CAP-INM-WILDCARD'
     ]},
     { key: 'edge-cases', label: 'Conditional Request Edge Cases', testIds: [
-      'CAP-IMS-FUTURE','CAP-IMS-INVALID','CAP-INM-UNQUOTED','CAP-ETAG-WEAK'
+      'CAP-IMS-FUTURE','CAP-IMS-INVALID','CAP-INM-UNQUOTED','CAP-ETAG-WEAK','CAP-INM-POST','CAP-IF-RANGE-MISMATCH'
     ]}
   ];
 

@@ -11,6 +11,9 @@ public sealed class TestRunner
 {
     private readonly TestRunOptions _options;
 
+    // Whether waiting for a server that is down makes sense: it has accepted a connection, and we have not given up on it.
+    private bool _serverSeen;
+
     public TestRunner(TestRunOptions options)
     {
         _options = options;
@@ -43,12 +46,7 @@ public sealed class TestRunner
                 continue;
             }
 
-            var result = testCase switch
-            {
-                SequenceTestCase seq => await RunSequenceAsync(seq, context),
-                TestCase single => await RunSingleAsync(single, context),
-                _ => throw new InvalidOperationException($"Unknown test case type: {testCase.GetType().Name}")
-            };
+            var result = await RunTestAsync(testCase, context);
             results.Add(result);
             onResult?.Invoke(result);
         }
@@ -61,6 +59,34 @@ public sealed class TestRunner
             TotalDuration = totalSw.Elapsed
         };
     }
+
+    /// <summary>
+    /// Runs a test, and repeats it once if the server is down. The test that notices is not always the one that caused
+    /// it: a server can die of an earlier request that it kept working on after the probe had hung up. So the server gets
+    /// time to come back, and only a test that brings it down again is blamed.
+    /// </summary>
+    private async Task<TestResult> RunTestAsync(ITestCase testCase, TestContext context)
+    {
+        var result = await RunOnceAsync(testCase, context);
+        if (!result.ServerDown || !_serverSeen)
+            return result;
+
+        _serverSeen = await WaitForServerAsync();
+        if (!_serverSeen)
+            return result;
+
+        result = await RunOnceAsync(testCase, context);
+        if (result.ServerDown)
+            _serverSeen = await WaitForServerAsync();
+        return result;
+    }
+
+    private async Task<TestResult> RunOnceAsync(ITestCase testCase, TestContext context) => testCase switch
+    {
+        SequenceTestCase seq => await RunSequenceAsync(seq, context),
+        TestCase single => await RunSingleAsync(single, context),
+        _ => throw new InvalidOperationException($"Unknown test case type: {testCase.GetType().Name}")
+    };
 
     private async Task<TestResult> RunSingleAsync(TestCase testCase, TestContext context)
     {
@@ -79,9 +105,12 @@ public sealed class TestRunner
                     Verdict = TestVerdict.Error,
                     ConnectionState = connectState,
                     ErrorMessage = $"Failed to connect: {connectState}",
+                    ServerDown = connectState == ConnectionState.Error,
                     Duration = sw.Elapsed
                 };
             }
+
+            _serverSeen = true;
 
             // Send the primary payload
             var payload = testCase.PayloadFactory(context);
@@ -89,28 +118,55 @@ public sealed class TestRunner
                 ? Encoding.ASCII.GetString(payload, 0, 8192) + $"\n\n[Truncated — showing 8,192 of {payload.Length:N0} bytes]"
                 : Encoding.ASCII.GetString(payload);
             await client.SendAsync(payload);
+            if (testCase.EndStreamAfterPayload)
+            {
+                client.CloseSendingSide();
+                rawRequest += "\n\n[Sending side closed]";
+            }
 
             // Read primary response
             var (data, length, readState, drainCaughtData) = await client.ReadResponseAsync();
             var response = ResponseParser.TryParse(data.AsSpan(), length);
+            var bytesWithoutStatusLine = response is null && length > 0
+                ? ResponseParser.Describe(data.AsSpan(0, length))
+                : null;
 
             var connectionState = readState;
 
             if (connectionState == ConnectionState.Open)
             {
-                connectionState = await ResolveCloseAsync(client, response);
+                connectionState = await ResolveCloseAsync(client, response, testCase.EndStreamAfterPayload);
+            }
+            if (connectionState == ConnectionState.Open)
+            {
+                connectionState = await WaitForLateCloseAsync(client, state => testCase.Expected.Evaluate(response, state));
             }
 
-            var verdict = testCase.Expected.Evaluate(response, connectionState);
+            var verdict = testCase.Expected.Evaluate(response, connectionState, bytesWithoutStatusLine is not null);
             var behavioralNote = testCase.BehavioralAnalyzer?.Invoke(response);
+
+            // The verdict so far is about the first response. RFC 9110 §15 allows "exactly one" final response to a request.
+            if (response?.SecondFinalStatus is { } second && !testCase.Expected.BytesAfterRequest)
+            {
+                // Refused twice (400, 400) and then closed: the request is still refused, so the test cannot fail for it.
+                // Otherwise the server took a part of the request for another request (200, 400), served what it had just
+                // refused (505, 200), or left an answer on an open connection that belongs to no request.
+                var refusedTwice = response.StatusCode >= 400 && second is 400 or >= 500 && connectionState == ConnectionState.ClosedByServer;
+                if (!refusedTwice)
+                    verdict = TestVerdict.Fail;
+                else if (verdict == TestVerdict.Pass)
+                    verdict = TestVerdict.Warn;
+
+                behavioralNote = $"Two final responses to one request: {response.StatusCode}, then {second}";
+            }
 
             // Many tests accept a close with no response as a rejection, and a crash looks the same on the wire.
             // If the server no longer accepts connections, this request took it down: that is a failure.
-            if (response is null && connectionState == ConnectionState.ClosedByServer && !await IsServerAliveAsync())
+            var crashed = response is null && connectionState == ConnectionState.ClosedByServer && !await IsServerAliveAsync();
+            if (crashed)
             {
                 verdict = TestVerdict.Fail;
-                behavioralNote = "Server stopped accepting connections after this request (crashed)";
-                await WaitForServerAsync();
+                behavioralNote = CrashNote;
             }
 
             return new TestResult
@@ -118,10 +174,12 @@ public sealed class TestRunner
                 TestCase = testCase,
                 Verdict = verdict,
                 Response = response,
+                BytesWithoutStatusLine = bytesWithoutStatusLine,
                 ConnectionState = connectionState,
                 BehavioralNote = behavioralNote,
                 RawRequest = rawRequest,
                 DrainCaughtData = drainCaughtData,
+                ServerDown = crashed,
                 Duration = sw.Elapsed
             };
         }
@@ -133,10 +191,13 @@ public sealed class TestRunner
                 Verdict = TestVerdict.Error,
                 ConnectionState = ConnectionState.Error,
                 ErrorMessage = ex.Message,
+                ServerDown = !await IsServerAliveAsync(),
                 Duration = sw.Elapsed
             };
         }
     }
+
+    private const string CrashNote = "Server stopped accepting connections after this request (crashed)";
 
     /// <summary>
     /// True unless the server refuses a new connection. A busy server still completes the TCP handshake (the kernel
@@ -150,10 +211,10 @@ public sealed class TestRunner
     }
 
     /// <summary>
-    /// After a crash, waits up to 20 s for the server to accept connections again (a restart policy can bring it
-    /// back), so the remaining tests measure the server rather than its absence.
+    /// Waits up to 20 s for a server that is down to accept connections again (a restart policy can bring it back),
+    /// so the remaining tests measure the server rather than its absence. False if it did not come back.
     /// </summary>
-    private async Task WaitForServerAsync()
+    private async Task<bool> WaitForServerAsync()
     {
         var sw = Stopwatch.StartNew();
         while (sw.Elapsed < TimeSpan.FromSeconds(20))
@@ -161,17 +222,19 @@ public sealed class TestRunner
             await Task.Delay(500);
             await using var probe = new RawTcpClient(_options.ConnectTimeout, _options.ReadTimeout);
             if (await probe.ConnectAsync(_options.Host, _options.Port) == ConnectionState.Open)
-                return;
+                return true;
         }
+
+        return false;
     }
 
     private async Task<TestResult> RunSequenceAsync(SequenceTestCase seq, TestContext context)
     {
         var sw = Stopwatch.StartNew();
+        var client = new RawTcpClient(_options.ConnectTimeout, _options.ReadTimeout);
 
         try
         {
-            await using var client = new RawTcpClient(_options.ConnectTimeout, _options.ReadTimeout);
             var connectState = await client.ConnectAsync(_options.Host, _options.Port);
 
             if (connectState != ConnectionState.Open)
@@ -182,9 +245,12 @@ public sealed class TestRunner
                     Verdict = TestVerdict.Error,
                     ConnectionState = connectState,
                     ErrorMessage = $"Failed to connect: {connectState}",
+                    ServerDown = connectState == ConnectionState.Error,
                     Duration = sw.Elapsed
                 };
             }
+
+            _serverSeen = true;
 
             var stepResults = new List<StepResult>();
             var rawRequestParts = new List<string>();
@@ -196,6 +262,14 @@ public sealed class TestRunner
             {
                 var step = seq.Steps[i];
                 var label = step.Label ?? $"Step {i + 1}";
+
+                if (step.NewConnection)
+                {
+                    await client.DisposeAsync();
+                    client = new RawTcpClient(_options.ConnectTimeout, _options.ReadTimeout);
+                    connectionState = await client.ConnectAsync(_options.Host, _options.Port);
+                    lastResponse = null; // the result shows the answer on the last connection
+                }
 
                 if (connectionState != ConnectionState.Open)
                 {
@@ -302,18 +376,34 @@ public sealed class TestRunner
                     connectionState = await ResolveCloseAsync(client, response);
                 }
 
-                stepResults.Add(new StepResult
+                StepResult Result(ConnectionState state) => new()
                 {
                     Label = label,
                     Executed = true,
                     Response = response,
-                    ConnectionState = connectionState,
+                    ConnectionState = state,
                     RawRequest = rawReq
-                });
+                };
+
+                if (connectionState == ConnectionState.Open && i == seq.Steps.Count - 1)
+                {
+                    connectionState = await WaitForLateCloseAsync(client, state => seq.Validator([.. stepResults, Result(state)]));
+                }
+
+                stepResults.Add(Result(connectionState));
             }
 
             var verdict = seq.Validator(stepResults);
             var behavioralNote = seq.BehavioralAnalyzer?.Invoke(stepResults);
+
+            // The same rule as for a single request: a crash is not a close
+            var crashed = stepResults.FindLast(s => s.Executed) is { Response: null, ConnectionState: ConnectionState.ClosedByServer }
+                && !await IsServerAliveAsync();
+            if (crashed)
+            {
+                verdict = TestVerdict.Fail;
+                behavioralNote = CrashNote;
+            }
 
             // Build combined raw response for display
             var rawResponseParts = new List<string>();
@@ -351,6 +441,7 @@ public sealed class TestRunner
                 BehavioralNote = behavioralNote,
                 RawRequest = string.Join("\n\n", rawRequestParts),
                 DrainCaughtData = drainCaughtData,
+                ServerDown = crashed,
                 Duration = sw.Elapsed
             };
         }
@@ -362,23 +453,37 @@ public sealed class TestRunner
                 Verdict = TestVerdict.Error,
                 ConnectionState = ConnectionState.Error,
                 ErrorMessage = ex.Message,
+                ServerDown = !await IsServerAliveAsync(),
                 Duration = sw.Elapsed
             };
+        }
+        finally
+        {
+            await client.DisposeAsync();
         }
     }
 
     // A server that responded but kept the socket open may still be about to close it — some proxies
     // (e.g. Envoy) tear the connection down shortly after responding. Give it a longer window to close
-    // ONLY when it advertised Connection: close; keep-alive responses stay open by design, so they get a
-    // brief check (keeps the common path fast, and servers that ignore Connection: close still read Open).
-    private static async Task<ConnectionState> ResolveCloseAsync(RawTcpClient client, HttpResponse? response)
+    // ONLY when it advertised Connection: close, or when nothing more can come from us; keep-alive responses
+    // stay open by design, so they get a brief check (keeps the common path fast, and servers that ignore
+    // Connection: close still read Open).
+    private static async Task<ConnectionState> ResolveCloseAsync(
+        RawTcpClient client, HttpResponse? response, bool sendingSideClosed = false)
     {
         var advertisedClose = response is not null
             && response.Headers.TryGetValue("Connection", out var conn)
             && conn.Contains("close", StringComparison.OrdinalIgnoreCase);
-        if (advertisedClose)
+        if (advertisedClose || sendingSideClosed)
             return await client.WaitForCloseAsync(20, 100);   // up to ~2s (Envoy delays close ~1s); returns early once closed
         await Task.Delay(50);
         return client.CheckConnectionState();
     }
+
+    // Not every server announces a close, and a late one can come after the brief check. Where the close would change
+    // the verdict, wait for it as long as for an announced one.
+    private static async Task<ConnectionState> WaitForLateCloseAsync(RawTcpClient client, Func<ConnectionState, TestVerdict> verdict) =>
+        verdict(ConnectionState.Open) == verdict(ConnectionState.ClosedByServer)
+            ? ConnectionState.Open
+            : await client.WaitForCloseAsync(20, 100);
 }

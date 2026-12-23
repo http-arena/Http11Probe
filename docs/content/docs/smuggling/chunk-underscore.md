@@ -71,7 +71,7 @@ The `HEXDIG` production (RFC 5234 §B.1) is an exhaustive list: `0`-`9`, `A`-`F`
 
 **RFC 9112 §7.1** mandates overflow protection, which implies strict numeric parsing:
 
-> "A recipient MUST anticipate potentially large hexadecimal numerals and prevent parsing errors due to integer conversion overflows or precision loss due to integer conversion."
+> "Therefore, recipients MUST anticipate potentially large hexadecimal numerals and prevent parsing errors due to integer conversion overflows or precision loss due to integer representation."
 
 This requirement reinforces that chunk-size parsing must be implemented with careful numeric handling -- not delegated to general-purpose integer parsers that may accept non-HEXDIG characters.
 

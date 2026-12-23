@@ -10,7 +10,7 @@ weight: 35
 | **Category** | Smuggling |
 | **RFC** | [RFC 9110 §9.3.2](https://www.rfc-editor.org/rfc/rfc9110#section-9.3.2) |
 | **Requirement** | Unscored |
-| **Expected** | `400` or `2xx` |
+| **Expected** | `400`/`405` or `2xx` |
 
 ## What it sends
 
@@ -39,7 +39,7 @@ The RFC does not prohibit a request body on HEAD, but the server must properly c
 
 The RFC does not prohibit sending a body with HEAD requests. Whether the server rejects the request (`400`) or accepts it and properly consumes the body (`2xx`) are both valid behaviors. The critical requirement is that the server must not leave unread body bytes on the connection.
 
-**Pass:** Server rejects with `400` (strict, safe).
+**Pass:** Server rejects with `400` (strict, safe) or `405` (it does not support HEAD here).
 **Warn:** Server accepts and responds `2xx` (must consume body bytes).
 
 ## Why it matters

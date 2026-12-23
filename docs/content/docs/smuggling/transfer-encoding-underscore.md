@@ -1,6 +1,6 @@
 ---
 title: "Transfer Encoding Underscore — Request Smuggling"
-description: "Transfer_Encoding: chunked (underscore instead of hyphen) with Content-Length: 5. Tested against RFC 9112 Section 6.1."
+description: "Transfer_Encoding: chunked (underscore instead of hyphen) with Content-Length: 23. Tested against RFC 9112 Section 6.1."
 weight: 30
 ---
 
@@ -10,20 +10,25 @@ weight: 30
 | **Category** | Smuggling |
 | **RFC** | [RFC 9112 Section 6.1](https://www.rfc-editor.org/rfc/rfc9112#section-6.1) |
 | **Requirement** | Unscored |
-| **Expected** | `400` or `2xx` |
+| **Expected** | `2xx` = Pass; `400` or close = Warn; body decoded as chunks = Fail |
 
 ## What it sends
 
-`Transfer_Encoding: chunked` (underscore instead of hyphen) with `Content-Length: 5`.
+`Transfer_Encoding: chunked` (underscore instead of hyphen) with `Content-Length: 23`.
 
 ```http
 POST / HTTP/1.1\r\n
 Host: localhost:8080\r\n
 Transfer_Encoding: chunked\r\n
-Content-Length: 5\r\n
+Content-Length: 23\r\n
 \r\n
-hello
+D\r\n
+hello-bananas\r\n
+0\r\n
+\r\n
 ```
+
+The body is a complete message under both framings: 23 raw octets by Content-Length, or `hello-bananas` if the server takes the field for `Transfer-Encoding` and decodes the chunks. The echo shows which one happened.
 
 Note `Transfer_Encoding` with an underscore instead of a hyphen.
 
@@ -38,10 +43,11 @@ The underscore character (`_`) is explicitly included in the `tchar` production,
 
 ## Why this test is unscored
 
-`Transfer_Encoding` is a valid token but not the `Transfer-Encoding` header. The server is correct to ignore it as an unknown header (resulting in `2xx` using Content-Length for framing) or to reject it with `400` (strict policy). The test is unscored because neither response is wrong per the RFC.
+`Transfer_Encoding` is a valid token but not the `Transfer-Encoding` header. The server is correct to ignore it as an unknown header, which gives a `2xx` with Content-Length used for framing. RFC 9110 Section 5.1 asks for that: "Other recipients SHOULD ignore unrecognized header and trailer fields." A strict server may still refuse the request, so the test is unscored.
 
-**Pass:** Server rejects with `400` (strict, safe).
-**Warn:** Server accepts and responds `2xx` (treats it as unknown header, uses CL).
+**Pass:** Server accepts and responds `2xx` (treats it as an unknown header, uses CL).
+**Warn:** Server rejects with `400` or closes the connection. It refused a valid field.
+**Fail:** Server echoes `hello-bananas`: it took the field for `Transfer-Encoding`.
 
 ## Why it matters
 
@@ -72,19 +78,20 @@ The underscore (`_`) is explicitly listed as a valid `tchar` character. Therefor
 
 ### Chain of Reasoning
 
-1. The test sends `Transfer_Encoding: chunked` (underscore) alongside `Content-Length: 5`.
+1. The test sends `Transfer_Encoding: chunked` (underscore) alongside `Content-Length: 23`.
 2. The header field name `Transfer_Encoding` is syntactically valid -- the underscore is a permitted `tchar`. However, it is **not** the registered `Transfer-Encoding` header.
-3. A compliant server should treat `Transfer_Encoding` as an unknown/custom header with no defined semantics. Since the actual `Transfer-Encoding` header is absent, the server should use `Content-Length: 5` for framing and respond normally with `2xx`.
+3. A compliant server should treat `Transfer_Encoding` as an unknown/custom header with no defined semantics. Since the actual `Transfer-Encoding` header is absent, the server should use `Content-Length: 23` for framing and respond normally with `2xx`.
 4. The danger arises from server or proxy implementations that normalize header field names. Some frameworks (notably Python's WSGI/CGI interface, Ruby's WEBrick, and Gunicorn) convert header names to uppercase with underscores replacing hyphens (`HTTP_TRANSFER_ENCODING`). If a back-end framework reverses this normalization and converts underscores back to hyphens, `Transfer_Encoding` becomes `Transfer-Encoding`.
 5. If the back-end sees `Transfer-Encoding: chunked` (after normalization) while the front-end saw `Transfer_Encoding` (an unknown header) and used Content-Length, the two parsers disagree on message framing.
-6. Since `Transfer_Encoding` is not `Transfer-Encoding`, the CL/TE dual-header rules in RFC 9112 section 6.3 do not technically apply to a compliant server. The server simply has `Content-Length: 5` and an unknown header.
+6. Since `Transfer_Encoding` is not `Transfer-Encoding`, the CL/TE dual-header rules in RFC 9112 section 6.3 do not technically apply to a compliant server. The server simply has `Content-Length: 23` and an unknown header.
 
 ### Scored / Unscored Justification
 
-This test is **unscored** because `Transfer_Encoding` is a syntactically valid but unregistered header name. The RFC does not mandate any specific behavior for unknown headers beyond ignoring them. A server that treats it as unknown and uses Content-Length is correct. A server that rejects with `400` is being defensively strict. Neither behavior violates the specification.
+This test is **unscored** because `Transfer_Encoding` is a syntactically valid but unregistered header name. The RFC does not mandate any specific behavior for unknown headers beyond ignoring them. A server that treats it as unknown and uses Content-Length is correct. A `400` can be deliberate strictness, or the refusal of a server that normalized the name and then saw both framing fields. The response does not show which.
 
-- **Pass (400):** Strict rejection -- the server flags the suspicious header name.
-- **Warn (2xx):** Correct behavior -- the server treated `Transfer_Encoding` as an unknown header and used Content-Length.
+- **Pass (2xx):** Correct behavior -- the server treated `Transfer_Encoding` as an unknown header and used Content-Length.
+- **Warn (400 or close):** The server refused a valid field name, or mistook it for `Transfer-Encoding` and refused the combination with Content-Length.
+- **Fail (body decoded as chunks):** The server treated `Transfer_Encoding` as `Transfer-Encoding`.
 
 ### Smuggling Attack Scenarios
 

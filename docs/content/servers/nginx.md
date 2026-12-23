@@ -5,98 +5,21 @@ toc: true
 breadcrumbs: false
 ---
 
-**Language:** C · [View source on GitHub](https://github.com/MDA2AV/tree/main/src/Servers/NginxServer)
+**Language:** C · [View source on GitHub](https://github.com/MDA2AV/Http11Probe/tree/main/src/Servers/NginxServer)
 
 ## Dockerfile
 
-```dockerfile
-FROM nginx:1.27
-COPY src/Servers/NginxServer/nginx.conf /etc/nginx/nginx.conf
-COPY src/Servers/NginxServer/echo.js /etc/nginx/echo.js
-```
+{{< source file="NginxServer/Dockerfile" lang="dockerfile" >}}
 
 ## Source
 
 **`nginx.conf`**
 
-```nginx
-load_module modules/ngx_http_js_module.so;
-
-worker_processes 1;
-pid /tmp/nginx.pid;
-error_log /tmp/nginx_error.log;
-
-events {
-    worker_connections 64;
-}
-
-http {
-    access_log /tmp/nginx_access.log;
-    client_body_temp_path /tmp/nginx_client_body;
-    proxy_temp_path       /tmp/nginx_proxy;
-    fastcgi_temp_path     /tmp/nginx_fastcgi;
-    uwsgi_temp_path       /tmp/nginx_uwsgi;
-    scgi_temp_path        /tmp/nginx_scgi;
-
-    js_import echo from /etc/nginx/echo.js;
-
-    server {
-        listen 8080;
-        server_name localhost;
-
-        location /echo {
-            js_content echo.echo;
-        }
-
-        location /cookie {
-            js_content echo.cookie;
-        }
-
-        location / {
-            js_content echo.handler;
-        }
-    }
-}
-```
+{{< source file="NginxServer/nginx.conf" lang="nginx" >}}
 
 **`echo.js`**
 
-```javascript
-function echo(r) {
-    var body = '';
-    var headers = r.headersIn;
-    for (var name in headers) {
-        body += name + ': ' + headers[name] + '\n';
-    }
-    r.return(200, body);
-}
-
-function cookie(r) {
-    var body = '';
-    var raw = r.headersIn['Cookie'];
-    if (raw) {
-        var pairs = raw.split(';');
-        for (var i = 0; i < pairs.length; i++) {
-            var trimmed = pairs[i].replace(/^\s+/, '');
-            var eq = trimmed.indexOf('=');
-            if (eq > 0) {
-                body += trimmed.substring(0, eq) + '=' + trimmed.substring(eq + 1) + '\n';
-            }
-        }
-    }
-    r.return(200, body);
-}
-
-function handler(r) {
-    if (r.method === 'POST') {
-        r.return(200, r.requestText || '');
-    } else {
-        r.return(200, 'OK');
-    }
-}
-
-export default { echo, cookie, handler };
-```
+{{< source file="NginxServer/echo.js" lang="javascript" >}}
 
 ## Test Results
 

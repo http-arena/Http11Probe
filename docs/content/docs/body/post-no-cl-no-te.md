@@ -10,7 +10,7 @@ weight: 3
 | **Category** | Compliance |
 | **RFC** | [RFC 9112 Section 6.3](https://www.rfc-editor.org/rfc/rfc9112#section-6.3) |
 | **Requirement** | MUST treat as zero-length |
-| **Expected** | `2xx` or close; `411` = Warn |
+| **Expected** | `2xx`; `411` = Warn |
 
 ## What it sends
 
@@ -81,11 +81,11 @@ The complete precedence list for determining message body length:
 
 ### Scored / Unscored justification
 
-**Scored.** Rule 7 of RFC 9112 Section 6.3 definitively states the body length is zero when no framing headers are present. This is not a SHOULD or MAY -- it is a declarative statement of fact within the normative precedence algorithm. A server that hangs waiting for body data is violating the body-length determination algorithm. The `AllowConnectionClose` flag is set because a server may close the connection for its own reasons, but it must not stall indefinitely.
+**Scored.** Rule 7 of RFC 9112 Section 6.3 definitively states the body length is zero when no framing headers are present. This is not a SHOULD or MAY -- it is a declarative statement of fact within the normative precedence algorithm. A server that hangs waiting for body data is violating the body-length determination algorithm. A server may close the connection after its answer, but a close without an answer fails: the client cannot tell whether the request was processed.
 
 ### Edge cases
 
-- Some servers interpret POST without Content-Length as malformed and return `411 Length Required`. This is only correct if the server believes a body *was intended* but not framed. Since rule 7 says "no message body is present," returning 411 is technically incorrect for this scenario, but the test accepts close as an alternative.
+- Some servers interpret POST without Content-Length as malformed and return `411 Length Required`. This is only correct if the server believes a body *was intended* but not framed. Since rule 7 says "no message body is present," returning 411 is technically incorrect for this scenario (see below).
 - A server that blocks waiting for a body on this request has confused "POST method" with "POST must have a body." POST does not require a body.
 - The third RFC quote ("A user agent that sends a request that contains a message body MUST send either a valid Content-Length header field or use the chunked transfer coding") places the MUST on the *client*. This test verifies the server correctly handles a client that has no body to send and therefore omits both headers.
 - Some frameworks (e.g., Express.js, Flask) automatically set `Content-Length: 0` on empty POST bodies, so servers may rarely encounter this in practice. However, raw TCP clients and proxies can produce this pattern.

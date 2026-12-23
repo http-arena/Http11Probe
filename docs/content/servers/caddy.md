@@ -5,70 +5,25 @@ toc: true
 breadcrumbs: false
 ---
 
-**Language:** Go · [View source on GitHub](https://github.com/MDA2AV/tree/main/src/Servers/CaddyServer)
+**Language:** Go · [View source on GitHub](https://github.com/MDA2AV/Http11Probe/tree/main/src/Servers/CaddyServer)
 
 ## Dockerfile
 
-```dockerfile
-FROM caddy:2
-COPY src/Servers/CaddyServer/Caddyfile /etc/caddy/Caddyfile
-COPY src/Servers/CaddyServer/echo.html /srv/echo.html
-COPY src/Servers/CaddyServer/cookie.html /srv/cookie.html
-```
+{{< source file="CaddyServer/Dockerfile" lang="dockerfile" >}}
 
 ## Source
 
 **`Caddyfile`**
 
-```text
-:8080 {
-    request_body {
-        max_size 1MB
-    }
-
-    @post_root {
-        method POST
-        path /
-    }
-    handle @post_root {
-        respond "{http.request.body}" 200
-    }
-
-    handle /echo {
-        root * /srv
-        templates {
-            mime text/plain
-        }
-        rewrite * /echo.html
-        file_server
-    }
-
-    handle /cookie {
-        root * /srv
-        templates {
-            mime text/plain
-        }
-        rewrite * /cookie.html
-        file_server
-    }
-
-    respond "OK" 200
-}
-```
+{{< source file="CaddyServer/Caddyfile" lang="text" >}}
 
 **`echo.html`**
 
-```html
-{{range $key, $vals := .Req.Header}}{{range $vals}}{{$key}}: {{.}}
-{{end}}{{end}}
-```
+{{< source file="CaddyServer/echo.html" lang="html" >}}
 
 **`cookie.html`**
 
-```html
-{{range .Req.Header.Cookie}}{{range splitList ";" .}}{{trim .}}
-{{end}}{{end}}
-```
+{{< source file="CaddyServer/cookie.html" lang="html" >}}
 
 ## Test Results
 

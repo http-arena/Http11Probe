@@ -8,7 +8,7 @@ weight: 18
 |---|---|
 | **Test ID** | `MAL-CHUNK-EXT-64K` |
 | **Category** | Malformed Input |
-| **Expected** | `400`/`413`/`431` = Pass, `2xx` = Warn, close = Pass |
+| **Expected** | `400`/`413`/`431` or close = Pass; `2xx` that echoes `hello` = Warn; any other echo, or no response = Fail |
 
 ## What it sends
 
@@ -44,8 +44,9 @@ However, the RFC explicitly recommends limiting their size:
 
 ## Pass/Warn explanation
 
-- **Pass (400/431):** The server rejects the oversized chunk extension, following the RFC recommendation to limit extension length.
-- **Warn (2xx):** The server accepted the 64KB extension. While syntactically valid, accepting such large extensions without limits is a resource exhaustion risk.
+- **Pass (400/413/431, or close):** The server rejects the oversized chunk extension, following the RFC recommendation to limit extension length.
+- **Warn (`2xx` echoing `hello`):** The server accepted the 64KB extension. While syntactically valid, accepting such large extensions without limits is a resource exhaustion risk. Also Warn for a static body, and for an empty `2xx` on a closed connection: the server refused the chunk line while reading the body, but the application ignored the error (Go's net/http does this).
+- **Fail (`2xx` with any other body):** The server accepted the message without decoding it. Also Fail for any other status, and for no response.
 
 ## Why it matters
 

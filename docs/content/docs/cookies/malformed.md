@@ -10,7 +10,7 @@ weight: 7
 | **Category** | Cookies |
 | **Scored** | No |
 | **RFC Level** | N/A |
-| **Expected** | `2xx or 400` |
+| **Expected** | `2xx` or `400`; close = Warn |
 
 ## What it sends
 
@@ -30,6 +30,7 @@ Garbage cookie values with no valid key=value structure can crash naive parsers 
 ## Verdicts
 
 - **Pass** — 2xx or 400
+- **Warn** — The connection closes without an answer. The server survived, but the client does not learn what was wrong
 - **Fail** — 500 (crash)
 
 ## Sources

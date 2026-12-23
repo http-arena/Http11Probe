@@ -14,18 +14,24 @@ internal static class DocsUrlMap
         ["COMP-CHUNKED-MULTI"] = "body/chunked-multi",
         ["COMP-CHUNKED-NO-FINAL"] = "body/chunked-no-final",
         ["COMP-CHUNKED-TRAILER-VALID"] = "body/chunked-trailer-valid",
+        ["COMP-GET-CL-ZERO"] = "body/get-cl-zero",
         ["COMP-GET-WITH-CL-BODY"] = "body/get-with-cl-body",
+        ["COMP-HEAD-CL-ZERO"] = "body/head-cl-zero",
         ["COMP-POST-CL-BODY"] = "body/post-cl-body",
         ["COMP-POST-CL-UNDERSEND"] = "body/post-cl-undersend",
         ["COMP-POST-CL-ZERO"] = "body/post-cl-zero",
         ["COMP-POST-NO-CL-NO-TE"] = "body/post-no-cl-no-te",
         ["COMP-POST-UNSUPPORTED-CT"] = "body/post-unsupported-ct",
+        ["COMP-CHUNKED-TE-CASE"] = "body/chunked-te-case",
+        ["COMP-TRAILER-NOT-MERGED"] = "body/trailer-not-merged",
+        ["COMP-POST-CL-TRUNCATED-EOF"] = "body/post-cl-truncated-eof",
 
         // content-length
         ["COMP-NO-CL-IN-204"] = "content-length/no-cl-in-204",
         ["RFC9112-6.1-CL-NON-NUMERIC"] = "content-length/cl-non-numeric",
         ["RFC9112-6.1-CL-PLUS-SIGN"] = "content-length/cl-plus-sign",
         ["COMP-HEAD-CL-MATCHES-GET"] = "content-length/head-cl-matches-get",
+        ["COMP-304-CONTENT-LENGTH"] = "content-length/304-content-length",
 
         // headers
         ["COMP-ACCEPT-NONSENSE"] = "headers/accept-nonsense",
@@ -50,6 +56,16 @@ internal static class DocsUrlMap
         ["COMP-HTTP10-NO-CHUNKED-RESPONSE"] = "headers/http10-no-chunked-response",
         ["COMP-CONNECTION-CLOSE-PIPELINED"] = "headers/connection-close-pipelined",
         ["COMP-EXPECT-100-NO-WAIT"] = "headers/expect-100-no-wait",
+        ["COMP-EMPTY-VALUE-ECHO"] = "headers/empty-value-echo",
+        ["COMP-REPEATED-FIELD-ECHO"] = "headers/repeated-field-echo",
+        ["COMP-OWS-TRIM-ECHO"] = "headers/ows-trim-echo",
+        ["COMP-EXPECT-CASE"] = "headers/expect-case",
+        ["COMP-CONNECTION-CLOSE-LIST"] = "headers/connection-close-list",
+        ["COMP-DATE-ON-400"] = "headers/date-on-400",
+        ["COMP-IUS-NO-DATE"] = "headers/ius-no-date",
+        ["COMP-UPGRADE-H2C-HTTP10"] = "headers/upgrade-h2c-http10",
+        ["COMP-UPGRADE-PIPELINE"] = "headers/upgrade-pipeline",
+        ["COMP-PIPELINE-BAD-SECOND"] = "headers/pipeline-bad-second",
 
         // host-header
         ["RFC9110-5.4-DUPLICATE-HOST"] = "host-header/duplicate-host",
@@ -60,12 +76,16 @@ internal static class DocsUrlMap
         ["COMP-HOST-WITH-USERINFO"] = "host-header/host-with-userinfo",
         ["COMP-HTTP10-NO-HOST"] = "host-header/http10-no-host",
         ["RFC9112-7.1-MISSING-HOST"] = "host-header/missing-host",
+        ["COMP-HOST-IPV6"] = "host-header/host-ipv6",
+        ["COMP-HOST-UNDERSCORE"] = "host-header/host-underscore",
+        ["COMP-HOST-INVALID-PORT"] = "host-header/host-invalid-port",
 
         // line-endings
         ["RFC9112-2.2-BARE-LF-HEADER"] = "line-endings/bare-lf-header",
         ["RFC9112-2.2-BARE-LF-REQUEST-LINE"] = "line-endings/bare-lf-request-line",
         ["RFC9112-3-CR-ONLY-LINE-ENDING"] = "line-endings/cr-only-line-ending",
         ["COMP-LEADING-CRLF"] = "line-endings/leading-crlf",
+        ["COMP-SPLIT-HEADER-SECTION"] = "line-endings/split-header-section",
 
         // request-line
         ["COMP-ABSOLUTE-FORM"] = "request-line/absolute-form",
@@ -94,6 +114,11 @@ internal static class DocsUrlMap
         ["COMP-VERSION-MISSING-MINOR"] = "request-line/version-missing-minor",
         ["COMP-VERSION-WHITESPACE"] = "request-line/version-whitespace",
         ["COMP-LONG-URL-OK"] = "request-line/long-url-ok",
+        ["COMP-ABSOLUTE-FORM-SCHEME-CASE"] = "request-line/absolute-form-scheme-case",
+        ["COMP-ABSOLUTE-FORM-EMPTY-HOST"] = "request-line/absolute-form-empty-host",
+        ["COMP-BARE-CR-IN-TARGET"] = "request-line/bare-cr-in-target",
+        ["COMP-HEAD-ERROR-NO-BODY"] = "request-line/head-error-no-body",
+        ["COMP-TE-GZIP-CHUNKED"] = "request-line/te-gzip-chunked",
 
         // range
         ["COMP-RANGE-INVALID"] = "body/range-invalid",

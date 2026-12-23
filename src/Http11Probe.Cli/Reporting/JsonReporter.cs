@@ -44,7 +44,7 @@ public static class JsonReporter
                 error = r.ErrorMessage,
                 durationMs = r.Duration.TotalMilliseconds,
                 rawRequest = r.RawRequest,
-                rawResponse = r.Response?.RawResponse,
+                rawResponse = r.Response?.RawResponse ?? r.BytesWithoutStatusLine,
                 behavioralNote = r.BehavioralNote,
                 doubleFlush = r.DrainCaughtData ? true : (bool?)null
             })

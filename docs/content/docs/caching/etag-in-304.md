@@ -11,7 +11,7 @@ weight: 12
 | **Type** | Sequence (2 steps) |
 | **Scored** | No |
 | **RFC** | [RFC 9110 §15.4.5](https://www.rfc-editor.org/rfc/rfc9110#section-15.4.5) |
-| **RFC Level** | SHOULD |
+| **RFC Level** | MUST |
 | **Expected** | `304` with ETag |
 
 ## What it does
@@ -23,7 +23,6 @@ This is a **sequence test** — it verifies that a `304 Not Modified` response i
 ```http
 GET / HTTP/1.1\r\n
 Host: localhost:8080\r\n
-Connection: keep-alive\r\n
 \r\n
 ```
 
@@ -42,7 +41,9 @@ Replays the `ETag` value captured from step 1. If the server returns `304`, this
 
 ## What the RFC says
 
-> "A server generating a 304 response MUST generate any of the following header fields that would have been sent in a 200 (OK) response to the same request: ... ETag" — RFC 9110 §15.4.5
+> "The server generating a 304 response MUST generate any of the following header fields that would have been sent in a 200 (OK) response to the same request" — RFC 9110 §15.4.5
+
+The list that follows names `Content-Location`, `Date`, `ETag`, `Vary`, `Cache-Control` and `Expires`.
 
 ## Why it matters
 
@@ -51,8 +52,8 @@ Including the ETag in a `304` response lets clients confirm which representation
 ## Verdicts
 
 - **Pass** — Step 2 returns `304` with an ETag header
-- **Warn** — Server does not support ETags, or returns `304` without an ETag header
-- **Fail** — Unexpected error (non-2xx/304 response)
+- **Warn** — Server does not send an `ETag` in step 1, or does not answer step 2 with `304`
+- **Fail** — Step 2 returns `304` without the `ETag` header that step 1 had
 
 ## Sources
 

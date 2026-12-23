@@ -10,7 +10,7 @@ weight: 5
 | **Category** | Compliance |
 | **RFC** | [RFC 9112 Section 3.2](https://www.rfc-editor.org/rfc/rfc9112#section-3.2) |
 | **Requirement** | MUST respond with 400 |
-| **Expected** | `400` or close |
+| **Expected** | `400` |
 
 ## What it sends
 
@@ -75,7 +75,7 @@ The Host grammar terminates after the optional `port` component. There is no pro
 
 ### Scoring Justification
 
-**Scored (MUST).** The Host value `localhost:8080/path` is an invalid field value because it does not match the `Host = uri-host [ ":" port ]` grammar. RFC 9112 Section 3.2 mandates 400. Both 400 and connection close are accepted because the invalid value may cause parsing failures before the server can generate a response.
+**Scored (MUST).** The Host value `localhost:8080/path` is an invalid field value because it does not match the `Host = uri-host [ ":" port ]` grammar. RFC 9112 Section 3.2 mandates 400 and names no alternative, so closing the connection without an answer is not enough. The same holds for a missing or a duplicate Host.
 
 ## Sources
 

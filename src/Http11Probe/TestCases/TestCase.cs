@@ -16,6 +16,12 @@ public sealed class TestCase : ITestCase
     
     public required ExpectedBehavior Expected { get; init; }
     
+    /// <summary>
+    /// Close the sending side behind the payload, so the server reads the end of the stream there. The probe still
+    /// receives the answer.
+    /// </summary>
+    public bool EndStreamAfterPayload { get; init; }
+
     public bool Scored { get; init; } = true;
     
     public RfcLevel RfcLevel { get; init; } = RfcLevel.Must;

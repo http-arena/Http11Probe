@@ -10,7 +10,7 @@ weight: 61
 | **Category** | Smuggling |
 | **RFC** | [RFC 9110 §8.6](https://www.rfc-editor.org/rfc/rfc9110#section-8.6) |
 | **Requirement** | Unscored |
-| **Expected** | `400` or `2xx` |
+| **Expected** | `400` or close = Pass; `2xx` that echoes `hello` = Warn; any other echo, or no response = Fail |
 
 ## What it sends
 
@@ -30,7 +30,7 @@ hello
 
 ## Why it matters
 
-While the two-value case (`5, 5`) is the example given in the RFC, real-world intermediaries may append the header multiple times, producing three or more repetitions. Servers that handle the two-value case correctly may fail on three values if their parsing logic only checks for exactly one comma. This test verifies that the merge-or-reject logic generalizes beyond the minimum RFC example. A server that rejects is being strict (pass); a server that merges to the single value is RFC-compliant (warn).
+While the two-value case (`5, 5`) is the example given in the RFC, real-world intermediaries may append the header multiple times, producing three or more repetitions. Servers that handle the two-value case correctly may fail on three values if their parsing logic only checks for exactly one comma. This test verifies that the merge-or-reject logic generalizes beyond the minimum RFC example. A server that rejects is being strict (pass); a server that merges to the single value is RFC-compliant (warn). The echo shows whether it did: with a length of `5` the server echoes `hello`. A `2xx` with any other body accepted a length that it could not read (fail).
 
 ## Sources
 

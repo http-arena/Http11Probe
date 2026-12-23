@@ -115,7 +115,12 @@ public static class SmugglingSuite
         var body = r.Body ?? "";
         if (!r.Headers.TryGetValue("Transfer-Encoding", out var te)
             || !te.Contains("chunked", StringComparison.OrdinalIgnoreCase))
-            return body;
+        {
+            // What follows the declared length is another response, not a part of this body.
+            return r.Headers.TryGetValue("Content-Length", out var length) && int.TryParse(length, out var octets) && octets < body.Length
+                ? body[..octets]
+                : body;
+        }
         var sb = new StringBuilder();
         var pos = 0;
         while (pos < body.Length)
@@ -159,7 +164,7 @@ public static class SmugglingSuite
     /// long as the chunk boundary stays where the sender put it, which the echo of "hello" shows. Any other body
     /// means the line was read differently, and the message boundary moved.
     /// </summary>
-    private static TestVerdict ChunkLineEchoValidator(HttpResponse? response, ConnectionState state)
+    internal static TestVerdict ChunkLineEchoValidator(HttpResponse? response, ConnectionState state)
     {
         if (response is null)
             return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
@@ -884,17 +889,8 @@ public static class SmugglingSuite
             Expected = new ExpectedBehavior
             {
                 Description = "400 or 2xx",
-                CustomValidator = (response, state) =>
-                {
-                    if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
-                    if (response.StatusCode == 400)
-                        return TestVerdict.Pass;
-                    // RFC 9112 §2.2: MAY recognize bare LF as line terminator
-                    if (response.StatusCode is >= 200 and < 300)
-                        return TestVerdict.Warn;
-                    return TestVerdict.Fail;
-                }
+                // RFC 9112 §2.2: MAY recognize bare LF as line terminator. The echo shows whether the server read the message.
+                CustomValidator = ChunkLineEchoValidator
             }
         };
 
@@ -1043,17 +1039,8 @@ public static class SmugglingSuite
             {
                 BytesAfterRequest = true,
                 Description = "400 or 2xx",
-                CustomValidator = (response, state) =>
-                {
-                    if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
-                    if (response.StatusCode == 400)
-                        return TestVerdict.Pass;
-                    // RFC 9112 §2.2: MAY recognize bare LF as line terminator
-                    if (response.StatusCode is >= 200 and < 300)
-                        return TestVerdict.Warn;
-                    return TestVerdict.Fail;
-                }
+                // RFC 9112 §2.2: MAY recognize bare LF as line terminator. The echo shows whether the server read the message.
+                CustomValidator = ChunkLineEchoValidator
             }
         };
 
@@ -1141,16 +1128,8 @@ public static class SmugglingSuite
             Expected = new ExpectedBehavior
             {
                 Description = "400 or 2xx",
-                CustomValidator = (response, state) =>
-                {
-                    if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
-                    if (response.StatusCode == 400)
-                        return TestVerdict.Pass;
-                    if (response.StatusCode is >= 200 and < 300)
-                        return TestVerdict.Warn;
-                    return TestVerdict.Fail;
-                }
+                // The echo shows whether a 2xx read the list as 5 or left the body on the connection.
+                CustomValidator = ChunkLineEchoValidator
             }
         };
 
@@ -1166,16 +1145,8 @@ public static class SmugglingSuite
             Expected = new ExpectedBehavior
             {
                 Description = "400 or 2xx",
-                CustomValidator = (response, state) =>
-                {
-                    if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
-                    if (response.StatusCode == 400)
-                        return TestVerdict.Pass;
-                    if (response.StatusCode is >= 200 and < 300)
-                        return TestVerdict.Warn;
-                    return TestVerdict.Fail;
-                }
+                // The echo shows whether a 2xx read the list as 5 or left the body on the connection.
+                CustomValidator = ChunkLineEchoValidator
             }
         };
 

@@ -624,15 +624,12 @@ public static class MalformedInputSuite
                 Description = "400 or 2xx",
                 CustomValidator = (response, state) =>
                 {
-                    if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
+                    
                     // RFC 9112 §7.1.1: a server ought to limit chunk extensions "and generate an appropriate
                     // 4xx (Client Error) response if that amount is exceeded" — 413 is one.
-                    if (response.StatusCode is 400 or 413 or 431)
+                    if (response?.StatusCode is 413 or 431)
                         return TestVerdict.Pass;
-                    if (response.StatusCode is >= 200 and < 300)
-                        return TestVerdict.Warn;
-                    return TestVerdict.Fail;
+                    return SmugglingSuite.ChunkLineEchoValidator(response, state);
                 }
             }
         };

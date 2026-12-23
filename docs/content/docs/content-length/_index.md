@@ -20,4 +20,5 @@ The `Content-Length` header indicates the size of the message body in bytes. Its
   {{< card link="cl-non-numeric" title="CL-NON-NUMERIC" subtitle="Non-numeric Content-Length value." >}}
   {{< card link="cl-plus-sign" title="CL-PLUS-SIGN" subtitle="Content-Length with a + prefix." >}}
   {{< card link="head-cl-matches-get" title="HEAD-CL-MATCHES-GET" subtitle="A HEAD response Content-Length must equal the GET content length." >}}
+  {{< card link="304-content-length" title="304-CONTENT-LENGTH" subtitle="A Content-Length in a 304 must be the length of the 200 response content." >}}
 {{< /cards >}}

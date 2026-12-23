@@ -27,6 +27,9 @@ An **empty** Host value is none of these. RFC 9112 §3.2 requires a client to se
   {{< card link="duplicate-host-same" title="DUPLICATE-HOST-SAME" subtitle="Two Host headers with identical values. MUST respond with 400." >}}
   {{< card link="host-with-userinfo" title="HOST-WITH-USERINFO" subtitle="Host header with userinfo (user@host). Invalid field value." >}}
   {{< card link="host-with-path" title="HOST-WITH-PATH" subtitle="Host header with path component. Invalid field value." >}}
+  {{< card link="host-ipv6" title="HOST-IPV6" subtitle="Host with an IPv6 address in square brackets. Valid, so it must be accepted." >}}
+  {{< card link="host-underscore" title="HOST-UNDERSCORE" subtitle="Host name with an underscore. Allowed by URI syntax, not by the rules for DNS host names." >}}
+  {{< card link="host-invalid-port" title="HOST-INVALID-PORT" subtitle="Host with a port that is not a number. Invalid field value. MUST respond with 400." >}}
   {{< card link="host-empty-value" title="HOST-EMPTY-VALUE" subtitle="Empty Host on an origin-form request: no authority. SHOULD reject unless a configured default applies." >}}
   {{< card link="host-empty-absolute-form" title="HOST-EMPTY-ABSOLUTE-FORM" subtitle="Empty Host with an absolute-form target: use the target's authority and ignore Host." >}}
 {{< /cards >}}

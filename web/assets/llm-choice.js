@@ -63,6 +63,7 @@
     // ---- legal-but-risky features a proxy can't guarantee the backend re-frames identically (DELIBERATE non-passes) ----
     "COMP-CHUNKED-EXTENSION": [REJECT, "Chunk extensions are legal but effectively unused and are dropped/re-framed differently across hops. A hardened proxy refuses them rather than forward desync surface — knowingly giving up the 2xx the suite prefers."],
     "COMP-CHUNKED-TRAILER-VALID": [REJECT, "Trailer fields are a known smuggling vector and are handled inconsistently downstream. A proxy strips or refuses them. Deliberate non-pass — the security trade."],
+    "COMP-TRAILER-NOT-MERGED": [REJECT, "Trailer fields are a known smuggling vector and are handled inconsistently downstream. A proxy strips or refuses them, so none can end up among the header fields.", 400, "Warn"],
     "NORM-UNDERSCORE-CL": [REJECT, "`Content_Length` must NOT be normalised to `Content-Length` — that's how a hidden length is smuggled past a filter. A proxy rejects the underscore header, not silently rewrites it."],
     "NORM-UNDERSCORE-TE": [REJECT, "`Transfer_Encoding` underscore variant is a filter-bypass smuggling trick. Reject, don't normalise."],
     // ---- bounded buffers: refuse the unbounded even when it's valid (DELIBERATE non-pass) ----
@@ -73,7 +74,11 @@
     "COMP-BASELINE": [FWD, "Clean, unambiguous request. Forward."],
     "COMP-POST-CL-BODY": [FWD, "Well-formed POST, matching Content-Length. Forward and echo."],
     "COMP-CONNECTION-CLOSE": [FWD, "Well-formed request asking to close. Forward, then close."],
+    "COMP-PIPELINE-BAD-SECOND": [FWD, "The POST is complete and valid, so it is forwarded and answered. The garbage behind it then gets a 400 of its own."],
   };
+
+  const REASON = { 400: "Bad Request", 405: "Method Not Allowed", 413: "Content Too Large", 414: "URI Too Long", 417: "Expectation Failed",
+    431: "Request Header Fields Too Large", 501: "Not Implemented", 505: "HTTP Version Not Supported" };
 
   function pickReject(exp) {
     exp = exp || "";
@@ -85,7 +90,7 @@
   }
 
   function classify(r) {
-    if (OV[r.id]) return { action: OV[r.id][0], why: OV[r.id][1], code: OV[r.id][2] };
+    if (OV[r.id]) return { action: OV[r.id][0], why: OV[r.id][1], code: OV[r.id][2], verdict: OV[r.id][3] };
     const cat = r.category, exp = (r.expected || ""), desc = (r.description || "").toLowerCase();
     if (cat === "Smuggling" || cat === "MalformedInput" || cat === "Normalization")
       return { action: REJECT, why: "Ambiguous or malformed framing/routing input. A proxy that forwards it is betting the backend frames it the same way — so it rejects rather than resolve." };
@@ -100,15 +105,17 @@
       ? (c.code ? { statusCode: c.code } : pickReject(r.expected))
       : { statusCode: 200 };
     const key = String(st.statusCode || st.connectionState);
-    const verdict = fleetVerdict(r.id, key) ||
+    const verdict = fleetVerdict(r.id, key) || c.verdict ||
       (c.action === FWD ? (/2xx|200/.test(r.expected || "") ? "Pass" : "Warn")
        : (new RegExp("\\b" + (st.statusCode || "") + "\\b").test(r.expected || "") || /close/i.test(r.expected || "") ? "Pass"
           : (/2xx|echo/.test(r.expected || "") && !/4\d\d|close/.test(r.expected || "")) ? "Fail" : "Warn"));
     const f = fleet[r.id] || { acc: 0, rej: 0, other: 0, n: 0 };
+    const date = `Date: ${new Date().toUTCString()}\r\n`;
+    const allow = st.statusCode === 405 ? "Allow: GET, HEAD, POST\r\n" : "";
     const head = c.action === REJECT
-      ? (st.statusCode ? `HTTP/1.1 ${st.statusCode} Bad Request\r\nConnection: close\r\nContent-Length: 0`
-                       : `HTTP/1.1 400 Bad Request\r\nConnection: close`)
-      : `HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nOK`;
+      ? (st.statusCode ? `HTTP/1.1 ${st.statusCode} ${REASON[st.statusCode]}\r\n${date}${allow}Connection: close\r\nContent-Length: 0`
+                       : `HTTP/1.1 400 Bad Request\r\n${date}Connection: close`)
+      : `HTTP/1.1 200 OK\r\n${date}Content-Length: 2\r\n\r\nOK`;
     const note = verdict === "Pass" ? ""
       : c.action === REJECT
         ? `\n(Verdict ${verdict}: the suite prefers acceptance — this is the deliberate proxy-strictness trade, not a bug. A smuggling-proof proxy gives up this feature on purpose.)`

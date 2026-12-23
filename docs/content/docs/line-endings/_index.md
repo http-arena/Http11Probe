@@ -20,6 +20,7 @@ RFC 9112 Section 2.2 defines that HTTP/1.1 messages use **CRLF** (`\r\n`) as the
   {{< card link="bare-lf-request-line" title="BARE-LF-REQUEST-LINE" subtitle="Bare LF in the request-line. Recipients MAY accept." >}}
   {{< card link="bare-lf-header" title="BARE-LF-HEADER" subtitle="Bare LF in a header field. Recipients MAY accept." >}}
   {{< card link="cr-only-line-ending" title="CR-ONLY-LINE-ENDING" subtitle="CR without LF. MUST consider invalid or replace with SP." >}}
+  {{< card link="split-header-section" title="SPLIT-HEADER-SECTION" subtitle="A valid request in two TCP segments, split between CR and LF. MUST be accepted." >}}
 {{< /cards >}}
 
 ### Unscored

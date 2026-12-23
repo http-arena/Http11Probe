@@ -8,6 +8,16 @@ public static class ComplianceSuite
 {
     private const string AbsoluteFormMarker = "absform-6b2c";
 
+    // printf hello | gzip -9n
+    private static readonly byte[] GzippedHello =
+    [
+        0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x03, 0xcb, 0x48, 0xcd, 0xc9, 0xc9, 0x07, 0x00,
+        0x86, 0xa6, 0x10, 0x36, 0x05, 0x00, 0x00, 0x00
+    ];
+
+    // Octets above 0x7f do not survive the way through the echo as text, but the first one of a gzip file does.
+    private static bool IsGzipped(string body) => body.StartsWith((char)GzippedHello[0]);
+
     public static IEnumerable<TestCase> GetTestCases()
     {
         yield return new TestCase
@@ -442,6 +452,61 @@ public static class ComplianceSuite
 
         yield return new TestCase
         {
+            Id = "COMP-HOST-INVALID-PORT",
+            Description = "Host with a port that is not a number must be rejected",
+            Category = TestCategory.Compliance,
+            RfcReference = "RFC 9112 §3.2",
+            PayloadFactory = ctx => MakeRequest($"GET / HTTP/1.1\r\nHost: {ctx.Host}:abc\r\n\r\n"),
+            Expected = new ExpectedBehavior
+            {
+                ExpectedStatus = StatusCodeRange.Exact(400)
+            }
+        };
+
+        yield return new TestCase
+        {
+            Id = "COMP-HOST-IPV6",
+            Description = "Host with an IPv6 literal must be accepted",
+            Category = TestCategory.Compliance,
+            RfcReference = "RFC 9110 §7.2",
+            PayloadFactory = ctx => MakeRequest($"GET / HTTP/1.1\r\nHost: [::1]:{ctx.Port}\r\n\r\n"),
+            Expected = new ExpectedBehavior
+            {
+                Description = "2xx (pass); 3xx, 404 or 421 (warn); any other refusal (fail)",
+                CustomValidator = (response, _) => response?.StatusCode switch
+                {
+                    >= 200 and < 300 => TestVerdict.Pass,
+                    // What a server can say that understood the value, but is configured for another host.
+                    (>= 300 and < 400) or 404 or 421 => TestVerdict.Warn,
+                    _ => TestVerdict.Fail
+                }
+            }
+        };
+
+        yield return new TestCase
+        {
+            Id = "COMP-HOST-UNDERSCORE",
+            Description = "Host name with an underscore, which URI syntax allows and DNS host names do not have",
+            Category = TestCategory.Compliance,
+            RfcLevel = RfcLevel.NotApplicable,
+            RfcReference = "RFC 3986 §3.2.2",
+            PayloadFactory = ctx => MakeRequest($"GET / HTTP/1.1\r\nHost: my_service:{ctx.Port}\r\n\r\n"),
+            Expected = new ExpectedBehavior
+            {
+                Description = "2xx (pass); 400, 3xx, 404 or 421 (warn); any other refusal (fail)",
+                CustomValidator = (response, _) => response?.StatusCode switch
+                {
+                    >= 200 and < 300 => TestVerdict.Pass,
+                    // 400: a server that only expects names from the DNS can check for their stricter syntax.
+                    // The others: it understood the name, but is configured for another one.
+                    400 or (>= 300 and < 400) or 404 or 421 => TestVerdict.Warn,
+                    _ => TestVerdict.Fail
+                }
+            }
+        };
+
+        yield return new TestCase
+        {
             Id = "COMP-ASTERISK-WITH-GET",
             Description = "Asterisk-form (*) request-target with GET — asterisk-form is defined only for OPTIONS",
             Category = TestCategory.Compliance,
@@ -517,6 +582,50 @@ public static class ComplianceSuite
 
         yield return new TestCase
         {
+            Id = "COMP-TE-GZIP-CHUNKED",
+            Description = "A server that does not understand the gzip transfer coding should answer 501",
+            Category = TestCategory.Compliance,
+            RfcLevel = RfcLevel.Should,
+            RfcReference = "RFC 9112 §6.1",
+            PayloadFactory = ctx =>
+            [
+                .. MakeRequest($"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: gzip, chunked\r\n\r\n{GzippedHello.Length:x}\r\n"),
+                .. GzippedHello,
+                .. "\r\n0\r\n\r\n"u8
+            ],
+            Expected = new ExpectedBehavior
+            {
+                Description = "501 or the decoded body (pass); 4xx, close, compressed octets or static 2xx (warn); body lost or changed (fail)",
+                CustomValidator = (response, state) =>
+                {
+                    // Another refusal than 501 is no fault, but not the answer that the RFC recommends.
+                    if (response is null)
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
+                    if (response.StatusCode == 501)
+                        return TestVerdict.Pass;
+                    if (response.StatusCode is >= 400 and < 500)
+                        return TestVerdict.Warn;
+                    if (response.StatusCode is < 200 or >= 300)
+                        return TestVerdict.Fail;
+                    var body = GetEffectiveBody(response);
+                    if (body == "hello")
+                        return TestVerdict.Pass;
+                    return IsStaticResponse(body) || IsGzipped(body) ? TestVerdict.Warn : TestVerdict.Fail;
+                }
+            },
+            BehavioralAnalyzer = response =>
+            {
+                if (response is null || response.StatusCode is < 200 or >= 300) return null;
+                var body = GetEffectiveBody(response);
+                if (body == "hello") return "Decoded gzip and chunked";
+                if (IsStaticResponse(body)) return "Static response — server does not echo POST body";
+                if (IsGzipped(body)) return "Gave the application the compressed octets as the content";
+                return body.Length == 0 ? "Accepted without the body" : "Accepted, but the content is something else";
+            }
+        };
+
+        yield return new TestCase
+        {
             Id = "COMP-LEADING-CRLF",
             Description = "One empty line (CRLF) before the request-line — server SHOULD ignore it",
             Category = TestCategory.Compliance,
@@ -554,24 +663,49 @@ public static class ComplianceSuite
             Expected = new ExpectedBehavior
             {
                 Description = "2xx from /echo (pass); static 2xx or 3xx (warn); 404 or any refusal (fail)",
+                CustomValidator = ValidateAbsoluteForm
+            }
+        };
+
+        yield return new TestCase
+        {
+            Id = "COMP-ABSOLUTE-FORM-SCHEME-CASE",
+            Description = "Absolute-form request-target with an uppercase scheme must be accepted",
+            Category = TestCategory.Compliance,
+            RfcReference = "RFC 9112 §3.2.2",
+            PayloadFactory = ctx => MakeRequest(
+                $"GET HTTP://{ctx.HostHeader}/echo HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nX-Probe-Marker: {AbsoluteFormMarker}\r\n\r\n"),
+            Expected = new ExpectedBehavior
+            {
+                Description = "2xx from /echo (pass); static 2xx or 3xx (warn); 404 or any refusal (fail)",
+                CustomValidator = ValidateAbsoluteForm
+            }
+        };
+
+        yield return new TestCase
+        {
+            Id = "COMP-ABSOLUTE-FORM-EMPTY-HOST",
+            Description = "Absolute-form request-target with an empty host must be rejected, unless a configured default applies",
+            Category = TestCategory.Compliance,
+            RfcReference = "RFC 9110 §4.2.1",
+            PayloadFactory = ctx => MakeRequest($"GET http:///echo HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n\r\n"),
+            Expected = new ExpectedBehavior
+            {
+                Description = "400/421 or close (pass); 2xx, 3xx or another 4xx (warn)",
                 CustomValidator = (response, state) =>
                 {
-                    // RFC 9112 §3.2.2: "A server MUST accept the absolute-form in requests even though most
-                    // HTTP/1.1 clients will only send the absolute-form to a proxy."
                     if (response is null)
-                        return TestVerdict.Fail;
-                    // The marker in the body shows the request reached /echo, so the absolute URI was parsed into
-                    // its path. A 2xx without it is a static or catch-all answer: accepted, but unverifiable.
-                    if (response.StatusCode is >= 200 and < 300)
-                        return GetEffectiveBody(response).Contains(AbsoluteFormMarker, StringComparison.Ordinal)
-                            ? TestVerdict.Pass
-                            : TestVerdict.Warn;
-                    if (response.StatusCode is >= 300 and < 400)
-                        return TestVerdict.Warn;
-                    // 404: the server has /echo, so the absolute URI was routed as an opaque path.
-                    return TestVerdict.Fail;
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
+                    if (response.StatusCode is 400 or 421)
+                        return TestVerdict.Pass;
+                    // 2xx, 3xx: as in COMP-HOST-EMPTY-VALUE, RFC 9112 §3.3 allows a configured default for an empty authority.
+                    // 404: refused, but maybe for another reason. A server without support for absolute-form answers every
+                    // such target like this (COMP-ABSOLUTE-FORM).
+                    return response.StatusCode is >= 200 and < 500 ? TestVerdict.Warn : TestVerdict.Fail;
                 }
-            }
+            },
+            BehavioralAnalyzer = response =>
+                response?.StatusCode is >= 200 and < 300 ? "Served a target that names no host" : null
         };
 
         yield return new TestCase
@@ -723,6 +857,44 @@ public static class ComplianceSuite
                         return TestVerdict.Pass;
                     return TestVerdict.Fail;
                 }
+            }
+        };
+
+        yield return new TestCase
+        {
+            Id = "COMP-POST-CL-TRUNCATED-EOF",
+            Description = "A body that the end of the stream cuts off must not be processed as if it were complete",
+            Category = TestCategory.Compliance,
+            RfcReference = "RFC 9112 §6.3",
+            PayloadFactory = ctx => MakeRequest(
+                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 10\r\n\r\nhello"),
+            EndStreamAfterPayload = true,
+            Expected = new ExpectedBehavior
+            {
+                Description = "close, with or without an error status (pass); 2xx and close (warn); error status without a close (warn); 2xx without a close, or with octets that were never sent (fail)",
+                CustomValidator = (response, state) =>
+                {
+                    var closed = state == ConnectionState.ClosedByServer;
+                    if (response is null)
+                        return closed ? TestVerdict.Pass : TestVerdict.Fail;
+                    if (response.StatusCode >= 300)
+                        return closed ? TestVerdict.Pass : TestVerdict.Warn;
+                    if (!closed || UnsentOctets(response) is not null)
+                        return TestVerdict.Fail;
+                    // A server that streams its answer has sent the status before the body ended. It can still cut the
+                    // answer off, which tells the client the same. A complete 2xx does not show whose fault it is: the
+                    // server can have reported the missing half to an application that ignores the error.
+                    return IsCutOff(response) ? TestVerdict.Pass : TestVerdict.Warn;
+                }
+            },
+            BehavioralAnalyzer = response =>
+            {
+                if (response is null || response.StatusCode is < 200 or >= 300) return null;
+                if (UnsentOctets(response) is { } unsent)
+                    return $"Filled up the missing half: the application got \"hello{unsent}\", but the client sent only \"hello\"";
+                return IsCutOff(response)
+                    ? "Cut its own answer off"
+                    : $"Answered {response.StatusCode} to a body of which 5 of the 10 octets are missing";
             }
         };
 
@@ -1140,6 +1312,25 @@ public static class ComplianceSuite
 
         yield return new TestCase
         {
+            Id = "COMP-CONNECTION-CLOSE-LIST",
+            Description = "Server must close the connection when close is one of several connection options",
+            Category = TestCategory.Compliance,
+            RfcReference = "RFC 9112 §9.6",
+            // The header section that Perl's LWP::UserAgent sends by default.
+            PayloadFactory = ctx => MakeRequest(
+                $"GET / HTTP/1.1\r\nTE: deflate,gzip;q=0.3\r\nConnection: TE, close\r\nHost: {ctx.HostHeader}\r\n\r\n"),
+            Expected = new ExpectedBehavior
+            {
+                Description = "2xx + close",
+                CustomValidator = (response, state) =>
+                    response?.StatusCode is >= 200 and < 300 && state == ConnectionState.ClosedByServer
+                        ? TestVerdict.Pass
+                        : TestVerdict.Fail
+            }
+        };
+
+        yield return new TestCase
+        {
             Id = "COMP-HTTP10-DEFAULT-CLOSE",
             Description = "HTTP/1.0 without keep-alive — server should close connection after response",
             Category = TestCategory.Compliance,
@@ -1269,6 +1460,45 @@ public static class ComplianceSuite
 
         yield return new TestCase
         {
+            Id = "COMP-TRAILER-NOT-MERGED",
+            Description = "Trailer fields must not be merged into the header section (checked via /echo)",
+            Category = TestCategory.Compliance,
+            RfcReference = "RFC 9110 §6.5.1",
+            // Two trailer fields, because a server can lose the last one and merge the others. One write, because many
+            // servers answer /echo before they read the body: what has arrived until then is all that can be merged.
+            PayloadFactory = ctx => MakeRequest(
+                $"POST /echo HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nX-Front: header\r\nTransfer-Encoding: chunked\r\n\r\n" +
+                "5\r\nhello\r\n0\r\nX-Trail: merged\r\nX-Last: merged\r\n\r\n"),
+            Expected = new ExpectedBehavior
+            {
+                Description = "2xx, trailer fields not in the echo (pass); refused or no echo (warn); trailer field shown as a header, or a second response (fail)",
+                CustomValidator = (response, state) =>
+                {
+                    // Refusing the request leaves nothing to merge: COMP-CHUNKED-TRAILER-VALID scores that.
+                    if (response is null)
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
+                    if (response.StatusCode is < 200 or >= 300)
+                        return TestVerdict.Warn;
+                    // A second answer: the server took the trailer section for a request of its own.
+                    if (CountStatusLines(response.RawResponse) > 1)
+                        return TestVerdict.Fail;
+                    if (EchoValues(response, "X-Trail").Count + EchoValues(response, "X-Last").Count > 0)
+                        return TestVerdict.Fail;
+                    return EchoValues(response, "X-Front").Count > 0 ? TestVerdict.Pass : TestVerdict.Warn;
+                }
+            },
+            BehavioralAnalyzer = response =>
+            {
+                if (response is null || response.StatusCode is < 200 or >= 300) return null;
+                var merged = new[] { "X-Trail", "X-Last" }.Where(name => EchoValues(response, name).Count > 0).ToList();
+                if (merged.Count > 0) return $"The application saw the trailer as a header field: {string.Join(", ", merged)}";
+                if (CountStatusLines(response.RawResponse) > 1) return "Two responses to one request";
+                return EchoValues(response, "X-Front").Count > 0 ? null : NoFieldNamesNote;
+            }
+        };
+
+        yield return new TestCase
+        {
             Id = "COMP-CHUNKED-HEX-UPPERCASE",
             Description = "Chunk size with uppercase hex (A = 10) should be accepted",
             Category = TestCategory.Compliance,
@@ -1280,6 +1510,22 @@ public static class ComplianceSuite
             {
                 Description = "2xx + echo",
                 CustomValidator = EchoValidator("helloworld")
+            }
+        };
+
+        yield return new TestCase
+        {
+            Id = "COMP-CHUNKED-TE-CASE",
+            Description = "Chunked body must be accepted when the coding is written with a capital C",
+            Category = TestCategory.Compliance,
+            RfcReference = "RFC 9112 §7",
+            PayloadFactory = ctx => MakeRequest(
+                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: Chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n"),
+            BehavioralAnalyzer = EchoAnalyzer("hello"),
+            Expected = new ExpectedBehavior
+            {
+                Description = "2xx + echo",
+                CustomValidator = EchoValidator("hello")
             }
         };
 
@@ -1335,6 +1581,32 @@ public static class ComplianceSuite
 
         yield return new TestCase
         {
+            Id = "COMP-HEAD-ERROR-NO-BODY",
+            Description = "Error response to HEAD must not contain a message body",
+            Category = TestCategory.Compliance,
+            RfcReference = "RFC 9110 §9.3.2",
+            // The same fault as in COMP-DATE-ON-400: most servers answer it with an error.
+            PayloadFactory = ctx => MakeRequest(
+                $"HEAD / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: abc\r\n\r\n"),
+            Expected = new ExpectedBehavior
+            {
+                Description = "400 (or another error) with no body (pass); no error to look at (warn)",
+                CustomValidator = (response, state) =>
+                {
+                    if (response is null)
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
+                    if (!string.IsNullOrEmpty(response.Body))
+                        return TestVerdict.Fail;
+                    // RFC9112-6.1-CL-NON-NUMERIC judges a server that accepts the length.
+                    return response.StatusCode >= 400 ? TestVerdict.Pass : TestVerdict.Warn;
+                }
+            },
+            BehavioralAnalyzer = response =>
+                string.IsNullOrEmpty(response?.Body) ? null : $"{response.Body.Length} octets behind the header section"
+        };
+
+        yield return new TestCase
+        {
             Id = "COMP-UNKNOWN-METHOD",
             Description = "Unrecognized method should be rejected with 501 or 405",
             Category = TestCategory.Compliance,
@@ -1382,6 +1654,30 @@ public static class ComplianceSuite
                     if (response.StatusCode is >= 200 and < 300)
                         return response.Headers.ContainsKey("Date") ? TestVerdict.Pass : TestVerdict.Fail;
                     return TestVerdict.Fail;
+                }
+            }
+        };
+
+        yield return new TestCase
+        {
+            Id = "COMP-DATE-ON-400",
+            Description = "Origin server must include Date header in 4xx responses as well",
+            Category = TestCategory.Compliance,
+            RfcReference = "RFC 9110 §6.6.1",
+            // One of the faulty requests that most servers answer with 400.
+            PayloadFactory = ctx => MakeRequest(
+                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: abc\r\n\r\n"),
+            Expected = new ExpectedBehavior
+            {
+                Description = "400 (or another 4xx) with Date header (pass); no 4xx to look at (warn)",
+                CustomValidator = (response, state) =>
+                {
+                    // RFC9112-6.1-CL-NON-NUMERIC judges the refusal itself.
+                    if (response is null)
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
+                    if (response.StatusCode is < 400 or >= 500)
+                        return TestVerdict.Warn;
+                    return response.Headers.ContainsKey("Date") ? TestVerdict.Pass : TestVerdict.Fail;
                 }
             }
         };
@@ -1688,6 +1984,21 @@ public static class ComplianceSuite
             }
         };
 
+        yield return new TestCase
+        {
+            Id = "COMP-IUS-NO-DATE",
+            Description = "If-Unmodified-Since must be ignored if the resource has no modification date",
+            Category = TestCategory.Compliance,
+            RfcReference = "RFC 9110 §13.1.4",
+            // The date is far in the future, so 2xx is also right for a resource that has a modification date.
+            PayloadFactory = ctx => MakeRequest(
+                $"GET / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nIf-Unmodified-Since: Thu, 31 Dec 2099 23:59:59 GMT\r\n\r\n"),
+            Expected = new ExpectedBehavior
+            {
+                ExpectedStatus = StatusCodeRange.Range2xx
+            }
+        };
+
         // ── Unrecognized Accept value ───────────────────────────────
         yield return new TestCase
         {
@@ -1879,6 +2190,111 @@ public static class ComplianceSuite
 
         yield return new TestCase
         {
+            Id = "COMP-EMPTY-VALUE-ECHO",
+            Description = "A field with an empty value must not swallow the field line behind it (checked via /echo)",
+            Category = TestCategory.Compliance,
+            RfcReference = "RFC 9110 §5.5",
+            PayloadFactory = ctx => MakeRequest(
+                $"GET /echo HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nX-Probe-Marker: {EchoMarker}\r\nX-Empty:\r\nX-After: kept\r\n\r\n"),
+            Expected = new ExpectedBehavior
+            {
+                Description = "2xx + both fields (pass); X-Empty not shown or no echo (warn); X-After lost (fail)",
+                CustomValidator = (response, _) =>
+                {
+                    if (response is null || response.StatusCode is < 200 or >= 300)
+                        return TestVerdict.Fail;
+                    if (EchoValues(response, "X-Probe-Marker").Count == 0)
+                        return TestVerdict.Warn;
+                    if (EchoValues(response, "X-After") is not ["kept"])
+                        return TestVerdict.Fail;
+                    return EchoValues(response, "X-Empty") switch
+                    {
+                        [""] => TestVerdict.Pass,
+                        [] => TestVerdict.Warn,
+                        _ => TestVerdict.Fail
+                    };
+                }
+            },
+            BehavioralAnalyzer = response =>
+            {
+                if (response is null || response.StatusCode is < 200 or >= 300) return null;
+                if (EchoValues(response, "X-Probe-Marker").Count == 0) return NoFieldNamesNote;
+                if (EchoValues(response, "X-Empty") is not ([] or [""])) return DescribeEchoMismatch(response, "X-Empty", null);
+                if (EchoValues(response, "X-After") is not ["kept"]) return "The application did not get X-After as it was sent";
+                return EchoValues(response, "X-Empty").Count > 0 ? null : "The application did not see X-Empty";
+            }
+        };
+
+        yield return new TestCase
+        {
+            Id = "COMP-REPEATED-FIELD-ECHO",
+            Description = "Both lines of a repeated list field must reach the application (checked via /echo)",
+            Category = TestCategory.Compliance,
+            RfcReference = "RFC 9110 §5.2",
+            PayloadFactory = ctx => MakeRequest(
+                $"GET /echo HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nX-Probe-Marker: {EchoMarker}\r\nAccept: text/html\r\nAccept: text/plain\r\n\r\n"),
+            Expected = new ExpectedBehavior
+            {
+                Description = "2xx + both values in order, as a list (pass); Accept not shown or no echo (warn); a value lost (fail)",
+                CustomValidator = (response, _) =>
+                {
+                    if (response is null || response.StatusCode is < 200 or >= 300)
+                        return TestVerdict.Fail;
+                    // One line with both values or two lines: the combined field value is the same.
+                    var accept = string.Join(", ", EchoValues(response, "Accept"));
+                    if (accept.Length == 0)
+                        return TestVerdict.Warn;
+                    var html = accept.IndexOf("text/html", StringComparison.Ordinal);
+                    var plain = accept.IndexOf("text/plain", StringComparison.Ordinal);
+                    return html >= 0 && plain > html && accept[html..plain].Contains(',')
+                        ? TestVerdict.Pass
+                        : TestVerdict.Fail;
+                }
+            },
+            BehavioralAnalyzer = response =>
+            {
+                if (response is null || response.StatusCode is < 200 or >= 300) return null;
+                if (EchoValues(response, "X-Probe-Marker").Count == 0) return NoFieldNamesNote;
+                var accept = string.Join(", ", EchoValues(response, "Accept"));
+                return accept.Length > 0 ? $"The application saw Accept = \"{accept}\"" : "The application did not see Accept";
+            }
+        };
+
+        yield return new TestCase
+        {
+            Id = "COMP-OWS-TRIM-ECHO",
+            Description = "Whitespace around a field value must be left out of the value (checked via /echo)",
+            Category = TestCategory.Compliance,
+            RfcReference = "RFC 9110 §5.5",
+            PayloadFactory = ctx => MakeRequest(
+                $"GET /echo HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nX-Probe-Marker: {EchoMarker}\r\nX-Ows:  \t v1 \t \r\nX-After: kept\r\n\r\n"),
+            Expected = new ExpectedBehavior
+            {
+                Description = "2xx + the bare value (pass); X-Ows not shown or no echo (warn); whitespace kept (fail)",
+                CustomValidator = (response, _) =>
+                {
+                    if (response is null || response.StatusCode is < 200 or >= 300)
+                        return TestVerdict.Fail;
+                    return GetEchoedOwsValue(response) switch
+                    {
+                        null => TestVerdict.Warn,
+                        "v1" => TestVerdict.Pass,
+                        _ => TestVerdict.Fail
+                    };
+                }
+            },
+            BehavioralAnalyzer = response =>
+            {
+                if (response is null || response.StatusCode is < 200 or >= 300) return null;
+                if (EchoValues(response, "X-Probe-Marker").Count == 0) return NoFieldNamesNote;
+                return GetEchoedOwsValue(response) is { } value
+                    ? $"The application saw X-Ows = \"{value.Replace("\t", "\\t")}\""
+                    : "The application did not see X-Ows";
+            }
+        };
+
+        yield return new TestCase
+        {
             Id = "COMP-HTTP10-NO-CHUNKED-RESPONSE",
             Description = "Response to an HTTP/1.0 request must not use Transfer-Encoding",
             Category = TestCategory.Compliance,
@@ -1974,6 +2390,7 @@ public static class ComplianceSuite
                 };
             }
         };
+
     }
 
     public static IEnumerable<SequenceTestCase> GetSequenceTestCases()
@@ -2033,6 +2450,403 @@ public static class ComplianceSuite
                     : $"HEAD Content-Length {headLength}, but GET content is {getLength?.ToString() ?? "unknown"} octets";
             }
         };
+
+        yield return new SequenceTestCase
+        {
+            Id = "COMP-304-CONTENT-LENGTH",
+            Description = "Content-Length in a 304 response, if sent, must equal the length of the 200 response content",
+            Category = TestCategory.Compliance,
+            RfcReference = "RFC 9110 §8.6",
+            Expected = new ExpectedBehavior
+            {
+                Description = "304 without Content-Length, or with that of the 200 (pass); no 304 to look at (warn)"
+            },
+            Steps =
+            [
+                new SequenceStep
+                {
+                    Label = "GET",
+                    PayloadFactory = ctx => MakeRequest($"GET / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n\r\n")
+                },
+                new SequenceStep
+                {
+                    Label = "Conditional GET (If-None-Match with the ETag, or * if there is none)",
+                    DynamicPayloadFactory = (ctx, previousSteps) =>
+                    {
+                        var etag = previousSteps[0].Response?.Headers.TryGetValue("ETag", out var value) == true ? value : "*";
+                        return MakeRequest($"GET / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nIf-None-Match: {etag}\r\n\r\n");
+                    }
+                }
+            ],
+            Validator = steps =>
+            {
+                if (steps[0].Response is not { StatusCode: >= 200 and < 300 } full)
+                    return TestVerdict.Fail;
+                // Conditional requests are optional, and a server may close after the first response.
+                if (steps[1].Response is not { StatusCode: 304 } notModified)
+                    return steps[1].ConnectionState == ConnectionState.TimedOut ? TestVerdict.Fail : TestVerdict.Warn;
+                if (!notModified.Headers.ContainsKey("Content-Length"))
+                    return TestVerdict.Pass;
+                if (!TryGetContentLength(notModified, out var length))
+                    return TestVerdict.Fail;
+                if (GetContentOctets(full) is not { } fullLength)
+                    return TestVerdict.Warn;
+                return length == fullLength ? TestVerdict.Pass : TestVerdict.Fail;
+            },
+            BehavioralAnalyzer = steps =>
+            {
+                if (steps[0].Response is not { StatusCode: >= 200 and < 300 })
+                    return steps[0].Response is { } first ? $"The first GET was answered with {first.StatusCode}" : "No answer to the first GET";
+                if (!steps[1].Executed) return "Connection closed after the first response — conditional GET not sent";
+                if (steps[1].Response is not { } response) return "No answer to the conditional GET";
+                if (response.StatusCode != 304) return $"Conditional GET answered {response.StatusCode} — no 304 to look at";
+                return response.Headers.TryGetValue("Content-Length", out var length)
+                    ? $"304 has Content-Length {length}; the 200 has {GetContentOctets(steps[0].Response!)?.ToString() ?? "an unknown number of"} octets of content"
+                    : "304 without Content-Length";
+            }
+        };
+
+        yield return new SequenceTestCase
+        {
+            Id = "COMP-SPLIT-HEADER-SECTION",
+            Description = "A valid request must be accepted when its header section arrives in two TCP segments",
+            Category = TestCategory.Compliance,
+            RfcReference = "RFC 9110 §2.4",
+            Expected = new ExpectedBehavior
+            {
+                Description = "2xx, as for the same request in one piece"
+            },
+            Steps =
+            [
+                new SequenceStep
+                {
+                    Label = "GET, split between CR and LF",
+                    SendPartsFactory = ctx =>
+                    [
+                        new SequenceSendPart
+                        {
+                            Label = "ends with the CR of the Host line",
+                            PayloadFactory = _ => MakeRequest($"GET / HTTP/1.1\r\nHost: {ctx.HostHeader}\r"),
+                            DelayAfter = TimeSpan.FromMilliseconds(100)
+                        },
+                        new SequenceSendPart
+                        {
+                            Label = "LF, then CR LF",
+                            PayloadFactory = _ => MakeRequest("\n\r\n")
+                        }
+                    ]
+                }
+            ],
+            Validator = steps =>
+                steps[0].Response is { StatusCode: >= 200 and < 300 } response && CountStatusLines(response.RawResponse) == 1
+                    ? TestVerdict.Pass
+                    : TestVerdict.Fail
+        };
+
+        // A sequence, although it is one step: the answer to the garbage is a second final response and no fault here.
+        yield return new SequenceTestCase
+        {
+            Id = "COMP-PIPELINE-BAD-SECOND",
+            Description = "A valid POST must get its own answer first, even with garbage behind it in the same write",
+            Category = TestCategory.Compliance,
+            RfcReference = "RFC 9112 §9.3.2",
+            Expected = new ExpectedBehavior
+            {
+                Description = "2xx + echo first, then anything (pass); close without an answer (warn)"
+            },
+            Steps =
+            [
+                new SequenceStep
+                {
+                    Label = "POST, and garbage behind its body",
+                    PayloadFactory = ctx => MakeRequest(
+                        $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 5\r\n\r\nhello???\r\n\r\n")
+                }
+            ],
+            Validator = steps =>
+            {
+                // Closing with the garbage unread resets the connection, which can destroy the answer (RFC 9112 §9.6).
+                if (steps[0].Response is not { } response)
+                    return steps[0].ConnectionState == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
+                if (response.StatusCode is < 200 or >= 300)
+                    return TestVerdict.Fail;
+                var body = GetFirstContent(response);
+                return body == "hello" || IsStaticResponse(body) ? TestVerdict.Pass : TestVerdict.Fail;
+            },
+            BehavioralAnalyzer = steps =>
+            {
+                if (steps[0].Response is not { } response)
+                    return steps[0].ConnectionState == ConnectionState.ClosedByServer
+                        ? "Closed, and no answer was read (a reset can destroy it)"
+                        : "No answer, and the connection stayed open";
+                if (response.StatusCode is < 200 or >= 300) return $"The valid POST was answered with {response.StatusCode}";
+                var body = GetFirstContent(response);
+                if (body != "hello" && !IsStaticResponse(body)) return "Answered the POST, but not with its body";
+                return CountStatusLines(response.RawResponse) > 1 ? "Answered the POST, then the garbage" : "Answered the POST";
+            }
+        };
+
+        yield return new SequenceTestCase
+        {
+            Id = "COMP-UPGRADE-PIPELINE",
+            Description = "A request pipelined behind an ignored Upgrade offer must still be answered",
+            Category = TestCategory.Compliance,
+            RfcReference = "RFC 9112 §9.3.2",
+            Expected = new ExpectedBehavior
+            {
+                Description = "all requests answered in order (pass); close, no pipelining at all, or too slow (warn); a request skipped (fail)"
+            },
+            Steps =
+            [
+                new SequenceStep
+                {
+                    Label = "Control: two GETs in one write",
+                    PayloadFactory = ctx => MakeRequest(
+                        $"GET / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\n\r\n" +
+                        $"GET /echo HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nX-Seq: control-second\r\n\r\n")
+                },
+                new SequenceStep
+                {
+                    Label = "The same, but the first GET offers an Upgrade",
+                    PayloadFactory = ctx => MakeRequest(
+                        $"GET / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nConnection: Upgrade\r\nUpgrade: made-up/1.0\r\n\r\n" +
+                        $"GET /echo HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nX-Seq: behind-offer\r\n\r\n")
+                },
+                new SequenceStep
+                {
+                    // The pause collects the answers of a server that is slow, but skips nothing.
+                    Label = "Last GET",
+                    SendPartsFactory = ctx =>
+                    [
+                        new SequenceSendPart
+                        {
+                            PayloadFactory = _ => MakeRequest(
+                                $"GET /echo HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nX-Seq: last-one\r\n\r\n"),
+                            DelayAfter = TimeSpan.FromMilliseconds(500)
+                        }
+                    ]
+                }
+            ],
+            Validator = steps => JudgeUpgradePipeline(steps).Verdict,
+            BehavioralAnalyzer = steps => JudgeUpgradePipeline(steps).Note
+        };
+
+        yield return new SequenceTestCase
+        {
+            Id = "COMP-UPGRADE-H2C-HTTP10",
+            Description = "Upgrade in an HTTP/1.0 request must be ignored",
+            Category = TestCategory.Compliance,
+            RfcReference = "RFC 9110 §7.8",
+            Expected = new ExpectedBehavior
+            {
+                Description = "2xx (pass); HTTP/1.0 refused also without the offer (warn); 101, or refused because of the offer (fail)"
+            },
+            Steps =
+            [
+                new SequenceStep
+                {
+                    Label = "Control: HTTP/1.0 GET without an offer",
+                    PayloadFactory = ctx => MakeRequest($"GET / HTTP/1.0\r\nHost: {ctx.HostHeader}\r\n\r\n")
+                },
+                // WS-UPGRADE-HTTP10 needs a WebSocket endpoint to show anything; h2c needs none.
+                new SequenceStep
+                {
+                    Label = "The same GET, but it offers h2c",
+                    NewConnection = true,
+                    PayloadFactory = ctx => MakeRequest(
+                        $"GET / HTTP/1.0\r\nHost: {ctx.HostHeader}\r\nConnection: Upgrade, HTTP2-Settings\r\nUpgrade: h2c\r\n" +
+                        "HTTP2-Settings: AAMAAABkAAQAoAAAAAIAAAAA\r\n\r\n")
+                }
+            ],
+            Validator = steps => steps[1].Response?.StatusCode switch
+            {
+                101 => TestVerdict.Fail,
+                >= 200 and < 300 => TestVerdict.Pass,
+                // The control shows whether the server refuses the offer or HTTP/1.0.
+                _ => steps[0].Response is { StatusCode: >= 200 and < 300 } ? TestVerdict.Fail : TestVerdict.Warn
+            },
+            BehavioralAnalyzer = steps => (steps[0].Response?.StatusCode, steps[1].Response?.StatusCode) switch
+            {
+                (_, 101) => "Switched an HTTP/1.0 connection to another protocol",
+                (_, >= 200 and < 300) => null,
+                (>= 200 and < 300 and var control, null) => $"Answered {control} without the offer, and nothing with it",
+                (>= 200 and < 300 and var control, var offer) => $"Answered {control} without the offer, but {offer} with it",
+                _ => "Refuses HTTP/1.0 also without the offer"
+            }
+        };
+
+        yield return new SequenceTestCase
+        {
+            Id = "COMP-BARE-CR-IN-TARGET",
+            Description = "Bare CR inside the request-target must be rejected or replaced with SP, not deleted or kept",
+            Category = TestCategory.Compliance,
+            RfcReference = "RFC 9112 §2.2",
+            Expected = new ExpectedBehavior
+            {
+                Description = "400 or 301 (pass); CR deleted, or kept where a space is refused (fail); any other refusal, or no telling (warn)"
+            },
+            Steps =
+            [
+                new SequenceStep
+                {
+                    Label = "Control: a space inside the request-target",
+                    PayloadFactory = ctx => MakeRequest(
+                        $"GET /ec ho HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nX-Probe-Marker: {EchoMarker}\r\n\r\n")
+                },
+                // "/ec<CR>ho" reaches /echo, which returns the marker, only if the CR is deleted.
+                new SequenceStep
+                {
+                    Label = "A bare CR in its place",
+                    NewConnection = true,
+                    PayloadFactory = ctx => MakeRequest(
+                        $"GET /ec\rho HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nX-Probe-Marker: {EchoMarker}\r\n\r\n")
+                }
+            ],
+            Validator = steps => JudgeBareCrInTarget(steps).Verdict,
+            BehavioralAnalyzer = steps => JudgeBareCrInTarget(steps).Note
+        };
+
+        yield return new SequenceTestCase
+        {
+            Id = "COMP-EXPECT-CASE",
+            Description = "Expect: 100-Continue with a capital C must be answered without waiting for the body",
+            Category = TestCategory.Compliance,
+            RfcReference = "RFC 9110 §10.1.1",
+            Expected = new ExpectedBehavior
+            {
+                Description = "100 Continue or a final status before the body is sent; 408, or 417 for this spelling only (fail)"
+            },
+            Steps =
+            [
+                new SequenceStep
+                {
+                    Label = "Control: Expect: 100-continue, body withheld",
+                    PayloadFactory = ctx => MakeRequest(
+                        $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 5\r\nExpect: 100-continue\r\n\r\n")
+                },
+                new SequenceStep
+                {
+                    Label = "The same with Expect: 100-Continue",
+                    NewConnection = true,
+                    PayloadFactory = ctx => MakeRequest(
+                        $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 5\r\nExpect: 100-Continue\r\n\r\n")
+                }
+            ],
+            Validator = steps => steps[1].Response?.StatusCode switch
+            {
+                // The body is never sent. A server that waits for it says nothing, or 408 when its patience ends.
+                null or 408 => TestVerdict.Fail,
+                // It took the value for an unknown expectation. A server that answers 417 to both spellings supports none.
+                417 when steps[0].Response is { StatusCode: 100 } => TestVerdict.Fail,
+                _ => TestVerdict.Pass
+            },
+            BehavioralAnalyzer = steps => (steps[0].Response?.StatusCode, steps[1].Response?.StatusCode) switch
+            {
+                (_, 100) => "Sent 100 Continue before the body",
+                (100, null or 408) => "Answers 100-continue with 100, but 100-Continue not at all",
+                (100, 417) => "Answers 100-continue with 100, but takes 100-Continue for an unknown expectation (417)",
+                (_, null or 408) => "No answer before the body, as with 100-continue",
+                (_, var status) => $"Sent final status {status} before the body"
+            }
+        };
+
+        // A sequence, although it is one step: the answer to the garbage is a second final response and no fault here.
+    }
+
+    private static (TestVerdict Verdict, string? Note) JudgeBareCrInTarget(IReadOnlyList<StepResult> steps)
+    {
+        if (steps[1].Response is not { } response)
+            return steps[1].ConnectionState == ConnectionState.ClosedByServer
+                ? (TestVerdict.Warn, "Closed without an answer")
+                : (TestVerdict.Fail, "No answer");
+        // The two answers that RFC 9112 §3.2 recommends for an invalid request-line.
+        if (response.StatusCode is 400 or 301)
+            return (TestVerdict.Pass, null);
+        if (response.StatusCode is >= 200 and < 300 && IsEchoBody(GetEffectiveBody(response)))
+            return (TestVerdict.Fail, "Deleted the CR and served /echo");
+        if (response.StatusCode is (>= 200 and < 300) or 404)
+        {
+            // It went on with the request-line, so it must have replaced the CR with SP. Then SP itself gets the same answer.
+            var control = steps[0];
+            var spaceRefused = control.Response is { } answer
+                ? answer.StatusCode is >= 400 and not 404
+                : control.ConnectionState == ConnectionState.ClosedByServer;
+            return spaceRefused
+                ? (TestVerdict.Fail, $"Took the CR as a part of the target ({response.StatusCode}); refuses a space in its place ({control.Response?.StatusCode.ToString() ?? "close"})")
+                : (TestVerdict.Warn, "Accepted the request-line, but did not reach /echo");
+        }
+        // Any other refusal considers the request-line invalid as well.
+        return response.StatusCode is (>= 300 and < 500) or 501 or 505
+            ? (TestVerdict.Warn, $"Refused with {response.StatusCode}, not with 400 or 301")
+            : (TestVerdict.Fail, null);
+    }
+
+    /// <summary>
+    /// Requests 2, 4 and 5 of COMP-UPGRADE-PIPELINE ask for /echo and carry a value of their own, so the answers show which
+    /// of them were served. The step in which an answer arrives does not count: a slow server answers later.
+    /// </summary>
+    private static (TestVerdict Verdict, string Note) JudgeUpgradePipeline(IReadOnlyList<StepResult> steps)
+    {
+        var answers = string.Concat(steps.Select(s => s.Response?.RawResponse));
+        var count = System.Text.RegularExpressions.Regex.Count(answers, @"HTTP/\d\.\d [2-5]\d\d");
+        var control = answers.IndexOf("control-second", StringComparison.Ordinal);
+        var behindOffer = answers.IndexOf("behind-offer", StringComparison.Ordinal);
+        var last = answers.IndexOf("last-one", StringComparison.Ordinal);
+        var closed = steps.Any(s => s.ConnectionState == ConnectionState.ClosedByServer);
+
+        if (behindOffer >= 0)
+        {
+            if (control > behindOffer || last >= 0 && last < behindOffer)
+                return (TestVerdict.Fail, "Answered in the wrong order");
+            if (last >= 0)
+                return (TestVerdict.Pass, "All five requests answered");
+            // A close tells the client which requests were not served. That is no fault.
+            if (closed)
+                return (TestVerdict.Pass, "Both pairs answered, then the connection closed");
+            return steps[2].Response is null
+                ? (TestVerdict.Fail, "No answer to the last request")
+                : (TestVerdict.Warn, "Too slow to judge");
+        }
+
+        if (last >= 0)
+        {
+            // The control lost its second request too, so the Upgrade is not the reason.
+            if (control < 0)
+                return (TestVerdict.Warn, "Does not answer the second of two pipelined requests, with or without the offer");
+            return count >= 5
+                ? (TestVerdict.Warn, "The request behind the offer got another answer than the echo")
+                : (TestVerdict.Fail, "Skipped the request behind the offer and answered the next one");
+        }
+
+        if (closed)
+            return (TestVerdict.Warn, $"Closed the connection after {count} of 5 answers");
+        if (count == 0)
+            return (TestVerdict.Fail, "No answer at all");
+        if (control < 0)
+            return count >= 5
+                ? (TestVerdict.Pass, "Five answers, which do not show the requests they belong to")
+                : (TestVerdict.Warn, "Cannot be judged — the answers do not show the requests they belong to");
+        return steps[^1].Response is null
+            ? (TestVerdict.Fail, "No answer to the request behind the offer")
+            : (TestVerdict.Warn, "Too slow to judge");
+    }
+
+    private static TestVerdict ValidateAbsoluteForm(HttpResponse? response, ConnectionState state)
+    {
+        // RFC 9112 §3.2.2: "A server MUST accept the absolute-form in requests even though most
+        // HTTP/1.1 clients will only send the absolute-form to a proxy."
+        if (response is null)
+            return TestVerdict.Fail;
+        // The marker in the body shows the request reached /echo, so the absolute URI was parsed into
+        // its path. A 2xx without it is a static or catch-all answer: accepted, but unverifiable.
+        if (response.StatusCode is >= 200 and < 300)
+            return GetEffectiveBody(response).Contains(AbsoluteFormMarker, StringComparison.Ordinal)
+                ? TestVerdict.Pass
+                : TestVerdict.Warn;
+        if (response.StatusCode is >= 300 and < 400)
+            return TestVerdict.Warn;
+        // 404: the server has /echo, so the absolute URI was routed as an opaque path.
+        return TestVerdict.Fail;
     }
 
     // ── RFC gap test helpers ───────────────────────────────────
@@ -2041,6 +2855,8 @@ public static class ComplianceSuite
 
     // Sent as a header with every -ECHO request; only the echo handler copies it into the body.
     private const string EchoMarker = "echo-marker-5f1c";
+
+    private const string NoFieldNamesNote = "Cannot be judged — the response does not show the header fields by name";
 
     /// <summary>
     /// True when the body is /echo output: it contains the marker header. Matching any "Name: Value" line instead
@@ -2064,6 +2880,20 @@ public static class ComplianceSuite
                 values.Add(line[(colon + 1)..].Trim(' ', '\t'));
         }
         return values;
+    }
+
+    /// <summary>
+    /// The value /echo reported for X-Ows, with the whitespace around it (EchoValues trims that away), but without the one
+    /// SP that every echo handler writes behind the colon. Null when the field is not in the response.
+    /// </summary>
+    private static string? GetEchoedOwsValue(HttpResponse response)
+    {
+        const string name = "X-Ows:";
+        var line = GetEffectiveBody(response).Split('\n').FirstOrDefault(l => l.StartsWith(name, StringComparison.OrdinalIgnoreCase));
+        if (line is null)
+            return null;
+        var value = line[name.Length..].TrimEnd('\r');
+        return value.StartsWith(' ') ? value[1..] : value;
     }
 
     private static EchoOutcome ClassifyObsFoldEcho(HttpResponse response)
@@ -2161,6 +2991,28 @@ public static class ComplianceSuite
     }
 
     /// <summary>
+    /// What the echo shows behind the "hello" that the client sent, or null. Such octets come from the server itself,
+    /// for example from what its buffer held before.
+    /// </summary>
+    private static string? UnsentOctets(HttpResponse response)
+    {
+        var body = GetEffectiveBody(response).TrimEnd('\r', '\n');
+        return body.Length > 5 && body.StartsWith("hello", StringComparison.Ordinal)
+            ? string.Concat(body.Skip(5).Take(40).Select(c => char.IsControl(c) ? $"\\x{(int)c:x2}" : c.ToString()))
+            : null;
+    }
+
+    /// <summary>True when the response ends before its framing says so: some of the Content-Length octets or the last chunk are missing.</summary>
+    private static bool IsCutOff(HttpResponse response)
+    {
+        var body = response.Body ?? "";
+        if (response.Headers.TryGetValue("Transfer-Encoding", out var te)
+            && te.Contains("chunked", StringComparison.OrdinalIgnoreCase))
+            return !System.Text.RegularExpressions.Regex.IsMatch(body, @"(^|\r\n)0+[ \t]*(;[^\r\n]*)?\r\n");
+        return TryGetContentLength(response, out var length) && body.Length < length;
+    }
+
+    /// <summary>
     /// Counts HTTP status lines ("HTTP/x.y NNN") in a raw read buffer. Not anchored to line starts:
     /// a second response can follow a body that has no trailing newline. Echoed request lines
     /// ("GET / HTTP/1.1") do not match because no status code follows the version.
@@ -2190,6 +3042,13 @@ public static class ComplianceSuite
         }
 
         return raw.TrimEnd('\r', '\n');
+    }
+
+    /// <summary>The content of the first response in the read buffer, without a second response behind it.</summary>
+    private static string GetFirstContent(HttpResponse response)
+    {
+        var body = GetEffectiveBody(response);
+        return TryGetContentLength(response, out var length) && length < body.Length ? body[..(int)length] : body;
     }
 
     private static string? TryDecodeChunked(string raw)

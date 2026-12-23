@@ -19,6 +19,7 @@ public sealed class RawTcpClient : IAsyncDisposable
     private Socket? _socket;
     private readonly TimeSpan _connectTimeout;
     private readonly TimeSpan _readTimeout;
+    private bool _sendingSideClosed;
 
     public RawTcpClient(TimeSpan connectTimeout, TimeSpan readTimeout)
     {
@@ -64,6 +65,20 @@ public sealed class RawTcpClient : IAsyncDisposable
         while (sent < data.Length)
         {
             sent += await _socket.SendAsync(data[sent..], SocketFlags.None);
+        }
+    }
+
+    /// <summary>Tells the server that no more data will come. What it still sends can be read as before.</summary>
+    public void CloseSendingSide()
+    {
+        _sendingSideClosed = true;
+        try
+        {
+            _socket?.Shutdown(SocketShutdown.Send);
+        }
+        catch (SocketException)
+        {
+            // The server has already reset the connection; reading reports that.
         }
     }
 
@@ -158,7 +173,8 @@ public sealed class RawTcpClient : IAsyncDisposable
 
     public ConnectionState CheckConnectionState()
     {
-        if (_socket is null || !_socket.Connected)
+        // Socket.Connected is false after a Shutdown of our own as well, so it says nothing about the server then.
+        if (_socket is null || !_socket.Connected && !_sendingSideClosed)
             return ConnectionState.ClosedByServer;
 
         try

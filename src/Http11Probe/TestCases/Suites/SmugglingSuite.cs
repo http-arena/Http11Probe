@@ -313,14 +313,16 @@ public static class SmugglingSuite
             BehavioralAnalyzer = AnalyzeClTeBoth,
             Expected = new ExpectedBehavior
             {
-                Description = "400/501 or close",
+                Description = "400 or close (pass), 501 (warn)",
                 CustomValidator = (response, state) =>
                 {
                     if (response is null)
                         return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
-                    return response.StatusCode is 400 or 501
-                        ? TestVerdict.Pass
-                        : TestVerdict.Fail;
+                    if (response.StatusCode == 400)
+                        return TestVerdict.Pass;
+                    // RFC 9112 §6.1 recommends 501 for a coding the server does not know, but chunked is not the final
+                    // coding here, and §6.3 says the server "MUST respond with the 400 (Bad Request) status code".
+                    return response.StatusCode == 501 ? TestVerdict.Warn : TestVerdict.Fail;
                 }
             }
         };
@@ -387,15 +389,16 @@ public static class SmugglingSuite
             },
             Expected = new ExpectedBehavior
             {
-                Description = "400 or close preferred; 2xx acceptable",
+                Description = "400 or close (pass), 2xx + close (warn), 2xx and kept open (fail)",
                 CustomValidator = (response, state) =>
                 {
-                    if (response is not null && response.StatusCode == 400)
+                    if (response is null)
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
+                    if (response.StatusCode == 400)
                         return TestVerdict.Pass;
-                    if (state == ConnectionState.ClosedByServer)
-                        return TestVerdict.Pass;
-                    if (response is not null && response.StatusCode is >= 200 and < 300)
-                        return TestVerdict.Warn;
+                    // RFC 9112 §6.1: a server that serves such a request "MUST close the connection after responding".
+                    if (response.StatusCode is >= 200 and < 300)
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
                     return TestVerdict.Fail;
                 }
             }
@@ -416,15 +419,16 @@ public static class SmugglingSuite
             },
             Expected = new ExpectedBehavior
             {
-                Description = "400 or close preferred; 2xx acceptable",
+                Description = "400 or close (pass), 2xx + close (warn), 2xx and kept open (fail)",
                 CustomValidator = (response, state) =>
                 {
-                    if (response is not null && response.StatusCode == 400)
+                    if (response is null)
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
+                    if (response.StatusCode == 400)
                         return TestVerdict.Pass;
-                    if (state == ConnectionState.ClosedByServer)
-                        return TestVerdict.Pass;
-                    if (response is not null && response.StatusCode is >= 200 and < 300)
-                        return TestVerdict.Warn;
+                    // RFC 9112 §6.1: a server that serves such a request "MUST close the connection after responding".
+                    if (response.StatusCode is >= 200 and < 300)
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
                     return TestVerdict.Fail;
                 }
             }
@@ -1084,14 +1088,16 @@ public static class SmugglingSuite
             BehavioralAnalyzer = AnalyzeClTeBoth,
             Expected = new ExpectedBehavior
             {
-                Description = "400/501 or close",
+                Description = "400 or close (pass), 501 (warn)",
                 CustomValidator = (response, state) =>
                 {
                     if (response is null)
                         return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
-                    return response.StatusCode is 400 or 501
-                        ? TestVerdict.Pass
-                        : TestVerdict.Fail;
+                    if (response.StatusCode == 400)
+                        return TestVerdict.Pass;
+                    // RFC 9112 §6.1 recommends 501 for a coding the server does not know, but chunked is not the final
+                    // coding here, and §6.3 says the server "MUST respond with the 400 (Bad Request) status code".
+                    return response.StatusCode == 501 ? TestVerdict.Warn : TestVerdict.Fail;
                 }
             }
         };

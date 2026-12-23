@@ -1679,8 +1679,8 @@ public static class SmugglingSuite
                 // Server returned 2xx — did it close the connection?
                 if (step1.Response?.StatusCode is >= 200 and < 300)
                 {
-                    // Connection closed after step 1 → step 2 didn't execute → correct
-                    if (!step2.Executed)
+                    // Connection closed after step 1 → step 2 didn't execute, or found the connection closed → correct
+                    if (!step2.Executed || step2 is { Response: null, ConnectionState: ConnectionState.ClosedByServer })
                         return TestVerdict.Pass;
 
                     // Step 2 executed → connection was kept open → MUST-close violated
@@ -1700,7 +1700,7 @@ public static class SmugglingSuite
                     return "Connection closed — safe";
                 if (step1.Response?.StatusCode is >= 200 and < 300)
                 {
-                    if (!step2.Executed)
+                    if (!step2.Executed || step2 is { Response: null, ConnectionState: ConnectionState.ClosedByServer })
                         return $"Accepted with {step1.Response.StatusCode}, then closed connection (RFC-compliant)";
                     return $"Accepted with {step1.Response.StatusCode} but kept connection open — follow-up GET returned {step2.Response?.StatusCode.ToString() ?? "no response"}";
                 }
@@ -1746,7 +1746,7 @@ public static class SmugglingSuite
                 if (!step1.Executed || step1.ConnectionState == ConnectionState.ClosedByServer)
                     return TestVerdict.Pass;
                 if (step1.Response?.StatusCode is >= 200 and < 300)
-                    return !step2.Executed ? TestVerdict.Pass : TestVerdict.Fail;
+                    return !step2.Executed || step2 is { Response: null, ConnectionState: ConnectionState.ClosedByServer } ? TestVerdict.Pass : TestVerdict.Fail;
                 return TestVerdict.Fail;
             },
             BehavioralAnalyzer = steps =>
@@ -1760,7 +1760,7 @@ public static class SmugglingSuite
                     return "Connection closed — safe";
                 if (step1.Response?.StatusCode is >= 200 and < 300)
                 {
-                    if (!step2.Executed)
+                    if (!step2.Executed || step2 is { Response: null, ConnectionState: ConnectionState.ClosedByServer })
                         return $"Accepted with {step1.Response.StatusCode}, then closed connection (RFC-compliant)";
                     return $"Accepted with {step1.Response.StatusCode} but kept connection open — follow-up GET returned {step2.Response?.StatusCode.ToString() ?? "no response"}";
                 }

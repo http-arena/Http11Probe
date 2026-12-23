@@ -89,6 +89,11 @@ public sealed class TestRunner
                 ? Encoding.ASCII.GetString(payload, 0, 8192) + $"\n\n[Truncated — showing 8,192 of {payload.Length:N0} bytes]"
                 : Encoding.ASCII.GetString(payload);
             await client.SendAsync(payload);
+            if (testCase.EndStreamAfterPayload)
+            {
+                client.CloseSendingSide();
+                rawRequest += "\n\n[Sending side closed]";
+            }
 
             // Read primary response
             var (data, length, readState, drainCaughtData) = await client.ReadResponseAsync();
@@ -98,7 +103,7 @@ public sealed class TestRunner
 
             if (connectionState == ConnectionState.Open)
             {
-                connectionState = await ResolveCloseAsync(client, response);
+                connectionState = await ResolveCloseAsync(client, response, testCase.EndStreamAfterPayload);
             }
 
             var verdict = testCase.Expected.Evaluate(response, connectionState);
@@ -168,10 +173,10 @@ public sealed class TestRunner
     private async Task<TestResult> RunSequenceAsync(SequenceTestCase seq, TestContext context)
     {
         var sw = Stopwatch.StartNew();
+        var client = new RawTcpClient(_options.ConnectTimeout, _options.ReadTimeout);
 
         try
         {
-            await using var client = new RawTcpClient(_options.ConnectTimeout, _options.ReadTimeout);
             var connectState = await client.ConnectAsync(_options.Host, _options.Port);
 
             if (connectState != ConnectionState.Open)
@@ -196,6 +201,14 @@ public sealed class TestRunner
             {
                 var step = seq.Steps[i];
                 var label = step.Label ?? $"Step {i + 1}";
+
+                if (step.NewConnection)
+                {
+                    await client.DisposeAsync();
+                    client = new RawTcpClient(_options.ConnectTimeout, _options.ReadTimeout);
+                    connectionState = await client.ConnectAsync(_options.Host, _options.Port);
+                    lastResponse = null; // the result shows the answer on the last connection
+                }
 
                 if (connectionState != ConnectionState.Open)
                 {
@@ -365,18 +378,24 @@ public sealed class TestRunner
                 Duration = sw.Elapsed
             };
         }
+        finally
+        {
+            await client.DisposeAsync();
+        }
     }
 
     // A server that responded but kept the socket open may still be about to close it — some proxies
     // (e.g. Envoy) tear the connection down shortly after responding. Give it a longer window to close
-    // ONLY when it advertised Connection: close; keep-alive responses stay open by design, so they get a
-    // brief check (keeps the common path fast, and servers that ignore Connection: close still read Open).
-    private static async Task<ConnectionState> ResolveCloseAsync(RawTcpClient client, HttpResponse? response)
+    // ONLY when it advertised Connection: close, or when nothing more can come from us; keep-alive responses
+    // stay open by design, so they get a brief check (keeps the common path fast, and servers that ignore
+    // Connection: close still read Open).
+    private static async Task<ConnectionState> ResolveCloseAsync(
+        RawTcpClient client, HttpResponse? response, bool sendingSideClosed = false)
     {
         var advertisedClose = response is not null
             && response.Headers.TryGetValue("Connection", out var conn)
             && conn.Contains("close", StringComparison.OrdinalIgnoreCase);
-        if (advertisedClose)
+        if (advertisedClose || sendingSideClosed)
             return await client.WaitForCloseAsync(20, 100);   // up to ~2s (Envoy delays close ~1s); returns early once closed
         await Task.Delay(50);
         return client.CheckConnectionState();

@@ -1,6 +1,6 @@
 ---
 title: "RFC Requirement Dashboard"
-description: "Complete RFC 2119 requirement-level analysis for all 222 Http11Probe tests"
+description: "Complete RFC 2119 requirement-level analysis for all 250 Http11Probe tests"
 weight: 2
 breadcrumbs: false
 ---
@@ -11,18 +11,18 @@ This dashboard classifies every Http11Probe test by its [RFC 2119](https://www.r
 
 | Requirement Level | Count | Meaning (RFC 2119) |
 |---|---|---|
-| **MUST** | 91 | Absolute requirement — no compliant implementation may deviate |
-| **SHOULD** | 45 | Recommended — valid exceptions exist but must be understood |
+| **MUST** | 114 | Absolute requirement — no compliant implementation may deviate |
+| **SHOULD** | 46 | Recommended — valid exceptions exist but must be understood |
 | **MAY** | 10 | Truly optional — either behavior is fully compliant |
 | **"ought to"** | 1 | Weaker than SHOULD — recommended but not normative |
-| **Unscored** | 52 | Informational — no pass/fail judgement |
-| **N/A** | 23 | Best-practice / no single RFC verb applies |
+| **Unscored** | 54 | Informational — no pass/fail judgement |
+| **N/A** | 25 | Best-practice / no single RFC verb applies |
 
-**Total: 222 tests**
+**Total: 250 tests**
 
 ---
 
-## MUST-Level Requirements (91 tests)
+## MUST-Level Requirements (114 tests)
 
 These tests enforce absolute RFC requirements. A compliant server has no discretion — it **MUST** behave as specified.
 
@@ -38,6 +38,7 @@ These are the strictest tests: the RFC mandates exactly `400 (Bad Request)`. Con
 | 4 | `RFC9110-5.4-DUPLICATE-HOST` | Compliance | [RFC 9112 §3.2](https://www.rfc-editor.org/rfc/rfc9112#section-3.2) | "A server **MUST** respond with a 400 (Bad Request) status code to any... request message that contains more than one Host header field line or a Host header field with an invalid field value." |
 | 5 | `COMP-DUPLICATE-HOST-SAME` | Compliance | [RFC 9112 §3.2](https://www.rfc-editor.org/rfc/rfc9112#section-3.2) | "A server **MUST** respond with a 400 (Bad Request) status code to any... request message that contains more than one Host header field line..." (applies even when both values are identical) |
 | 6 | `RFC9112-3-CR-ONLY-LINE-ENDING` | Compliance | [RFC 9112 §2.2](https://www.rfc-editor.org/rfc/rfc9112#section-2.2) | "A recipient of such a bare CR **MUST** consider that element to be invalid or replace each bare CR with SP before processing the element or forwarding the message." |
+| 93 | `COMP-HOST-INVALID-PORT` | Compliance | [RFC 9112 §3.2](https://www.rfc-editor.org/rfc/rfc9112#section-3.2) | "A server **MUST** respond with a 400 (Bad Request)... to any request message that contains... a Host header field with an invalid field value." "port = *DIGIT" (RFC 3986 §3.2.3), so `localhost:abc` is invalid. |
 
 ### MUST — Reject (400 or Connection Close Acceptable)
 
@@ -130,10 +131,32 @@ The RFC requires rejection, but the mechanism (400 status or connection close) h
 | 89 | `COMP-EXPECT-100-NO-WAIT` | Compliance | [RFC 9110 §10.1.1](https://www.rfc-editor.org/rfc/rfc9110#section-10.1.1) | "The origin server **MUST NOT** wait for the content before sending the 100 (Continue) response." The body is withheld; a 100 or a final status must arrive anyway. |
 | 90 | `COMP-HEAD-CL-MATCHES-GET` | Compliance | [RFC 9110 §8.6](https://www.rfc-editor.org/rfc/rfc9110#section-8.6) | "A server **MUST NOT** send Content-Length in such a response [to HEAD] unless its field value equals the decimal number of octets that would have been sent in the content of a response if the same request had used the GET method." Sequence test. |
 | 91 | `COMP-ABSOLUTE-FORM` | Compliance | [RFC 9112 §3.2.2](https://www.rfc-editor.org/rfc/rfc9112#section-3.2.2) | "A server **MUST** accept the absolute-form in requests even though most HTTP/1.1 clients will only send the absolute-form to a proxy." Aimed at `/echo`: a `2xx` from the echo passes, a static `2xx` warns, a `404` or refusal fails. |
+| 92 | `COMP-HOST-IPV6` | Compliance | [RFC 9110 §7.2](https://www.rfc-editor.org/rfc/rfc9110#section-7.2) | "A recipient **MUST** interpret a received protocol element according to the semantics defined for it by this specification" (RFC 9110 §2.4). An IPv6 address in square brackets is a valid `uri-host`, so it must not be refused as invalid. |
+| 94 | `COMP-ABSOLUTE-FORM-SCHEME-CASE` | Compliance | [RFC 9112 §3.2.2](https://www.rfc-editor.org/rfc/rfc9112#section-3.2.2) | "A server **MUST** accept the absolute-form in requests..." "The scheme and host are case-insensitive" (RFC 9110 §4.2.3), so `HTTP://` is the same as `http://`. Verdicts as for `COMP-ABSOLUTE-FORM`. |
+| 95 | `COMP-ABSOLUTE-FORM-EMPTY-HOST` | Compliance | [RFC 9110 §4.2.1](https://www.rfc-editor.org/rfc/rfc9110#section-4.2.1) | "A recipient that processes such a URI reference **MUST** reject it as invalid." For an `http` URI with an empty host. 400 or close = pass; another 4xx = warn. |
+| 96 | `COMP-BARE-CR-IN-TARGET` | Compliance | [RFC 9112 §2.2](https://www.rfc-editor.org/rfc/rfc9112#section-2.2) | "A recipient of such a bare CR **MUST** consider that element to be invalid or replace each bare CR with SP before processing the element or forwarding the message." Neither is to delete it (`/ec\rho` must not reach `/echo`) or to keep it (accepted where a space is refused). 400 or 301 = pass; other refusals = warn. |
+| 97 | `COMP-HEAD-ERROR-NO-BODY` | Compliance | [RFC 9110 §9.3.2](https://www.rfc-editor.org/rfc/rfc9110#section-9.3.2) | "The HEAD method is identical to GET except that the server **MUST NOT** send content in the response." Checked on an error answer (HEAD with `Content-Length: abc`). No error to look at = warn. |
+| 98 | `COMP-EMPTY-VALUE-ECHO` | Compliance | [RFC 9110 §5.5](https://www.rfc-editor.org/rfc/rfc9110#section-5.5) | "field-value = *field-content": a field value may be empty. "A recipient **MUST** interpret a received protocol element according to the semantics defined for it" (RFC 9110 §2.4), so the next field line must not become the value. |
+| 99 | `COMP-REPEATED-FIELD-ECHO` | Compliance | [RFC 9110 §5.2](https://www.rfc-editor.org/rfc/rfc9110#section-5.2) | "When a field name is repeated within a section, its combined field value consists of the list of corresponding field line values within that section, concatenated in order, with each field line value separated by a comma." A recipient **MUST** interpret it that way (RFC 9110 §2.4): both `Accept` values have to arrive. |
+| 100 | `COMP-OWS-TRIM-ECHO` | Compliance | [RFC 9110 §5.5](https://www.rfc-editor.org/rfc/rfc9110#section-5.5) | "...a field parsing implementation **MUST** exclude such whitespace prior to evaluating the field value." SP and HTAB on both sides of `v1` must not reach the application. |
+| 101 | `COMP-EXPECT-CASE` | Compliance | [RFC 9110 §10.1.1](https://www.rfc-editor.org/rfc/rfc9110#section-10.1.1) | "The Expect field value is case-insensitive." "The origin server **MUST NOT** wait for the content before sending the 100 (Continue) response." Sent as `100-Continue`. No answer, 408, or 417 for this spelling only = fail. |
+| 102 | `COMP-CONNECTION-CLOSE-LIST` | Compliance | [RFC 9112 §9.6](https://www.rfc-editor.org/rfc/rfc9112#section-9.6) | "A server that receives a "close" connection option **MUST** initiate closure of the connection..." The option is one of a list here (`TE, close`). |
+| 103 | `COMP-DATE-ON-400` | Compliance | [RFC 9110 §6.6.1](https://www.rfc-editor.org/rfc/rfc9110#section-6.6.1) | "An origin server with a clock... **MUST** generate a Date header field in all 2xx (Successful), 3xx (Redirection), and 4xx (Client Error) responses..." Checked on the answer to `Content-Length: abc`. No 4xx to look at = warn. |
+| 104 | `COMP-IUS-NO-DATE` | Compliance | [RFC 9110 §13.1.4](https://www.rfc-editor.org/rfc/rfc9110#section-13.1.4) | "A recipient **MUST** ignore the If-Unmodified-Since header field if the resource does not have a modification date available." The date is in the year 2099, so `2xx` is also right for a resource that has one. |
+| 105 | `COMP-UPGRADE-H2C-HTTP10` | Compliance | [RFC 9110 §7.8](https://www.rfc-editor.org/rfc/rfc9110#section-7.8) | "A server that receives an Upgrade header field in an HTTP/1.0 request **MUST** ignore that Upgrade field." Offered is h2c. 2xx = pass; HTTP/1.0 refused also without the offer = warn; 101, or refused because of the offer = fail. |
+| 106 | `COMP-UPGRADE-PIPELINE` | Compliance | [RFC 9112 §9.3.2](https://www.rfc-editor.org/rfc/rfc9112#section-9.3.2) | "...it **MUST** send the corresponding responses in the same order that the requests were received." A request behind an ignored `Upgrade: made-up/1.0` must not get lost. Close or no pipelining at all = warn. |
+| 107 | `COMP-PIPELINE-BAD-SECOND` | Compliance | [RFC 9112 §9.3.2](https://www.rfc-editor.org/rfc/rfc9112#section-9.3.2) | "...it **MUST** send the corresponding responses in the same order that the requests were received." A valid POST must not get the error that the garbage behind it causes. Close without an answer = warn. |
+| 108 | `COMP-SPLIT-HEADER-SECTION` | Compliance | [RFC 9110 §2.4](https://www.rfc-editor.org/rfc/rfc9110#section-2.4) | "A recipient **MUST** interpret a received protocol element according to the semantics defined for it by this specification". A valid GET in two TCP segments, split between CR and LF, is the same request: the mapping "onto the data units of an underlying transport protocol is outside the scope of this specification" (RFC 9112 §9). |
+| 109 | `COMP-CHUNKED-TE-CASE` | Compliance | [RFC 9112 §7](https://www.rfc-editor.org/rfc/rfc9112#section-7) | "A recipient **MUST** be able to parse and decode the chunked transfer coding." (§7.1) "All transfer-coding names are case-insensitive" (§7), so `Chunked` is the same coding. |
+| 110 | `COMP-TRAILER-NOT-MERGED` | Compliance | [RFC 9110 §6.5.1](https://www.rfc-editor.org/rfc/rfc9110#section-6.5.1) | "A recipient **MUST NOT** merge a trailer field into a header section unless the recipient understands the corresponding header field definition and that definition explicitly permits and defines how trailer field values can be safely merged." Seen in the answer of `/echo`. Refused or no echo = warn; a second response = fail. |
+| 111 | `COMP-POST-CL-TRUNCATED-EOF` | Compliance | [RFC 9112 §6.3](https://www.rfc-editor.org/rfc/rfc9112#section-6.3) | "If the sender closes the connection... before the indicated number of octets are received, the recipient **MUST** consider the message to be incomplete and close the connection." Close, with or without an error status = pass; no close = warn; 2xx = fail. |
+| 112 | `COMP-304-CONTENT-LENGTH` | Compliance | [RFC 9110 §8.6](https://www.rfc-editor.org/rfc/rfc9110#section-8.6) | "...a server **MUST NOT** send Content-Length in such a response unless its field value equals the decimal number of octets that would have been sent in the content of a 200 (OK) response to the same request." No 304 to look at = warn. |
+| 113 | `SMUG-TE-VTAB-NO-CL` | Smuggling | [RFC 9112 §6.3](https://www.rfc-editor.org/rfc/rfc9112#section-6.3) | "If a Transfer-Encoding header field is present in a request and the chunked transfer coding is not the final encoding... the server **MUST** respond with the 400 (Bad Request) status code and then close the connection." `<VTAB>chunked` without Content-Length. 501 = warn. |
+| 114 | `SMUG-CL-FORMFEED` | Smuggling | [RFC 9110 §8.6](https://www.rfc-editor.org/rfc/rfc9110#section-8.6) | "Content-Length = 1*DIGIT"; a form feed is neither a digit nor OWS. "The recipient **MUST** treat it as an unrecoverable error" (RFC 9112 §6.3). |
 
 ---
 
-## SHOULD-Level Requirements (45 tests)
+## SHOULD-Level Requirements (46 tests)
 
 The RFC recommends this behavior. Valid exceptions exist but must be understood and justified.
 
@@ -184,6 +207,7 @@ The RFC recommends this behavior. Valid exceptions exist but must be understood 
 | 43 | `COMP-HTTP12-VERSION` | Compliance | [RFC 9110 §6.2](https://www.rfc-editor.org/rfc/rfc9110#section-6.2) | A recipient that implements the major version "**SHOULD** process the message as if it were in the highest minor version within that major version to which the recipient is conformant", and "A server **MUST NOT** send a version to which it is not conformant." `HTTP/1.2` answered as HTTP/1.1 passes; `400`, `505` or close warn; a reply that claims `HTTP/1.2` fails. |
 | 44 | `COMP-METHOD-CASE` | Compliance | [RFC 9110 §9.1](https://www.rfc-editor.org/rfc/rfc9110#section-9.1) | Methods are case-sensitive. Lowercase "get" is an unknown method. Server **SHOULD** respond 501. |
 | 45 | `MAL-URL-BACKSLASH` | Malformed | N/A | Backslash is not a valid URI character. Some servers normalize to `/`. |
+| 46 | `COMP-TE-GZIP-CHUNKED` | Compliance | [RFC 9112 §6.1](https://www.rfc-editor.org/rfc/rfc9112#section-6.1) | "A server that receives a request message with a transfer coding it does not understand **SHOULD** respond with 501 (Not Implemented)." Sent as `gzip, chunked`. 501 or the decoded body = pass; another refusal, or the compressed octets as content = warn. |
 
 ---
 
@@ -216,9 +240,9 @@ Weaker than SHOULD — recommends but does not normatively require.
 
 ---
 
-## Unscored Tests (52 tests)
+## Unscored Tests (54 tests)
 
-These tests are informational — they produce warnings but never fail.
+These tests are informational: whatever their verdict, they do not count towards the score.
 
 | # | Test ID | Suite | RFC | Notes |
 |---|---------|-------|-----|-------|
@@ -274,10 +298,12 @@ These tests are informational — they produce warnings but never fail.
 | 50 | `COMP-TRACE-WITH-BODY` | Compliance | [RFC 9110 §9.3.8](https://www.rfc-editor.org/rfc/rfc9110#section-9.3.8) | "A client **MUST NOT** send content in a TRACE request." Server **SHOULD** reject TRACE with body — 400/405 preferred. |
 | 51 | `COMP-GET-WITH-CL-BODY` | Compliance | [RFC 9110 §9.3.1](https://www.rfc-editor.org/rfc/rfc9110#section-9.3.1) | "Content received in a GET request has no generally defined semantics, cannot alter the meaning or target of the request, and might lead some implementations to reject the request." **MAY** reject. |
 | 52 | `COMP-HTTP10-NO-HOST` | Compliance | [RFC 9112 §3.2](https://www.rfc-editor.org/rfc/rfc9112#section-3.2) | "A client **MUST** send a Host header field in all HTTP/1.1 request messages." This requirement applies only to HTTP/1.1. HTTP/1.0 without Host is valid. Serving it (`2xx`) passes; `400` or close warns. |
+| 53 | `CAP-INM-POST` | Capabilities | [RFC 9110 §13.1.2](https://www.rfc-editor.org/rfc/rfc9110#section-13.1.2) | "...the origin server **MUST** respond with either a) the 304... if the request method is GET or HEAD or b) the 412 (Precondition Failed) status code for all other request methods." Sent is a POST. 412 = pass; 304 = fail; anything else = warn. |
+| 54 | `CAP-IF-RANGE-MISMATCH` | Capabilities | [RFC 9110 §13.1.5](https://www.rfc-editor.org/rfc/rfc9110#section-13.1.5) | "A recipient of an If-Range header field **MUST** ignore the Range header field if the If-Range condition evaluates to false." 206, then 200 = pass; no range support = warn; 206 twice = fail. |
 
 ---
 
-## N/A — Best-Practice / Defensive Tests (23 tests)
+## N/A — Best-Practice / Defensive Tests (25 tests)
 
 These tests don't map to a single RFC 2119 keyword but enforce defensive best practices.
 
@@ -306,31 +332,33 @@ These tests don't map to a single RFC 2119 keyword but enforce defensive best pr
 | 21 | `SMUG-CHUNK-MISSING-TRAILING-CRLF` | Smuggling | [RFC 9112 §7.1](https://www.rfc-editor.org/rfc/rfc9112#section-7.1) | Chunked grammar violation with no RFC keyword for the recipient. Rejecting is defensive: recovering can shift the chunk boundary relative to another parser. |
 | 22 | `SMUG-CHUNK-SPILL` | Smuggling | [RFC 9112 §7.1](https://www.rfc-editor.org/rfc/rfc9112#section-7.1) | Chunked grammar violation with no RFC keyword for the recipient. Rejecting is defensive: recovering can shift the chunk boundary relative to another parser. |
 | 23 | `COMP-ASTERISK-WITH-GET` | Compliance | [RFC 9112 §3.2.4](https://www.rfc-editor.org/rfc/rfc9112#section-3.2.4) | "The "asterisk-form" of request-target is only used for a server-wide OPTIONS request." A client rule; no status code is set for the server. Any refusal = pass; 2xx = fail. |
+| 24 | `COMP-HOST-UNDERSCORE` | Compliance | [RFC 3986 §3.2.2](https://www.rfc-editor.org/rfc/rfc3986#section-3.2.2) | `reg-name` may contain `_` ("unreserved = ALPHA / DIGIT / "-" / "." / "_" / "~""), DNS host names may not. 2xx = pass; 400, or an answer that the server does not serve this host = warn; anything else = fail. |
+| 25 | `SMUG-CHUNK-DATA-TERM-XX` | Smuggling | [RFC 9112 §7.1](https://www.rfc-editor.org/rfc/rfc9112#section-7.1) | "chunk = chunk-size [ chunk-ext ] CRLF chunk-data CRLF". `XX` in place of the CRLF behind the data: a parser that skips two octets without a look accepts it. |
 
 ---
 
 ## Requirement Level by Suite
 
-### Compliance Suite (78 tests)
+### Compliance Suite (101 tests)
 
 | Level | Tests |
 |-------|-------|
-| MUST | 38 |
-| SHOULD | 25 |
+| MUST | 59 |
+| SHOULD | 26 |
 | MAY | 4 |
 | Unscored | 9 |
-| N/A | 2 |
+| N/A | 3 |
 
-### Smuggling Suite (87 tests)
+### Smuggling Suite (90 tests)
 
 | Level | Tests |
 |-------|-------|
-| MUST | 41 |
+| MUST | 43 |
 | SHOULD | 9 |
 | MAY | 5 |
 | "ought to" | 1 |
 | Unscored | 20 |
-| N/A | 11 |
+| N/A | 12 |
 
 ### Malformed Input Suite (26 tests)
 
@@ -351,11 +379,11 @@ These tests don't map to a single RFC 2119 keyword but enforce defensive best pr
 | Unscored | 1 |
 | N/A | 2 |
 
-### Capabilities Suite (9 tests)
+### Capabilities Suite (11 tests)
 
 | Level | Tests |
 |-------|-------|
-| Unscored | 9 |
+| Unscored | 11 |
 
 ### Cookies Suite (12 tests)
 
@@ -375,37 +403,42 @@ These tests don't map to a single RFC 2119 keyword but enforce defensive best pr
 
 | RFC Section | Tests | Topic |
 |-------------|-------|-------|
-| RFC 9112 §2.2 | 16 | Line endings, bare CR/LF, message parsing |
+| RFC 9112 §2.2 | 17 | Line endings, bare CR/LF, message parsing |
 | RFC 9112 §2.3 | 5 | HTTP version |
 | RFC 9112 §3 | 9 | Request line, method, request-target |
-| RFC 9112 §3.2 | 11 | Host header, request-target forms |
+| RFC 9112 §3.2 | 13 | Host header, request-target forms |
 | RFC 9112 §3.3 | 1 | Reconstructing the target URI (empty Host) |
 | RFC 9112 §5 | 7 | Header field syntax, sp-before-colon |
 | RFC 9112 §5.2 | 5 | Obsolete line folding |
-| RFC 9112 §6.1 | 30 | Transfer-Encoding, CL+TE ambiguity |
+| RFC 9112 §6.1 | 31 | Transfer-Encoding, CL+TE ambiguity |
 | RFC 9112 §6.2 | 5 | Content-Length body framing |
-| RFC 9112 §6.3 | 5 | Message body length determination |
-| RFC 9112 §7.1 | 18 | Chunked transfer coding format |
+| RFC 9112 §6.3 | 7 | Message body length determination |
+| RFC 9112 §7 | 4 | Transfer coding names |
+| RFC 9112 §7.1 | 19 | Chunked transfer coding format |
 | RFC 9112 §7.1.1 | 5 | Chunk extensions |
 | RFC 9112 §7.1.2 | 1 | Chunked trailer section |
-| RFC 9112 §9.3-9.6 | 4 | Connection management |
+| RFC 9112 §9.3-9.6 | 7 | Connection management |
+| RFC 9110 §2.4 | 1 | Requirements on recipients |
+| RFC 9110 §4.2.1 | 1 | http URI scheme (empty host) |
+| RFC 9110 §5.2 | 1 | Repeated field lines |
 | RFC 9110 §5.3 | 1 | Header field duplication |
-| RFC 9110 §5.4-5.6 | 9 | Field limits, values, lists, tokens |
+| RFC 9110 §5.4-5.6 | 11 | Field limits, values, lists, tokens |
 | RFC 9110 §6.2 | 1 | Protocol version handling |
-| RFC 9110 §6.6.1 | 1 | Date header |
-| RFC 9110 §7.2 | 1 | Host header semantics |
-| RFC 9110 §7.8 | 5 | Upgrade |
+| RFC 9110 §6.6.1 | 2 | Date header |
+| RFC 9110 §7.2 | 2 | Host header semantics |
+| RFC 9110 §7.8 | 6 | Upgrade |
 | RFC 9110 §8.3 | 1 | Content-Type |
-| RFC 9110 §8.6 | 15 | Content-Length semantics |
-| RFC 9110 §9.1-9.3 | 13 | Methods (GET, HEAD, CONNECT, OPTIONS, TRACE) |
-| RFC 9110 §10.1.1 | 4 | Expect header |
-| RFC 9110 §6.5 | 5 | Trailer field restrictions |
+| RFC 9110 §8.6 | 17 | Content-Length semantics |
+| RFC 9110 §9.1-9.3 | 14 | Methods (GET, HEAD, CONNECT, OPTIONS, TRACE) |
+| RFC 9110 §10.1.1 | 5 | Expect header |
+| RFC 9110 §6.5 | 6 | Trailer field restrictions |
 | RFC 9110 §12.5.1 | 1 | Content negotiation (Accept) |
-| RFC 9110 §13.1 | 4 | Conditional requests (ETag, If-None-Match, If-Modified-Since) |
+| RFC 9110 §13.1 | 7 | Conditional requests (ETag, If-None-Match, If-Modified-Since) |
 | RFC 9110 §14.2 | 3 | Range requests |
 | RFC 9110 §15.2 | 1 | 1xx status codes |
 | RFC 9110 §15.4.5 | 1 | 304 Not Modified response requirements |
 | RFC 9110 §15.5.16 | 1 | 415 Unsupported Media Type |
+| RFC 3986 §3.2.2 | 1 | Host syntax of URIs |
 | RFC 6455 | 2 | WebSocket handshake |
 | RFC 6585 | 3 | 431 status code |
 | RFC 3629 | 1 | UTF-8 encoding |

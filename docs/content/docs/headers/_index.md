@@ -30,6 +30,7 @@ HTTP header fields follow a strict grammar: `field-name ":" OWS field-value OWS`
   {{< card link="header-no-colon" title="HEADER-NO-COLON" subtitle="Header line with no colon separator." >}}
   {{< card link="whitespace-before-headers" title="WHITESPACE-BEFORE-HEADERS" subtitle="Whitespace before the first header line." >}}
   {{< card link="expect-unknown" title="EXPECT-UNKNOWN" subtitle="Unknown Expect value. Should respond with 417." >}}
+  {{< card link="expect-case" title="EXPECT-CASE" subtitle="Expect: 100-Continue with a capital C. The value is case-insensitive." >}}
   {{< card link="date-header" title="DATE-HEADER" subtitle="Origin server must include Date header in responses." >}}
   {{< card link="no-1xx-http10" title="NO-1XX-HTTP10" subtitle="Server must not send 1xx to HTTP/1.0 client." >}}
   {{< card link="content-type-presence" title="CONTENT-TYPE" subtitle="Response with content should include Content-Type." >}}
@@ -40,4 +41,13 @@ HTTP header fields follow a strict grammar: `field-name ":" OWS field-value OWS`
   {{< card link="http10-no-chunked-response" title="HTTP10-NO-CHUNKED-RESPONSE" subtitle="No Transfer-Encoding in a response to an HTTP/1.0 request." >}}
   {{< card link="connection-close-pipelined" title="CONNECTION-CLOSE-PIPELINED" subtitle="No request processed after one carrying Connection: close." >}}
   {{< card link="expect-100-no-wait" title="EXPECT-100-NO-WAIT" subtitle="Expect: 100-continue answered without waiting for the body." >}}
+  {{< card link="empty-value-echo" title="EMPTY-VALUE-ECHO" subtitle="A field with an empty value must not swallow the field line behind it (seen in the echo)." >}}
+  {{< card link="repeated-field-echo" title="REPEATED-FIELD-ECHO" subtitle="Both lines of a repeated list field must reach the application (seen in the echo)." >}}
+  {{< card link="ows-trim-echo" title="OWS-TRIM-ECHO" subtitle="Spaces and tabs around a field value do not belong to the value (seen in the echo)." >}}
+  {{< card link="connection-close-list" title="CONNECTION-CLOSE-LIST" subtitle="Connection: TE, close. The option also counts when it is one of several." >}}
+  {{< card link="pipeline-bad-second" title="PIPELINE-BAD-SECOND" subtitle="A valid POST with garbage behind it must get its own answer first." >}}
+  {{< card link="date-on-400" title="DATE-ON-400" subtitle="A 4xx response must have a Date header, too." >}}
+  {{< card link="ius-no-date" title="IUS-NO-DATE" subtitle="If-Unmodified-Since must be ignored for a resource without a modification date." >}}
+  {{< card link="upgrade-h2c-http10" title="UPGRADE-H2C-HTTP10" subtitle="An HTTP/1.0 request that offers h2c. The Upgrade field must be ignored." >}}
+  {{< card link="upgrade-pipeline" title="UPGRADE-PIPELINE" subtitle="A request pipelined behind an ignored Upgrade offer must still be answered." >}}
 {{< /cards >}}

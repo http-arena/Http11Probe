@@ -630,5 +630,87 @@ public static class CapabilitiesSuite
                 return $"Unexpected: {step2.Response.StatusCode}";
             }
         };
+
+        // ── CAP-INM-POST ──────────────────────────────────────────────
+        yield return new SequenceTestCase
+        {
+            Id = "CAP-INM-POST",
+            Description = "If-None-Match that matches must not turn a POST into a 304",
+            Category = TestCategory.Capabilities,
+            Scored = false,
+            RfcReference = "RFC 9110 §13.1.2",
+            Expected = new ExpectedBehavior { Description = "412 (pass); any other answer that is not 304 (warn); 304 (fail)" },
+            Steps =
+            [
+                new SequenceStep
+                {
+                    Label = "Conditional POST (If-None-Match: *)",
+                    PayloadFactory = ctx => MakeRequest(
+                        $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 5\r\nIf-None-Match: *\r\n\r\nhello")
+                }
+            ],
+            Validator = steps => steps[0].Response?.StatusCode switch
+            {
+                412 => TestVerdict.Pass,
+                304 => TestVerdict.Fail,
+                // 2xx: the server ignores If-None-Match. Anything else: it does not accept the POST, and then it has to
+                // ignore the condition (RFC 9110 §13.2.1).
+                >= 200 => TestVerdict.Warn,
+                null when steps[0].ConnectionState == ConnectionState.ClosedByServer => TestVerdict.Warn,
+                _ => TestVerdict.Fail
+            },
+            BehavioralAnalyzer = steps => steps[0].Response?.StatusCode switch
+            {
+                null => "No response",
+                412 => "Refused the POST, because the resource exists (correct)",
+                304 => "Answered a POST with 304, which is for GET and HEAD only",
+                >= 200 and < 300 => "Ran the POST: If-None-Match ignored",
+                var status => $"POST not accepted ({status}), so the condition does not count"
+            }
+        };
+
+        // ── CAP-IF-RANGE-MISMATCH ─────────────────────────────────────
+        yield return new SequenceTestCase
+        {
+            Id = "CAP-IF-RANGE-MISMATCH",
+            Description = "If-Range that does not match must switch off the Range next to it",
+            Category = TestCategory.Capabilities,
+            Scored = false,
+            RfcReference = "RFC 9110 §13.1.5",
+            Expected = new ExpectedBehavior { Description = "206, then 200 (pass); no range support (warn)" },
+            Steps =
+            [
+                new SequenceStep
+                {
+                    Label = "Control: Range alone",
+                    PayloadFactory = ctx => MakeRequest(
+                        $"GET / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nRange: bytes=0-0\r\n\r\n")
+                },
+                new SequenceStep
+                {
+                    Label = "Range + If-Range with an entity tag that does not exist",
+                    PayloadFactory = ctx => MakeRequest(
+                        $"GET / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nRange: bytes=0-0\r\nIf-Range: \"no-such-tag\"\r\n\r\n")
+                }
+            ],
+            Validator = steps => (steps[0].Response?.StatusCode, steps[1].Response?.StatusCode) switch
+            {
+                (206, 200) => TestVerdict.Pass,
+                (206, null) when steps[1].ConnectionState != ConnectionState.TimedOut => TestVerdict.Warn, // Connection closed before step 2
+                (206, _) => TestVerdict.Fail,
+                ((>= 200 and < 300) or 416, _) => TestVerdict.Warn, // No range support, or no first octet
+                _ => TestVerdict.Fail
+            },
+            BehavioralAnalyzer = steps => (steps[0].Response?.StatusCode, steps[1].Response?.StatusCode) switch
+            {
+                (null, _) => "Step 1 failed",
+                (206, null) => "No answer to the second request",
+                (206, 200) => "Ignored Range, because If-Range did not match (correct)",
+                (206, 206) => "Sent the range although If-Range did not match",
+                (206, var status) => $"Unexpected: 206, then {status}",
+                ((>= 200 and < 300) or 416, _) => $"No range to look at: {steps[0].Response?.StatusCode}",
+                (var status, _) => $"Unexpected: {status}"
+            }
+        };
     }
 }

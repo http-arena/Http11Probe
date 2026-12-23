@@ -789,6 +789,30 @@ public static class SmugglingSuite
 
         yield return new TestCase
         {
+            Id = "SMUG-CL-FORMFEED",
+            Description = "Form feed before the Content-Length digits must be rejected",
+            Category = TestCategory.Smuggling,
+            RfcReference = "RFC 9110 §8.6",
+            PayloadFactory = ctx => MakeRequest(
+                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: \f5\r\n\r\nhello"),
+            Expected = new ExpectedBehavior
+            {
+                ExpectedStatus = StatusCodeRange.Exact(400),
+                AllowConnectionClose = true
+            },
+            BehavioralAnalyzer = response =>
+            {
+                if (response is null || response.StatusCode is < 200 or >= 300) return null;
+                var body = DechunkedBody(response).TrimEnd('\r', '\n');
+                if (IsStaticResponse(body)) return StaticNote;
+                return body.StartsWith("hello", StringComparison.Ordinal)
+                    ? "Took the form feed for whitespace and read the length as 5"
+                    : "Accepted without the body";
+            }
+        };
+
+        yield return new TestCase
+        {
             Id = "SMUG-CHUNK-LEADING-SP",
             Description = "Chunk size with leading space must be rejected",
             Category = TestCategory.Smuggling,
@@ -881,6 +905,29 @@ public static class SmugglingSuite
                 ExpectedStatus = StatusCodeRange.Exact(400),
                 AllowConnectionClose = true
             }
+        };
+
+        yield return new TestCase
+        {
+            Id = "SMUG-CHUNK-DATA-TERM-XX",
+            Description = "Two other octets instead of the CRLF behind the chunk data must be rejected",
+            Category = TestCategory.Smuggling,
+            RfcLevel = RfcLevel.NotApplicable,
+            RfcReference = "RFC 9112 §7.1",
+            // A parser that skips two octets without looking at them stays in step only here: it loses its place in
+            // SMUG-CHUNK-SPILL, SMUG-CHUNK-LF-TERM and SMUG-CHUNK-MISSING-TRAILING-CRLF, and refuses those.
+            PayloadFactory = ctx => MakeRequest(
+                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhelloXX0\r\n\r\n"),
+            Expected = new ExpectedBehavior
+            {
+                ExpectedStatus = StatusCodeRange.Exact(400),
+                AllowConnectionClose = true
+            },
+            BehavioralAnalyzer = response => response?.StatusCode is not (>= 200 and < 300)
+                ? null
+                : DechunkedBody(response).TrimEnd('\r', '\n') == "hello"
+                    ? "Took XX for the end of the chunk"
+                    : "Accepted, but the application did not get the data of the chunk"
         };
 
         yield return new TestCase
@@ -1035,6 +1082,31 @@ public static class SmugglingSuite
             {
                 ExpectedStatus = StatusCodeRange.Exact(400),
                 AllowConnectionClose = true
+            }
+        };
+
+        yield return new TestCase
+        {
+            Id = "SMUG-TE-VTAB-NO-CL",
+            Description = "Vertical tab before 'chunked' must be rejected without a Content-Length next to it, too",
+            Category = TestCategory.Smuggling,
+            RfcReference = "RFC 9112 §6.3",
+            // A server that refuses every request with both fields never shows in SMUG-TE-VTAB how it reads the value.
+            PayloadFactory = ctx => MakeRequest(
+                $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding: \vchunked\r\n\r\nD\r\nhello-bananas\r\n0\r\n\r\n"),
+            BehavioralAnalyzer = response =>
+            {
+                if (response is null || response.StatusCode is < 200 or >= 300) return null;
+                var body = DechunkedBody(response).TrimEnd('\r', '\n');
+                if (IsStaticResponse(body)) return StaticNote;
+                return body.StartsWith("hello-bananas", StringComparison.Ordinal)
+                    ? "Took the vertical tab for whitespace and decoded the body as chunked"
+                    : "Accepted without the body";
+            },
+            Expected = new ExpectedBehavior
+            {
+                Description = "400 or close (pass), 501 (warn)",
+                CustomValidator = ChunkedNotFinalValidator
             }
         };
 

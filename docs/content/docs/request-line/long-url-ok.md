@@ -11,7 +11,7 @@ weight: 31
 | **Scored** | Yes |
 | **RFC** | [RFC 9112 §3](https://www.rfc-editor.org/rfc/rfc9112#section-3) |
 | **RFC Level** | SHOULD |
-| **Expected** | Any status except `414` |
+| **Expected** | Any status except `414`, `431` or `400`; close = Warn |
 
 ## What it sends
 
@@ -39,8 +39,8 @@ This is the inverse of `MAL-LONG-URL`, which tests rejection of extremely long U
 
 ## Verdicts
 
-- **Pass** — Server returns any status other than `414`
-- **Fail** — Server returns `414 URI Too Long`
+- **Pass** — Server returns any other status. A `404` is fine: the server read the whole request-line and looked for the resource.
+- **Fail** — Server returns `414`, `431` or `400`. The request is valid and its request-line is under 8000 octets, so each of these refuses it for its length. `414` is the correct code for that, but the refusal is what this test is about. No answer at all is also a Fail.
 - **Warn** — Server closes the connection without a response
 
 ## Sources

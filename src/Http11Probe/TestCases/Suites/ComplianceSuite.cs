@@ -1554,15 +1554,13 @@ public static class ComplianceSuite
             },
             Expected = new ExpectedBehavior
             {
-                Description = "not 414; close/timeout = warn",
+                Description = "any status but 414, 431 or 400; close = warn",
                 CustomValidator = (response, state) =>
                 {
                     if (response is null)
-                        return state is ConnectionState.ClosedByServer or ConnectionState.TimedOut
-                            ? TestVerdict.Warn : TestVerdict.Fail;
-                    if (response.StatusCode == 414)
-                        return TestVerdict.Fail;
-                    return TestVerdict.Pass;
+                        return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
+                    // The request is valid, so 431 and 400 refuse it for its length just as 414 does.
+                    return response.StatusCode is 414 or 431 or 400 ? TestVerdict.Fail : TestVerdict.Pass;
                 }
             }
         };

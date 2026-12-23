@@ -346,14 +346,14 @@ public static class SmugglingSuite
             Id = "SMUG-TE-SP-BEFORE-COLON",
             Description = "Transfer-Encoding with space before colon must be rejected",
             Category = TestCategory.Smuggling,
-            RfcReference = "RFC 9112 §5",
+            RfcReference = "RFC 9112 §5.1",
             PayloadFactory = ctx => MakeRequest(
                 $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nTransfer-Encoding : chunked\r\nContent-Length: 5\r\n\r\nhello"),
             BehavioralAnalyzer = AnalyzeTeWithClFallback,
             Expected = new ExpectedBehavior
             {
-                ExpectedStatus = StatusCodeRange.Exact(400),
-                AllowConnectionClose = true
+                // RFC 9112 §5.1 names the status code, so a close without an answer does not meet it.
+                ExpectedStatus = StatusCodeRange.Exact(400)
             }
         };
 

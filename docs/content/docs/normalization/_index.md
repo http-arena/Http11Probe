@@ -31,6 +31,11 @@ Http11Probe then parses the echo response to determine what happened to the malf
 | Other 4xx / 5xx | **Fail** | The error is about something else (a method or route the server does not support, a crash) and says nothing about how the header was handled ([#88](https://github.com/MDA2AV/Http11Probe/issues/88)) |
 | Connection closed | **Pass** | Server refused the connection |
 
+Two tests are stricter, because no valid message can contain the name they send. Dropping the field is not enough there, the request has to be refused:
+
+- `NORM-SP-BEFORE-COLON-CL`: RFC 9112 §5.1 says the server MUST answer `400`. Anything else is a **Fail**, including a `2xx` that dropped the field and a close without an answer.
+- `NORM-TAB-IN-NAME`: RFC 9112 §2.2 asks for a `400` at SHOULD level. A `2xx` is a **Warn**, whether the server dropped the field or kept it. Turning the name into `Content-Length` is still a **Fail**.
+
 ## Tests
 
 ### Scored

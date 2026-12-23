@@ -100,7 +100,7 @@ public static class ComplianceSuite
             Id = "RFC9110-5.6.2-SP-BEFORE-COLON",
             Description = "Whitespace between header name and colon must be rejected",
             Category = TestCategory.Compliance,
-            RfcReference = "RFC 9112 §5",
+            RfcReference = "RFC 9112 §5.1",
             PayloadFactory = ctx => MakeRequest($"GET / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nX-Test : value\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
@@ -347,7 +347,7 @@ public static class ComplianceSuite
             Id = "RFC9112-6.1-CL-NON-NUMERIC",
             Description = "Non-numeric Content-Length must be rejected",
             Category = TestCategory.Compliance,
-            RfcReference = "RFC 9112 §6.1",
+            RfcReference = "RFC 9112 §6.3",
             PayloadFactory = ctx => MakeRequest($"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: abc\r\n\r\n"),
             Expected = new ExpectedBehavior
             {
@@ -361,7 +361,7 @@ public static class ComplianceSuite
             Id = "RFC9112-6.1-CL-PLUS-SIGN",
             Description = "Content-Length with plus sign must be rejected",
             Category = TestCategory.Compliance,
-            RfcReference = "RFC 9112 §6.1",
+            RfcReference = "RFC 9112 §6.3",
             PayloadFactory = ctx => MakeRequest($"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: +5\r\n\r\nhello"),
             Expected = new ExpectedBehavior
             {
@@ -1080,7 +1080,7 @@ public static class ComplianceSuite
             Id = "COMP-CONNECTION-CLOSE",
             Description = "Server must close connection after responding to Connection: close",
             Category = TestCategory.Compliance,
-            RfcReference = "RFC 9112 §9.3",
+            RfcReference = "RFC 9112 §9.6",
             PayloadFactory = ctx => MakeRequest(
                 $"GET / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nConnection: close\r\n\r\n"),
             Expected = new ExpectedBehavior

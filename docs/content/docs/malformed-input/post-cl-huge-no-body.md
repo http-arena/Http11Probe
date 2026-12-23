@@ -51,7 +51,7 @@ message-body   = *OCTET
 
 ### RFC Evidence
 
-> "When a valid Content-Length header field is present without Transfer-Encoding, its decimal value defines the expected message body length in octets."
+> "If a valid Content-Length header field is present without Transfer-Encoding, its decimal value defines the expected message body length in octets."
 > -- RFC 9112 Section 6.2
 
 > "If the sender closes the connection or the recipient times out before the indicated number of octets are received, the recipient MUST consider the message to be incomplete and close the connection."

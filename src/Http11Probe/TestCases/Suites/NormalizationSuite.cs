@@ -190,7 +190,7 @@ public static class NormalizationSuite
             Id = "NORM-SP-BEFORE-COLON-CL",
             Description = "Space before colon in Content-Length — checks if server strips whitespace before colon",
             Category = TestCategory.Normalization,
-            RfcReference = "RFC 9112 §5",
+            RfcReference = "RFC 9112 §5.1",
             PayloadFactory = ctx => MakeRequest(
                 $"POST /echo HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 11\r\nContent-Length : 5\r\n\r\nhello world"),
             Expected = new ExpectedBehavior

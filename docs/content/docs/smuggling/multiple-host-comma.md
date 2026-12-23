@@ -51,7 +51,7 @@ Unlike most HTTP headers, Host is a singleton field -- it is not defined as a co
 
 > "A server MUST respond with a 400 (Bad Request) status code to any HTTP/1.1 request message that lacks a Host header field and to any request message that contains more than one Host header field line or a Host header field with an invalid field value." -- RFC 9112 Section 3.2
 
-> "A client MUST send a Host header field in an HTTP/1.1 request even if the request-target is in absolute-form." -- RFC 9112 Section 3.2.2
+> "A client MUST send a Host header field in an HTTP/1.1 request even if the request-target is in the absolute-form." -- RFC 9112 Section 3.2.2
 
 > "If the authority component is missing or undefined for the target URI, then a client MUST send a Host header field with an empty field value." -- RFC 9112 Section 3.2
 

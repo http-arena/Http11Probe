@@ -1,6 +1,6 @@
 ---
 title: "Space Before Colon CL — Header Normalization"
-description: "A POST request to /echo with a valid Content-Length: 11 for body framing, plus a malformed Content-Length : 5 header with a space before the colon. Tested against RFC 9112 §5."
+description: "A POST request to /echo with a valid Content-Length: 11 for body framing, plus a malformed Content-Length : 5 header with a space before the colon. Tested against RFC 9112 §5.1."
 weight: 2
 ---
 
@@ -8,7 +8,7 @@ weight: 2
 |---|---|
 | **Test ID** | `NORM-SP-BEFORE-COLON-CL` |
 | **Category** | Normalization |
-| **RFC** | [RFC 9112 §5](https://www.rfc-editor.org/rfc/rfc9112#section-5) |
+| **RFC** | [RFC 9112 §5.1](https://www.rfc-editor.org/rfc/rfc9112#section-5.1) |
 | **Requirement** | MUST reject |
 | **Expected** | Reject/drop (pass), normalize (fail), preserve (warn) |
 
@@ -27,7 +27,7 @@ hello world
 
 ## What the RFC says
 
-RFC 9112 Section 5 states:
+RFC 9112 Section 5.1 states:
 
 > "No whitespace is allowed between the field name and colon. [...] A server MUST reject, with a response status code of 400 (Bad Request), any received request message that contains whitespace between a header field name and colon."
 

@@ -8,7 +8,7 @@ weight: 30
 |---|---|
 | **Test ID** | `SMUG-TE-IDENTITY` |
 | **Category** | Smuggling |
-| **RFC** | [RFC 9112 §6.1](https://www.rfc-editor.org/rfc/rfc9112#section-6.1) |
+| **RFC** | [RFC 9112 §6.3](https://www.rfc-editor.org/rfc/rfc9112#section-6.3) |
 | **Requirement** | MUST reject |
 | **Expected** | `400`/`501` or close |
 
@@ -27,6 +27,8 @@ hello
 
 
 ## What the RFC says
+
+> "If a Transfer-Encoding header field is present in a request and the chunked transfer coding is not the final encoding, the message body length cannot be determined reliably; the server MUST respond with the 400 (Bad Request) status code and then close the connection." -- RFC 9112 Section 6.3
 
 > "A server that receives a request message with a transfer coding it does not understand SHOULD respond with 501 (Not Implemented)." -- RFC 9112 Section 6.1
 

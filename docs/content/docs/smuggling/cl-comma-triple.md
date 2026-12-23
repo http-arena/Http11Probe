@@ -26,7 +26,7 @@ hello
 
 ## What the RFC says
 
-> "A recipient of a Content-Length header field value consisting of the same decimal value repeated as a comma-separated list (e.g, 'Content-Length: 42, 42') MAY either reject the message as invalid or replace that invalid field value with a single instance of the decimal value, since this is likely the result of a duplicate being appended by an intermediary." -- RFC 9110 Section 8.6
+> "...a recipient of a Content-Length header field value consisting of the same decimal value repeated as a comma-separated list (e.g, 'Content-Length: 42, 42') MAY either reject the message as invalid or replace that invalid field value with a single instance of the decimal value, since this likely indicates that a duplicate was generated or combined by an upstream message processor." -- RFC 9110 Section 8.6
 
 ## Why it matters
 

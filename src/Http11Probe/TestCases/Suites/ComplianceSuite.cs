@@ -830,7 +830,7 @@ public static class ComplianceSuite
             EndStreamAfterPayload = true,
             Expected = new ExpectedBehavior
             {
-                Description = "close, with or without an error status (pass); 2xx and close (warn); error status without a close (warn); 2xx without a close (fail)",
+                Description = "close, with or without an error status (pass); 2xx and close (warn); error status without a close (warn); 2xx without a close, or with octets that were never sent (fail)",
                 CustomValidator = (response, state) =>
                 {
                     var closed = state == ConnectionState.ClosedByServer;
@@ -838,7 +838,7 @@ public static class ComplianceSuite
                         return closed ? TestVerdict.Pass : TestVerdict.Fail;
                     if (response.StatusCode >= 300)
                         return closed ? TestVerdict.Pass : TestVerdict.Warn;
-                    if (!closed)
+                    if (!closed || UnsentOctets(response) is not null)
                         return TestVerdict.Fail;
                     // A server that streams its answer has sent the status before the body ended. It can still cut the
                     // answer off, which tells the client the same. A complete 2xx does not show whose fault it is: the
@@ -849,6 +849,8 @@ public static class ComplianceSuite
             BehavioralAnalyzer = response =>
             {
                 if (response is null || response.StatusCode is < 200 or >= 300) return null;
+                if (UnsentOctets(response) is { } unsent)
+                    return $"Filled up the missing half: the application got \"hello{unsent}\", but the client sent only \"hello\"";
                 return IsCutOff(response)
                     ? "Cut its own answer off"
                     : $"Answered {response.StatusCode} to a body of which 5 of the 10 octets are missing";
@@ -2937,6 +2939,18 @@ public static class ComplianceSuite
             && te.Contains("chunked", StringComparison.OrdinalIgnoreCase))
             return TryDecodeChunked(response.Body ?? "") is { } decoded ? Encoding.ASCII.GetByteCount(decoded) : null;
         return null;
+    }
+
+    /// <summary>
+    /// What the echo shows behind the "hello" that the client sent, or null. Such octets come from the server itself,
+    /// for example from what its buffer held before.
+    /// </summary>
+    private static string? UnsentOctets(HttpResponse response)
+    {
+        var body = GetEffectiveBody(response).TrimEnd('\r', '\n');
+        return body.Length > 5 && body.StartsWith("hello", StringComparison.Ordinal)
+            ? string.Concat(body.Skip(5).Take(40).Select(c => char.IsControl(c) ? $"\\x{(int)c:x2}" : c.ToString()))
+            : null;
     }
 
     /// <summary>True when the response ends before its framing says so: some of the Content-Length octets or the last chunk are missing.</summary>

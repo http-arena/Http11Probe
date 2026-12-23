@@ -10,7 +10,7 @@ weight: 18
 | **Category** | Compliance |
 | **RFC** | [RFC 9112 §6.3](https://www.rfc-editor.org/rfc/rfc9112#section-6.3), [RFC 9112 §8](https://www.rfc-editor.org/rfc/rfc9112#section-8) |
 | **Requirement** | MUST treat the message as incomplete and close |
-| **Expected** | Close, with or without an error status = Pass; `2xx` and close = Warn; error status without a close = Warn; `2xx` without a close = Fail |
+| **Expected** | Close, with or without an error status = Pass; `2xx` and close = Warn; error status without a close = Warn; `2xx` without a close, or with octets that were never sent = Fail |
 
 ## What it sends
 
@@ -36,7 +36,7 @@ hello
 
 ## Why it matters
 
-This is what an upload looks like when the client gives up or its process ends. If the application gets the half as a complete body, it stores half a file or books half an order, and nothing tells it that the rest is missing.
+This is what an upload looks like when the client gives up or its process ends. If the application gets the half as a complete body, it stores half a file or books half an order, and nothing tells it that the rest is missing. A server that reserves ten octets and fills five can even pass on what the memory held before.
 
 ## Deep Analysis
 
@@ -47,6 +47,7 @@ This is what an upload looks like when the client gives up or its process ends. 
 3. An error status is allowed before the close. A `2xx` says that the request was processed.
 4. A server that streams its answer can have sent the `200` before the stream ended. It can then cut its own answer off, which tells the client the same.
 5. A complete `2xx` does not show whose fault it is. The server can have passed the half on as a complete body. Or it has reported the missing half, and the application ignored the error: in Go, for example, reading the body then returns `io.ErrUnexpectedEOF`. From the outside both look the same, so this is a Warn.
+6. An echo with more than `hello` does show it. The client never sent these octets, so the server filled up the missing half and passed the body on as complete.
 
 ### Scoring Justification
 
@@ -54,7 +55,7 @@ This is what an upload looks like when the client gives up or its process ends. 
 
 - **Pass:** a close without an answer, or behind a `3xx`, `4xx` or `5xx`. Also a `2xx` that ends before its own framing says so.
 - **Warn:** a complete `2xx`, then a close. Or a `3xx`, `4xx` or `5xx`, but the connection stays open.
-- **Fail:** a `2xx`, and the connection stays open. Or neither an answer nor a close.
+- **Fail:** a `2xx`, and the connection stays open or the echo has octets that the client never sent. Or neither an answer nor a close.
 
 ## Sources
 

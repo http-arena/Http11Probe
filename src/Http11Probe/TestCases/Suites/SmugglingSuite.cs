@@ -1178,16 +1178,14 @@ public static class SmugglingSuite
                 $"POST / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nContent-Length: 5\r\nExpect: 100-continue\r\n\r\nhello"),
             Expected = new ExpectedBehavior
             {
-                Description = "100, 400 or 2xx",
+                Description = "100 or 2xx (pass); 400, 417 or close (warn)",
                 CustomValidator = (response, state) =>
                 {
-                    if (response is null)
-                        return state == ConnectionState.ClosedByServer ? TestVerdict.Pass : TestVerdict.Fail;
-                    if (response.StatusCode == 400)
+                    // The request is valid. RFC 9110 §10.1.1: the server sends a 100, or leaves it out because the content is already
+                    // there ("A server MAY omit sending a 100 (Continue) response if it has already received some or all of the content").
+                    if (response?.StatusCode is 100 or >= 200 and < 300)
                         return TestVerdict.Pass;
-                    if (response.StatusCode == 100)
-                        return TestVerdict.Warn;
-                    if (response.StatusCode is >= 200 and < 300)
+                    if (response is null ? state == ConnectionState.ClosedByServer : response.StatusCode is 400 or 417)
                         return TestVerdict.Warn;
                     return TestVerdict.Fail;
                 }
@@ -2652,7 +2650,7 @@ public static class SmugglingSuite
             Scored = false,
             Expected = new ExpectedBehavior
             {
-                Description = "400/close preferred; poisoned follow-up = warn"
+                Description = "2xx for the first request (pass); 400 or close instead (warn)"
             },
             Steps =
             [
@@ -2672,20 +2670,13 @@ public static class SmugglingSuite
             Validator = steps =>
             {
                 var step1 = steps[0];
-                var step2 = steps[1];
-
-                if (step1.Response?.StatusCode == 400)
-                    return TestVerdict.Pass;
-                if (!step1.Executed || step1.ConnectionState == ConnectionState.ClosedByServer)
-                    return TestVerdict.Pass;
+                // The first request is complete and valid. The "X" behind it belongs to the next message, so whatever happens to
+                // that message is the client's doing.
                 if (step1.Response?.StatusCode is >= 200 and < 300)
-                {
-                    if (!step2.Executed)
-                        return TestVerdict.Pass;
-                    if (step2.Response?.StatusCode == 400)
-                        return TestVerdict.Warn;
+                    return TestVerdict.Pass;
+                // The error for the next message took the place of the answer to this one.
+                if (step1.Response is null ? step1.ConnectionState == ConnectionState.ClosedByServer : step1.Response.StatusCode == 400)
                     return TestVerdict.Warn;
-                }
                 return TestVerdict.Fail;
             },
             BehavioralAnalyzer = steps =>
@@ -2694,14 +2685,14 @@ public static class SmugglingSuite
                 var step2 = steps[1];
 
                 if (step1.Response?.StatusCode == 400)
-                    return "Rejected CL:0 + trailing-bytes request with 400";
-                if (!step1.Executed || step1.ConnectionState == ConnectionState.ClosedByServer)
-                    return "Connection closed after CL:0 request";
+                    return "Answered the valid first request with 400 because of the byte behind it";
+                if (step1.Response is null)
+                    return "No answer to the valid first request";
                 if (!step2.Executed)
-                    return $"Step 1 returned {step1.Response?.StatusCode}; connection then closed";
+                    return $"Step 1 returned {step1.Response.StatusCode}; connection then closed";
                 if (step2.Response?.StatusCode == 400)
-                    return $"Follow-up parsed as poisoned request (XGET...) after step 1 status {step1.Response?.StatusCode}";
-                return $"Step 1: {step1.Response?.StatusCode}, step 2: {step2.Response?.StatusCode}";
+                    return $"Step 1: {step1.Response.StatusCode}, step 2: 400 for \"XGET\"";
+                return $"Step 1: {step1.Response.StatusCode}, step 2: {step2.Response?.StatusCode.ToString() ?? "no response"}";
             }
         };
 

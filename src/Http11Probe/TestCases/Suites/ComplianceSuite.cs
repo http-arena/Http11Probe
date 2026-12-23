@@ -1713,7 +1713,7 @@ public static class ComplianceSuite
             Description = "Unrecognized Accept value — server may return 406 or default representation",
             Category = TestCategory.Compliance,
             Scored = false,
-            RfcLevel = RfcLevel.Should,
+            RfcLevel = RfcLevel.May,
             RfcReference = "RFC 9110 §12.5.1",
             PayloadFactory = ctx => MakeRequest(
                 $"GET / HTTP/1.1\r\nHost: {ctx.HostHeader}\r\nAccept: application/x-nonsense\r\n\r\n"),
@@ -1724,10 +1724,10 @@ public static class ComplianceSuite
                 {
                     if (response is null)
                         return state == ConnectionState.ClosedByServer ? TestVerdict.Warn : TestVerdict.Fail;
-                    if (response.StatusCode == 406)
+                    // RFC 9110 §12.4.1: the server "can either honor the header field by sending a 406 (Not Acceptable) response or
+                    // disregard the header field". Neither is preferred.
+                    if (response.StatusCode is 406 or >= 200 and < 300)
                         return TestVerdict.Pass;
-                    if (response.StatusCode is >= 200 and < 300)
-                        return TestVerdict.Warn;
                     return TestVerdict.Fail;
                 }
             },

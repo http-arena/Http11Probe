@@ -2194,7 +2194,7 @@ public static class ComplianceSuite
         };
     }
 
-    private static Func<HttpResponse?, ConnectionState, TestVerdict> EchoValidator(string expectedBody)
+    internal static Func<HttpResponse?, ConnectionState, TestVerdict> EchoValidator(string expectedBody)
     {
         return (response, state) =>
         {

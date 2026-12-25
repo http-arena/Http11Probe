@@ -7,7 +7,8 @@ breadcrumbs: false
 
 **Language:** JavaScript · [View source on GitHub](https://github.com/MDA2AV/Http11Probe/tree/main/src/Servers/FulmineServer)
 
-A drop-in replacement for Express 5 that runs on `uWebSockets.js` instead of the Node.js HTTP module.
+[Fulmine.js](https://fulmine.sndesign.it) is a drop-in replacement for Express 5 that runs on
+`uWebSockets.js` instead of the Node.js HTTP module.
 The package is installed under the name `express`, so this row and the
 [Express](/servers/express.html) row probe the same application with only the framework behind it
 swapped. The parser is the Node.js binding of the same C++ core the

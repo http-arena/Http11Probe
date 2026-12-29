@@ -6,8 +6,9 @@
 
 %% `/` and every other path share one catch-all handler. Every route
 %% answers GET, HEAD and POST; roadrunner's router answers any other
-%% method with 405 and an `Allow` header. HEAD needs no clause of its
-%% own: roadrunner answers it like GET without the body.
+%% standard method with 405 and an `Allow` header, and a method it does
+%% not know with 501. HEAD needs no clause of its own: roadrunner answers
+%% it like GET without the body.
 routes() ->
     [
         route(~"/echo", echo),

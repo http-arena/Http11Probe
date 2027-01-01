@@ -7,7 +7,7 @@ breadcrumbs: false
 
 **Language:** Erlang · [View source on GitHub](https://github.com/MDA2AV/Http11Probe/tree/main/src/Servers/RoadrunnerServer)
 
-[Roadrunner](https://github.com/arizona-framework/roadrunner) is a pure-Erlang HTTP/1.1, HTTP/2, HTTP/3 and WebSocket server from the Arizona framework. This entry runs Roadrunner 0.17.1 from Hex as an OTP release: one HTTP/1.1 listener on port 8080 with Roadrunner's default options plus its `roadrunner_etag` conditional-request middleware, and a handler that serves `/echo`, `/cookie`, and a catch-all for every other path. Each route answers GET, HEAD and POST, and Roadrunner's router answers any other method with 405 and an `Allow` header. HEAD needs no route of its own, since Roadrunner answers it like GET without the body.
+[Roadrunner](https://github.com/arizona-framework/roadrunner) is a pure-Erlang HTTP/1.1, HTTP/2, HTTP/3 and WebSocket server from the Arizona framework. This entry runs Roadrunner 0.18.1 from Hex as an OTP release: one HTTP/1.1 listener on port 8080 with Roadrunner's default options plus its `roadrunner_etag` conditional-request middleware, and a handler that serves `/echo`, `/cookie`, and a catch-all for every other path. Each route answers GET, HEAD and POST, and Roadrunner's router answers any other standard method with 405 and an `Allow` header, and a method it does not know with 501. HEAD needs no route of its own, since Roadrunner answers it like GET without the body.
 
 ## Dockerfile
 
